@@ -66,13 +66,23 @@
       <div id="party-slots" class="party-slots"></div>
     </section>
 
-    <!-- Bottom-Right Action Dock: Touch DASH + Special Skill -->
+    <!-- Bottom-Right Action Dock: Touch DASH + Skill 2 [E] + Special Skill [Q] -->
     <div id="action-dock" class="action-dock hidden">
       <button id="btn-touch-dash" type="button" class="touch-dash-btn" title="Dash [Space]">
         <span class="dash-ring"></span>
         <span class="dash-txt">DASH</span>
       </button>
-      <button id="btn-skill" type="button" class="skill-dock" title="Cast Special Skill [Q / E / Right-Click]">
+      <button id="btn-skill2" type="button" class="skill-dock skill2-dock hidden" title="Cast Second Skill [E]">
+        <div class="skill-keycap">E</div>
+        <div class="skill-dock-info">
+          <div class="skill-dock-top">
+            <span id="skill2-dock-name">🛡️ AEGIS BARRIER</span>
+            <span id="skill2-dock-pct" class="hud-mono">100%</span>
+          </div>
+          <div class="skill-dock-bar"><div id="skill2-dock-fill" class="skill-dock-fill"></div></div>
+        </div>
+      </button>
+      <button id="btn-skill" type="button" class="skill-dock" title="Cast Special Skill [Q / Right-Click]">
         <div class="skill-keycap">Q</div>
         <div class="skill-dock-info">
           <div class="skill-dock-top">
@@ -115,17 +125,32 @@
         </div>
 
         <p class="subtitle">
-          Choose your Pokémon partner, exploit <strong>2× Super Effective</strong> type matchups, dodge bullet barrages, and defeat <strong>Gyarados</strong>, <strong>Dragonite</strong>, and <strong>Mewtwo</strong>.
+          Choose any unlocked Pokémon across all <strong>1,025 National Pokédex</strong> species, earn <strong>PokePoints</strong> to unlock more, survive <strong>19 waves</strong>, and learn a <strong>Second Skill</strong> after Level 10!
         </p>
 
+        <div class="pokedex-toolbar">
+          <div class="points-chip">⭐ <strong id="points-balance">0</strong> PTS</div>
+          <div class="filter-tabs" role="tablist">
+            <button type="button" class="filter-tab active" data-filter="unlocked">Unlocked (<span id="unlocked-count">5</span>)</button>
+            <button type="button" class="filter-tab" data-filter="all">All 1,025</button>
+            <button type="button" class="filter-tab" data-filter="locked">Locked</button>
+          </div>
+          <input id="pokedex-search" type="search" class="pokedex-search" placeholder="Search 1,025 Pokémon (e.g. Lucario, Rayquaza, #150)…" autocomplete="off" />
+          <button id="btn-random-unlock" type="button" class="unlock-random-btn">🎲 Random Unlock (500 PTS)</button>
+        </div>
+
         <div id="hero-grid" class="hero-grid"></div>
+        <div id="grid-more-wrap" class="grid-more-wrap hidden">
+          <button id="btn-show-more" type="button" class="secondary-btn">LOAD MORE POKÉMON</button>
+        </div>
 
         <div class="menu-footer">
           <div class="controls-strip">
             <span><kbd>WASD</kbd> Move</span>
             <span><kbd>Mouse</kbd> Aim &amp; Shoot</span>
             <span><kbd>Space</kbd> Dash</span>
-            <span><kbd>Q</kbd> / <kbd>RMB</kbd> Special Skill</span>
+            <span><kbd>Q</kbd> / <kbd>RMB</kbd> Skill 1</span>
+            <span><kbd>E</kbd> Skill 2 (Lv 10+)</span>
             <span><kbd>R</kbd> Switch Pokémon</span>
             <span><kbd>F</kbd> Auto-Fire</span>
           </div>
@@ -137,11 +162,11 @@
       </div>
     </section>
 
-    <!-- Between-Wave Upgrade Draft Modal -->
+    <!-- Between-Wave Upgrade & Level 10 Second Skill Modal -->
     <section id="upgrade-modal" class="overlay hidden">
       <div class="modal-panel">
-        <div class="eyebrow">WAVE CLEARED</div>
-        <h2>Choose a Poké-Item Upgrade</h2>
+        <div id="upgrade-eyebrow" class="eyebrow">WAVE CLEARED</div>
+        <h2 id="upgrade-title">Choose a Poké-Item Upgrade</h2>
         <p id="upgrade-subtitle" class="subtitle"></p>
         <div id="upgrade-cards" class="upgrade-cards"></div>
       </div>

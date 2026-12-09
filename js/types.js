@@ -1,4 +1,4 @@
-// Authentic Pokémon Elemental Type Chart, Colors, Hero Kits, and Upgrades
+// Authentic Pokémon Elemental Type Chart (All 18 Types), Dynamic Hero Kits, Upgrades & Second Skills
 
 export const TYPE_COLORS = {
   electric: { main: '#facc15', glow: 'rgba(250, 204, 21, 0.55)', text: '#1e1b08' },
@@ -16,25 +16,31 @@ export const TYPE_COLORS = {
   fighting: { main: '#ef4444', glow: 'rgba(239, 68, 68, 0.55)',  text: '#ffffff' },
   bug:      { main: '#84cc16', glow: 'rgba(132, 204, 22, 0.5)',  text: '#1a2e05' },
   dragon:   { main: '#6366f1', glow: 'rgba(99, 102, 241, 0.6)',  text: '#ffffff' },
+  ice:      { main: '#67e8f9', glow: 'rgba(103, 232, 249, 0.55)', text: '#082f49' },
+  dark:     { main: '#64748b', glow: 'rgba(100, 116, 139, 0.55)', text: '#f8fafc' },
+  fairy:    { main: '#f472b6', glow: 'rgba(244, 114, 182, 0.55)', text: '#3b0723' },
 };
 
-// Authentic Pokémon type chart (immunities clamped to 0.35 in arcade shooter to prevent soft-locks)
+// Authentic 18-type chart (immunities clamped to 0.35 in arcade shooter to prevent soft-locks)
 const EFFECTIVENESS = {
   electric: { water: 2, flying: 2, grass: 0.5, electric: 0.5, dragon: 0.5, ground: 0.35 },
-  fire:     { grass: 2, bug: 2, steel: 2, fire: 0.5, water: 0.5, rock: 0.5, dragon: 0.5 },
+  fire:     { grass: 2, ice: 2, bug: 2, steel: 2, fire: 0.5, water: 0.5, rock: 0.5, dragon: 0.5 },
   water:    { fire: 2, ground: 2, rock: 2, water: 0.5, grass: 0.5, dragon: 0.5 },
   grass:    { water: 2, ground: 2, rock: 2, fire: 0.5, grass: 0.5, poison: 0.5, flying: 0.5, bug: 0.5, dragon: 0.5, steel: 0.5 },
-  ghost:    { psychic: 2, ghost: 2, normal: 0.35 },
-  poison:   { grass: 2, poison: 0.5, ground: 0.5, rock: 0.5, ghost: 0.5, steel: 0.35 },
+  ghost:    { psychic: 2, ghost: 2, dark: 0.5, normal: 0.35 },
+  poison:   { grass: 2, fairy: 2, poison: 0.5, ground: 0.5, rock: 0.5, ghost: 0.5, steel: 0.35 },
   flying:   { grass: 2, fighting: 2, bug: 2, electric: 0.5, rock: 0.5, steel: 0.5 },
-  psychic:  { fighting: 2, poison: 2, psychic: 0.5, steel: 0.5 },
-  dragon:   { dragon: 2, steel: 0.5 },
+  psychic:  { fighting: 2, poison: 2, psychic: 0.5, steel: 0.5, dark: 0.35 },
+  dragon:   { dragon: 2, steel: 0.5, fairy: 0.35 },
   normal:   { rock: 0.5, steel: 0.5, ghost: 0.35 },
-  fighting: { normal: 2, rock: 2, steel: 2, poison: 0.5, flying: 0.5, psychic: 0.5, bug: 0.5, ghost: 0.35 },
-  rock:     { fire: 2, flying: 2, bug: 2, fighting: 0.5, ground: 0.5, steel: 0.5 },
+  fighting: { normal: 2, ice: 2, rock: 2, dark: 2, steel: 2, poison: 0.5, flying: 0.5, psychic: 0.5, bug: 0.5, fairy: 0.5, ghost: 0.35 },
+  rock:     { fire: 2, ice: 2, flying: 2, bug: 2, fighting: 0.5, ground: 0.5, steel: 0.5 },
   ground:   { fire: 2, electric: 2, poison: 2, rock: 2, steel: 2, grass: 0.5, bug: 0.5, flying: 0.35 },
-  bug:      { grass: 2, psychic: 2, fire: 0.5, fighting: 0.5, poison: 0.5, flying: 0.5, ghost: 0.5, steel: 0.5 },
-  steel:    { rock: 2, fire: 0.5, water: 0.5, electric: 0.5, steel: 0.5 },
+  bug:      { grass: 2, psychic: 2, dark: 2, fire: 0.5, fighting: 0.5, poison: 0.5, flying: 0.5, ghost: 0.5, steel: 0.5, fairy: 0.5 },
+  steel:    { ice: 2, rock: 2, fairy: 2, fire: 0.5, water: 0.5, electric: 0.5, steel: 0.5 },
+  ice:      { grass: 2, ground: 2, flying: 2, dragon: 2, fire: 0.5, water: 0.5, ice: 0.5, steel: 0.5 },
+  dark:     { psychic: 2, ghost: 2, fighting: 0.5, dark: 0.5, fairy: 0.5 },
+  fairy:    { fighting: 2, dragon: 2, dark: 2, fire: 0.5, poison: 0.5, steel: 0.5 },
 };
 
 export function getTypeEffectiveness(attackType, defenderTypes) {
@@ -52,6 +58,16 @@ export function getTypeColor(type) {
   return TYPE_COLORS[type] || TYPE_COLORS.normal;
 }
 
+export const STARTER_IDS = [25, 6, 9, 3, 94];
+
+export function getUnlockCost(poke) {
+  if (!poke || STARTER_IDS.includes(poke.id)) return 0;
+  const bst = poke.bst || Object.values(poke.stats || {}).reduce((a, b) => a + b, 0);
+  if (bst >= 550) return 1200;
+  if (bst >= 450) return 600;
+  return 300;
+}
+
 export const HERO_KITS = {
   25: { // Pikachu
     title: 'Volt Striker',
@@ -59,6 +75,7 @@ export const HERO_KITS = {
     weaponDesc: 'Rapid electric shots that chain-zap nearby enemies.',
     ultName: 'Thunderbolt Storm',
     ultIcon: '⚡',
+    ultArchetype: 'thunder_storm',
     ultDesc: 'Calls down 8 sky lightning strikes that paralyze foes & clear bullets.',
     attackType: 'electric',
     fireRate: 5.8,
@@ -80,6 +97,7 @@ export const HERO_KITS = {
     weaponDesc: 'High-damage piercing fireballs that tear through swarms.',
     ultName: 'Blast Burn Inferno',
     ultIcon: '🔥',
+    ultArchetype: 'fire_zone',
     ultDesc: '3 expanding fireball rings + burning lava zones on the floor.',
     attackType: 'fire',
     fireRate: 3.6,
@@ -101,6 +119,7 @@ export const HERO_KITS = {
     weaponDesc: '3-way pressurized water blast with heavy knockback.',
     ultName: 'Hydro Vortex Beam',
     ultIcon: '💧',
+    ultArchetype: 'hydro_vortex',
     ultDesc: '360° rotating twin water beams + protective Water Shell shield.',
     attackType: 'water',
     fireRate: 2.9,
@@ -122,6 +141,7 @@ export const HERO_KITS = {
     weaponDesc: 'Twin seeking grass blades that curve toward targets.',
     ultName: 'Solar Beam Bloom',
     ultIcon: '🌿',
+    ultArchetype: 'solar_beam',
     ultDesc: 'Aimed piercing Solar Beam laser + restores 35 HP.',
     attackType: 'grass',
     fireRate: 4.1,
@@ -143,6 +163,7 @@ export const HERO_KITS = {
     weaponDesc: 'Fast spectral orbs with ultra-low cooldown Phantom Dash.',
     ultName: 'Nightmare Black Hole',
     ultIcon: '👻',
+    ultArchetype: 'black_hole',
     ultDesc: 'Spawns a gravity vortex at cursor that pulls & detonates foes.',
     attackType: 'ghost',
     fireRate: 4.9,
@@ -159,6 +180,112 @@ export const HERO_KITS = {
     dashCooldown: 1.15,
   },
 };
+
+const TYPE_KIT_TEMPLATES = {
+  electric: { title: 'Volt Striker', weaponName: 'Volt Discharge', ultName: 'Thunderbolt Storm', ultIcon: '⚡', ultArchetype: 'thunder_storm', chain: 1, pierce: 0, homing: 0, count: 2, spread: 0.12 },
+  fire:     { title: 'Flame Blaster', weaponName: 'Flare Burst', ultName: 'Blast Burn Inferno', ultIcon: '🔥', ultArchetype: 'fire_zone', chain: 0, pierce: 2, homing: 0, count: 1, spread: 0.08 },
+  water:    { title: 'Tidal Cannon', weaponName: 'Aqua Pulse', ultName: 'Hydro Vortex Beam', ultIcon: '💧', ultArchetype: 'hydro_vortex', chain: 0, pierce: 0, homing: 0, count: 3, spread: 0.26 },
+  grass:    { title: 'Verdant Seeker', weaponName: 'Leaf Storm', ultName: 'Solar Beam Bloom', ultIcon: '🌿', ultArchetype: 'solar_beam', chain: 0, pierce: 1, homing: 3.2, count: 2, spread: 0.22 },
+  ghost:    { title: 'Spectral Striker', weaponName: 'Phantom Orb', ultName: 'Nightmare Black Hole', ultIcon: '👻', ultArchetype: 'black_hole', chain: 0, pierce: 1, homing: 1.2, count: 2, spread: 0.14 },
+  psychic:  { title: 'Psionic Weaver', weaponName: 'Psybeam Volley', ultName: 'Psychic Singularity', ultIcon: '🔮', ultArchetype: 'black_hole', chain: 0, pierce: 2, homing: 2.2, count: 2, spread: 0.16 },
+  dragon:   { title: 'Draco Sovereign', weaponName: 'Dragon Pulse', ultName: 'Draco Inferno', ultIcon: '🐉', ultArchetype: 'fire_zone', chain: 0, pierce: 2, homing: 0.8, count: 2, spread: 0.15 },
+  ice:      { title: 'Frost Lancer', weaponName: 'Ice Shard Spread', ultName: 'Glacial Vortex', ultIcon: '❄️', ultArchetype: 'hydro_vortex', chain: 0, pierce: 1, homing: 0, count: 3, spread: 0.24 },
+  dark:     { title: 'Umbral Hunter', weaponName: 'Dark Pulse', ultName: 'Abyss Black Hole', ultIcon: '🌑', ultArchetype: 'black_hole', chain: 0, pierce: 1, homing: 1.0, count: 2, spread: 0.14 },
+  fairy:    { title: 'Radiant Caster', weaponName: 'Moonblast Seekers', ultName: 'Starlight Beam', ultIcon: '✨', ultArchetype: 'solar_beam', chain: 0, pierce: 1, homing: 3.4, count: 2, spread: 0.2 },
+  fighting: { title: 'Aura Brawler', weaponName: 'Aura Sphere', ultName: 'Thunder Rush', ultIcon: '🥊', ultArchetype: 'thunder_storm', chain: 0, pierce: 1, homing: 0.6, count: 2, spread: 0.12 },
+  steel:    { title: 'Iron Fortress', weaponName: 'Flash Cannon', ultName: 'Orbital Steel Beam', ultIcon: '⚙️', ultArchetype: 'solar_beam', chain: 0, pierce: 2, homing: 0, count: 2, spread: 0.12 },
+  rock:     { title: 'Stone Juggernaut', weaponName: 'Rock Blast', ultName: 'Meteor Floor', ultIcon: '🪨', ultArchetype: 'fire_zone', chain: 0, pierce: 1, homing: 0, count: 3, spread: 0.26 },
+  ground:   { title: 'Quake Breaker', weaponName: 'Earth Power', ultName: 'Magma Fissure', ultIcon: '🏜️', ultArchetype: 'fire_zone', chain: 0, pierce: 2, homing: 0, count: 2, spread: 0.18 },
+  flying:   { title: 'Sky Ace', weaponName: 'Air Slash', ultName: 'Tempest Strikes', ultIcon: '🪶', ultArchetype: 'thunder_storm', chain: 1, pierce: 1, homing: 0, count: 2, spread: 0.14 },
+  poison:   { title: 'Venom Alchemist', weaponName: 'Sludge Bomb', ultName: 'Toxic Singularity', ultIcon: '☠️', ultArchetype: 'black_hole', chain: 0, pierce: 1, homing: 1.4, count: 2, spread: 0.16 },
+  bug:      { title: 'Swarm Ranger', weaponName: 'Signal Beam', ultName: 'Swarm Storm', ultIcon: '🦋', ultArchetype: 'thunder_storm', chain: 1, pierce: 0, homing: 1.6, count: 3, spread: 0.22 },
+  normal:   { title: 'All-Rounder', weaponName: 'Swift Star Volley', ultName: 'Hyper Nova Beam', ultIcon: '⭐', ultArchetype: 'solar_beam', chain: 0, pierce: 1, homing: 1.2, count: 2, spread: 0.14 },
+};
+
+export function getHeroKit(poke) {
+  if (!poke) return HERO_KITS[25];
+  if (HERO_KITS[poke.id]) return HERO_KITS[poke.id];
+
+  const primaryType = (poke.types && poke.types[0]) || 'normal';
+  const tpl = TYPE_KIT_TEMPLATES[primaryType] || TYPE_KIT_TEMPLATES.normal;
+  const s = poke.stats || { hp: 70, attack: 75, defense: 70, spAttack: 75, spDefense: 70, speed: 75 };
+  const atk = Math.max(s.attack, s.spAttack);
+  const spd = s.speed;
+
+  return {
+    title: tpl.title,
+    weaponName: tpl.weaponName,
+    weaponDesc: `${primaryType.toUpperCase()} elemental volley scaled from real PokéAPI stats.`,
+    ultName: tpl.ultName,
+    ultIcon: tpl.ultIcon,
+    ultArchetype: tpl.ultArchetype,
+    ultDesc: `Signature ${primaryType.toUpperCase()} Special Skill (${tpl.ultName}).`,
+    attackType: primaryType,
+    fireRate: Math.max(2.7, Math.min(6.0, 2.8 + spd * 0.024)),
+    projectileSpeed: Math.max(560, Math.min(790, 560 + spd * 1.6)),
+    projectileCount: tpl.count,
+    spread: tpl.spread,
+    damageMult: Math.max(0.82, Math.min(1.42, 0.78 + atk * 0.004)),
+    pierce: tpl.pierce,
+    chain: tpl.chain,
+    homing: tpl.homing,
+    knockback: tpl.count >= 3 ? 160 : 90,
+    maxHp: Math.round(92 + s.hp * 0.72),
+    moveSpeed: Math.max(245, Math.min(340, 235 + spd * 0.85)),
+    dashCooldown: Math.max(1.1, Math.min(1.95, 2.05 - spd * 0.0065)),
+  };
+}
+
+export const SECOND_SKILL_POOL = [
+  {
+    id: 'aegis_barrier',
+    name: 'Aegis Barrier',
+    icon: '🛡️',
+    color: '#38bdf8',
+    badge: 'DEFENSE',
+    desc: '3.0s invulnerable Energy Shield + radial shockwave knocking back & damaging foes.',
+  },
+  {
+    id: 'draco_meteors',
+    name: 'Draco Meteor Rain',
+    icon: '☄️',
+    color: '#f97316',
+    badge: 'BOMBARD',
+    desc: 'Calls down 9 explosive cosmic meteors across the arena with heavy splash damage.',
+  },
+  {
+    id: 'blizzard_freeze',
+    name: 'Blizzard Freeze',
+    icon: '❄️',
+    color: '#67e8f9',
+    badge: 'CONTROL',
+    desc: 'Freezes ALL enemies on screen for 3.2s (90% slow) and shatters them with Ice damage.',
+  },
+  {
+    id: 'hurricane_cyclone',
+    name: 'Hurricane Cyclone',
+    icon: '🌪️',
+    color: '#818cf8',
+    badge: 'ORBIT',
+    desc: 'Summons 3 orbiting cyclones around you for 4.0s that shred foes & erase enemy bullets.',
+  },
+  {
+    id: 'hyper_beam',
+    name: 'Hyper Overdrive',
+    icon: '✨',
+    color: '#f43f5e',
+    badge: 'BURST',
+    desc: 'Fires a colossal crimson-gold Hyper Beam + grants 4.0s rapid-fire Overdrive.',
+  },
+  {
+    id: 'recover_haste',
+    name: 'Recover & Haste',
+    icon: '💖',
+    color: '#22c55e',
+    badge: 'SUPPORT',
+    desc: 'Restores +60 HP (+25 HP to benched teammates!) and boosts fire rate for 5.0s.',
+  },
+];
 
 export const UPGRADE_POOL = [
   {
@@ -221,9 +348,9 @@ export const UPGRADE_POOL = [
   {
     id: 'power-herb',
     name: 'Power Herb',
-    badge: 'ULTIMATE',
+    badge: 'SKILL',
     color: '#ec4899',
-    desc: '+40% Ultimate Charge Rate & +30% instant charge.',
+    desc: '+40% Skill Charge Rate & +30% instant charge.',
     apply: (p) => {
       p.ultChargeMult *= 1.4;
       p.ult = Math.min(100, p.ult + 30);

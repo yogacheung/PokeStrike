@@ -2,7 +2,10 @@
 
 import {
   HERO_KITS,
+  SECOND_SKILL_POOL,
+  STARTER_IDS,
   UPGRADE_POOL,
+  getHeroKit,
   getTypeColor,
   getTypeEffectiveness,
 } from './types.js';
@@ -23,21 +26,35 @@ const ENEMY_BEHAVIOR = {
 };
 
 const BOSS_CONFIG = {
-  3: { id: 130, title: 'RAGING SEA SERPENT',  hp: 1050, speed: 118, radius: 52, score: 1500, accent: '#38bdf8' }, // Gyarados
-  6: { id: 149, title: 'SKY STORM JUGGERNAUT', hp: 1650, speed: 130, radius: 54, score: 2500, accent: '#f59e0b' }, // Dragonite
-  9: { id: 150, title: 'PSYCHIC SINGULARITY', hp: 2550, speed: 125, radius: 56, score: 5000, accent: '#ec4899' }, // Mewtwo
+  3:  { id: 130, title: 'RAGING SEA SERPENT',    hp: 1050, speed: 118, radius: 52, score: 1500, accent: '#38bdf8' }, // Gyarados
+  6:  { id: 149, title: 'SKY STORM JUGGERNAUT',  hp: 1650, speed: 130, radius: 54, score: 2500, accent: '#f59e0b' }, // Dragonite
+  9:  { id: 150, title: 'PSYCHIC SINGULARITY',   hp: 2400, speed: 125, radius: 56, score: 4000, accent: '#ec4899' }, // Mewtwo
+  12: { id: 248, title: 'SANDSTORM TITAN',       hp: 3100, speed: 120, radius: 56, score: 5200, accent: '#ca8a04' }, // Tyranitar
+  15: { id: 384, title: 'SKY HIGH EMPEROR',      hp: 3900, speed: 140, radius: 58, score: 6800, accent: '#22c55e' }, // Rayquaza
+  18: { id: 487, title: 'DISTORTION SOVEREIGN',  hp: 4700, speed: 132, radius: 58, score: 8500, accent: '#a855f7' }, // Giratina
+  19: { id: 493, title: 'ALPHA CREATOR',         hp: 5800, speed: 138, radius: 60, score: 12000, accent: '#fbbf24' }, // Arceus
 };
 
 const WAVE_SPAWNS = {
-  1: [41, 19, 92],
-  2: [41, 19, 81, 37, 60],
-  3: [60, 41, 81], // + Gyarados Boss
-  4: [37, 60, 1, 63, 74],
-  5: [81, 1, 63, 74, 67, 93],
-  6: [41, 123, 63], // + Dragonite Boss
-  7: [74, 67, 93, 123, 63],
-  8: [67, 93, 123, 81, 37, 63],
-  9: [93, 63, 123], // + Mewtwo Final Boss
+  1:  [41, 19, 92],
+  2:  [41, 19, 81, 37, 60],
+  3:  [60, 41, 81], // + Gyarados Boss
+  4:  [37, 60, 1, 63, 74],
+  5:  [81, 1, 63, 74, 67, 93],
+  6:  [41, 123, 63], // + Dragonite Boss
+  7:  [74, 67, 93, 123, 63],
+  8:  [67, 93, 123, 81, 37, 63],
+  9:  [93, 63, 123], // + Mewtwo Boss
+  10: [212, 197, 229, 214, 196], // Johto Elite (Scizor, Umbreon, Houndoom, Heracross, Espeon) -> Unlocks 2nd Skill!
+  11: [282, 306, 330, 359, 257], // Hoenn (Gardevoir, Aggron, Flygon, Absol, Blaziken)
+  12: [212, 229, 306], // + Tyranitar Boss
+  13: [448, 445, 461, 475, 405], // Sinnoh (Lucario, Garchomp, Weavile, Gallade, Luxray)
+  14: [571, 609, 612, 635, 530], // Unova (Zoroark, Chandelure, Haxorus, Hydreigon, Excadrill)
+  15: [330, 445, 635], // + Rayquaza Boss
+  16: [658, 681, 700, 715, 778], // Kalos/Alola (Greninja, Aegislash, Sylveon, Noivern, Mimikyu)
+  17: [887, 823, 849, 937, 959], // Galar/Paldea (Dragapult, Corviknight, Toxtricity, Ceruledge, Tinkaton)
+  18: [609, 778, 887], // + Giratina Boss
+  19: [448, 658, 887, 937], // + Arceus Final Boss
 };
 
 export class PokeStrikeEngine {
@@ -96,12 +113,16 @@ export class PokeStrikeEngine {
     this.skillFlash = { alpha: 0, color: '#fbbf24' };
 
     this.wave = 1;
-    this.maxWaves = 9;
+    this.maxWaves = 19;
     this.endless = false;
     this.score = 0;
     this.kills = 0;
     this.combo = 0;
     this.comboTimer = 0;
+
+    this.unlockedHeroIds = [...STARTER_IDS];
+    this.secondSkill = null;
+    this.secondSkillCharge = 0;
 
     this.spawnQueue = [];
     this.spawnTimer = 0;
@@ -120,11 +141,26 @@ export class PokeStrikeEngine {
   }
 
   _preloadImages() {
-    for (const [id, poke] of this.pokemonMap.entries()) {
-      const img = new Image();
+    // Only preload starter & core Wave 1-3 Pokémon; all other 1,025 Pokémon load lazily on demand
+    for (const id of [...STARTER_IDS, 41, 19, 92, 130]) {
+      this._getImage(id);
+    }
+  }
+
+  _getImage(id) {
+    let img = this.images.get(id);
+    if (!img) {
+      const poke = this.pokemonMap.get(id);
+      if (!poke) return null;
+      img = new Image();
       img.src = poke.assets.artwork || poke.assets.sprite;
       this.images.set(id, img);
     }
+    return img;
+  }
+
+  setUnlockedHeroIds(ids) {
+    this.unlockedHeroIds = Array.isArray(ids) && ids.length > 0 ? [...ids] : [...STARTER_IDS];
   }
 
   _bindEvents() {
@@ -140,8 +176,14 @@ export class PokeStrikeEngine {
       if (this.state === 'playing') {
         if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
           this.triggerDash();
-        } else if (code === 'KeyQ' || code === 'KeyE') {
+        } else if (code === 'KeyQ') {
           this.triggerUltimate();
+        } else if (code === 'KeyE') {
+          if (this.secondSkill) {
+            this.triggerSecondSkill();
+          } else {
+            this.triggerUltimate();
+          }
         } else if (code === 'KeyR') {
           this.switchPokemon();
         } else if (code === 'KeyF') {
@@ -295,11 +337,12 @@ export class PokeStrikeEngine {
   }
 
   _createPartyMember(heroId, initialUlt = 25) {
-    const poke = this.pokemonMap.get(heroId);
-    const kit = HERO_KITS[heroId] || HERO_KITS[25];
+    const poke = this.pokemonMap.get(heroId) || this.pokemonMap.get(25);
+    const kit = getHeroKit(poke);
+    this._getImage(poke.id);
     const bonusHp = this.runMods ? this.runMods.bonusMaxHp : 0;
     return {
-      id: heroId,
+      id: poke.id,
       poke,
       kit,
       hp: kit.maxHp + bonusHp,
@@ -401,6 +444,8 @@ export class PokeStrikeEngine {
     this.kills = 0;
     this.combo = 0;
     this.comboTimer = 0;
+    this.secondSkill = null;
+    this.secondSkillCharge = 0;
     this.activeBoss = null;
     this.shakeTime = 0;
     this.hitStop = 0;
@@ -530,7 +575,29 @@ export class PokeStrikeEngine {
     for (const pk of this.pickups) {
       if (pk.kind === 'summon' && pk.summonId) owned.add(pk.summonId);
     }
-    return Object.keys(HERO_KITS).map(Number).filter((id) => !owned.has(id));
+    return this.unlockedHeroIds.filter((id) => !owned.has(id) && this.pokemonMap.has(id));
+  }
+
+  getSecondSkillChoices() {
+    const pool = [...SECOND_SKILL_POOL];
+    const picks = [];
+    while (picks.length < 3 && pool.length > 0) {
+      const idx = Math.floor(Math.random() * pool.length);
+      picks.push(pool.splice(idx, 1)[0]);
+    }
+    return picks;
+  }
+
+  learnSecondSkill(skillId) {
+    const sk = SECOND_SKILL_POOL.find((s) => s.id === skillId);
+    if (sk) {
+      this.secondSkill = sk;
+      this.secondSkillCharge = 100; // Ready immediately for Level 11!
+      this.sound.playWaveClear();
+    }
+    this.state = 'playing';
+    this.lastFrame = performance.now();
+    this._startWave(this.wave + 1);
   }
 
   getUpgradeChoices() {
@@ -548,9 +615,9 @@ export class PokeStrikeEngine {
     this.activeBoss = null;
     this.callbacks.onBossChange?.(null);
 
-    const bossInfo = BOSS_CONFIG[waveNum] || (waveNum > 9 && waveNum % 3 === 0 ? BOSS_CONFIG[9] : null);
-    const pool = WAVE_SPAWNS[waveNum] || WAVE_SPAWNS[8];
-    const count = bossInfo ? 6 + Math.floor(waveNum * 0.8) : 9 + waveNum * 3;
+    const bossInfo = BOSS_CONFIG[waveNum] || (waveNum > this.maxWaves && waveNum % 3 === 0 ? BOSS_CONFIG[19] : null);
+    const pool = WAVE_SPAWNS[waveNum] || WAVE_SPAWNS[17];
+    const count = bossInfo ? 6 + Math.floor(waveNum * 0.65) : 9 + Math.min(24, waveNum * 2);
 
     this.spawnQueue = [];
     for (let i = 0; i < count; i++) {
@@ -577,6 +644,7 @@ export class PokeStrikeEngine {
   _spawnEnemy(entry) {
     const poke = this.pokemonMap.get(entry.id);
     if (!poke) return;
+    this._getImage(poke.id);
 
     // Spawn at arena perimeter
     const margin = 44;
@@ -626,7 +694,15 @@ export class PokeStrikeEngine {
       return;
     }
 
-    const cfg = ENEMY_BEHAVIOR[entry.id] || ENEMY_BEHAVIOR[41];
+    const cfg = ENEMY_BEHAVIOR[entry.id] || {
+      ai: poke.stats.spAttack > poke.stats.attack ? 'shooter' : (poke.stats.speed >= 100 ? 'charger' : 'rusher'),
+      speed: Math.max(92, Math.min(160, 82 + poke.stats.speed * 0.55)),
+      hp: Math.round(48 + poke.stats.hp * 0.75),
+      radius: 26,
+      score: Math.round(90 + (poke.bst || 400) * 0.18),
+      fireRate: poke.stats.spAttack > poke.stats.attack ? 2.0 : 0,
+      contactDmg: Math.round(12 + poke.stats.attack * 0.05),
+    };
     const hp = Math.round(cfg.hp * waveScale);
     this.enemies.push({
       id: poke.id,
@@ -718,9 +794,10 @@ export class PokeStrikeEngine {
     this.enemyProjectiles = [];
 
     const baseDmg = this._calcBaseDamage();
+    const arch = p.kit.ultArchetype || 'thunder_storm';
 
-    if (p.id === 25) {
-      // PIKACHU: Thunderbolt Storm — 8 rapid sky-to-ground lightning strikes + Paralysis
+    if (arch === 'thunder_storm') {
+      // Targeted 8 sky-to-ground lightning strikes + Paralysis
       this.skillEffects.push({
         kind: 'thunder_storm',
         strikesLeft: 8,
@@ -730,8 +807,8 @@ export class PokeStrikeEngine {
         bolts: [],
         life: 1.6,
       });
-    } else if (p.id === 6) {
-      // CHARIZARD: Blast Burn Inferno — 3 staggered fireball rings + 5 burning lava zones
+    } else if (arch === 'fire_zone') {
+      // 3 staggered fireball rings + 5 burning lava zones
       const spawnFireRing = (angleOffset, speed) => {
         if (!this.player || this.state === 'menu') return;
         for (let i = 0; i < 16; i++) {
@@ -742,7 +819,7 @@ export class PokeStrikeEngine {
             vx: Math.cos(ang) * speed,
             vy: Math.sin(ang) * speed,
             radius: 13,
-            type: 'fire',
+            type: p.kit.attackType,
             damage: baseDmg * 1.9,
             pierce: 4,
             chain: 0,
@@ -773,8 +850,8 @@ export class PokeStrikeEngine {
           maxLife: 4.5,
         });
       }
-    } else if (p.id === 9) {
-      // BLASTOISE: Hydro Vortex Beam — 360° rotating twin water beams + Water Shell shield
+    } else if (arch === 'hydro_vortex') {
+      // 360° rotating twin beams + protective Water Shell shield
       this.skillEffects.push({
         kind: 'hydro_vortex',
         angle: Math.atan2(this.mouse.y - p.y, this.mouse.x - p.x),
@@ -784,8 +861,8 @@ export class PokeStrikeEngine {
         life: 2.2,
         maxLife: 2.2,
       });
-    } else if (p.id === 3) {
-      // VENUSAUR: Solar Beam Bloom — Aimed piercing Solar Beam laser + Synthesis +35 HP heal
+    } else if (arch === 'solar_beam') {
+      // Aimed piercing Solar Beam laser + Synthesis +35 HP heal
       p.hp = Math.min(p.maxHp, p.hp + 35);
       this._addFloatingText(p.x, p.y - 34, '+35 HP SYNTHESIS', '#22c55e', 16);
       this.skillEffects.push({
@@ -798,8 +875,8 @@ export class PokeStrikeEngine {
         life: 1.65,
         maxLife: 1.65,
       });
-    } else if (p.id === 94) {
-      // GENGAR: Nightmare Black Hole — Gravity vortex at cursor that pulls, drains, & detonates
+    } else {
+      // Gravity Black Hole at cursor that pulls, drains, & detonates
       const bx = Math.max(80, Math.min(this.width - 80, this.mouse.x));
       const by = Math.max(80, Math.min(this.height - 80, this.mouse.y));
       this.skillEffects.push({
@@ -818,6 +895,86 @@ export class PokeStrikeEngine {
 
     this._burstParticles(p.x, p.y, col, 36, 320);
     this._addFloatingText(p.x, p.y - 46, `${p.kit.ultIcon || ''} ${p.kit.ultName.toUpperCase()}!`, col, 18);
+    this._syncHud();
+  }
+
+  triggerSecondSkill() {
+    const p = this.player;
+    const sk = this.secondSkill;
+    if (!p || !sk || this.secondSkillCharge < 100) return;
+
+    this.secondSkillCharge = 0;
+    this.sound.playUltimate(9);
+    this._addShake(9, 0.28);
+    this.skillFlash = { alpha: 0.35, color: sk.color };
+    this._addShockwave(p.x, p.y, 175, sk.color, 0.4, 5);
+    this._addFloatingText(p.x, p.y - 52, `${sk.icon} ${sk.name.toUpperCase()}!`, sk.color, 17);
+
+    const baseDmg = this._calcBaseDamage();
+
+    if (sk.id === 'aegis_barrier') {
+      p.invuln = Math.max(p.invuln, 3.0);
+      this.enemyProjectiles = [];
+      for (const e of [...this.enemies]) {
+        if (e.hp <= 0) continue;
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < 260) {
+          this._damageEnemy(e, baseDmg * 2.2, 'steel', (dx / d) * 420, (dy / d) * 420, true);
+        }
+      }
+      this.skillEffects.push({ kind: 'aegis_barrier', life: 3.0, maxLife: 3.0 });
+    } else if (sk.id === 'draco_meteors') {
+      this.skillEffects.push({
+        kind: 'draco_meteors',
+        strikesLeft: 9,
+        timer: 0,
+        interval: 0.15,
+        damage: baseDmg * 2.5,
+        impacts: [],
+        life: 2.2,
+      });
+    } else if (sk.id === 'blizzard_freeze') {
+      for (const e of [...this.enemies]) {
+        if (e.hp <= 0) continue;
+        e.paralyzeTimer = Math.max(e.paralyzeTimer || 0, 3.2);
+        this._damageEnemy(e, baseDmg * 2.0, 'ice', 0, 0, true);
+      }
+      this._burstParticles(p.x, p.y, '#67e8f9', 45, 340);
+    } else if (sk.id === 'hurricane_cyclone') {
+      this.skillEffects.push({
+        kind: 'hurricane_cyclone',
+        angle: 0,
+        radius: 130,
+        damage: baseDmg * 1.25,
+        tickTimer: 0,
+        life: 4.0,
+        maxLife: 4.0,
+      });
+    } else if (sk.id === 'hyper_beam') {
+      p.boostTimer = Math.max(p.boostTimer, 4.0);
+      this.skillEffects.push({
+        kind: 'solar_beam',
+        angle: Math.atan2(this.mouse.y - p.y, this.mouse.x - p.x),
+        length: 1050,
+        width: 52,
+        damage: baseDmg * 1.45,
+        tickTimer: 0,
+        life: 1.5,
+        maxLife: 1.5,
+        beamColor: '#f43f5e',
+      });
+    } else if (sk.id === 'recover_haste') {
+      p.hp = Math.min(p.maxHp, p.hp + 60);
+      p.boostTimer = Math.max(p.boostTimer, 5.0);
+      for (let i = 0; i < this.party.length; i++) {
+        if (i !== this.activePartyIndex) {
+          this.party[i].hp = Math.min(this.party[i].maxHp, this.party[i].hp + 25);
+        }
+      }
+      this._addFloatingText(p.x, p.y - 30, '+60 HP & HASTE!', '#22c55e', 16);
+    }
     this._syncHud();
   }
 
@@ -1028,8 +1185,13 @@ export class PokeStrikeEngine {
     }
 
     // Gentle passive skill charge trickle during active combat when not currently casting
-    if (this.enemies.length > 0 && this.skillEffects.length === 0 && p.ult < 100) {
-      p.ult = Math.min(100, p.ult + 1.6 * p.ultChargeMult * dt);
+    if (this.enemies.length > 0 && this.skillEffects.length === 0) {
+      if (p.ult < 100) {
+        p.ult = Math.min(100, p.ult + 1.6 * p.ultChargeMult * dt);
+      }
+      if (this.secondSkill && this.secondSkillCharge < 100) {
+        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 1.8 * p.ultChargeMult * dt);
+      }
     }
 
     this._updateProjectiles(dt);
@@ -1044,7 +1206,10 @@ export class PokeStrikeEngine {
       this._clearInputs();
       this.sound.playWaveClear();
       this.enemyProjectiles = [];
-      if (this.wave === this.maxWaves && !this.endless) {
+      if (this.wave === 10 && !this.secondSkill) {
+        this.state = 'upgrade';
+        this.callbacks.onLearnSecondSkill?.(this.getSecondSkillChoices());
+      } else if (this.wave === this.maxWaves && !this.endless) {
         this.state = 'victory';
         this.callbacks.onVictory?.({
           score: this.score,
@@ -1194,6 +1359,9 @@ export class PokeStrikeEngine {
 
     if (this.player && !fromSkill) {
       this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 1.4 : 2.2) * this.player.ultChargeMult);
+      if (this.secondSkill) {
+        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + (enemy.isBoss ? 1.5 : 2.2) * this.player.ultChargeMult);
+      }
     }
 
     if (enemy.hp <= 0) {
@@ -1204,10 +1372,15 @@ export class PokeStrikeEngine {
       this.combo += 1;
       this.comboTimer = 3.2;
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
-      this.score += Math.round(enemy.score * comboBonus);
+      const earned = Math.round(enemy.score * comboBonus);
+      this.score += earned;
+      this.callbacks.onPointsEarned?.(earned);
 
       if (this.player && !fromSkill) {
         this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 35 : 7) * this.player.ultChargeMult);
+        if (this.secondSkill) {
+          this.secondSkillCharge = Math.min(100, this.secondSkillCharge + (enemy.isBoss ? 30 : 6) * this.player.ultChargeMult);
+        }
       }
 
       const deathColor = getTypeColor(enemy.poke.types[0]).main;
@@ -1417,9 +1590,58 @@ export class PokeStrikeEngine {
             }
           }
         }
+      } else if (fx.kind === 'draco_meteors') {
+        fx.timer -= dt;
+        for (let m = fx.impacts.length - 1; m >= 0; m--) {
+          fx.impacts[m].life -= dt;
+          if (fx.impacts[m].life <= 0) fx.impacts.splice(m, 1);
+        }
+        if (fx.strikesLeft > 0 && fx.timer <= 0) {
+          fx.strikesLeft -= 1;
+          fx.timer = fx.interval;
+          const target = this.enemies.length > 0 ? this.enemies[Math.floor(Math.random() * this.enemies.length)] : null;
+          const mx = target ? target.x : 80 + Math.random() * (this.width - 160);
+          const my = target ? target.y : 80 + Math.random() * (this.height - 160);
+          fx.impacts.push({ x: mx, y: my, life: 0.35, maxLife: 0.35 });
+          this._addShake(6, 0.1);
+          this._addShockwave(mx, my, 115, '#f97316', 0.32, 5);
+          this._burstParticles(mx, my, '#f97316', 18, 240);
+          for (const e of [...this.enemies]) {
+            if (e.hp <= 0) continue;
+            if (Math.hypot(e.x - mx, e.y - my) <= 105 + e.radius) {
+              this._damageEnemy(e, fx.damage, 'dragon', 0, 0, true);
+            }
+          }
+        }
+      } else if (fx.kind === 'hurricane_cyclone') {
+        fx.angle += dt * 4.8;
+        fx.tickTimer -= dt;
+        const orbs = [0, 1, 2].map((k) => {
+          const ang = fx.angle + (Math.PI * 2 * k) / 3;
+          return { x: p.x + Math.cos(ang) * fx.radius, y: p.y + Math.sin(ang) * fx.radius };
+        });
+        for (let bi = this.enemyProjectiles.length - 1; bi >= 0; bi--) {
+          const ep = this.enemyProjectiles[bi];
+          if (orbs.some((o) => Math.hypot(ep.x - o.x, ep.y - o.y) <= 34)) {
+            this.enemyProjectiles.splice(bi, 1);
+          }
+        }
+        if (fx.tickTimer <= 0) {
+          fx.tickTimer = 0.16;
+          for (const e of [...this.enemies]) {
+            if (e.hp <= 0) continue;
+            if (orbs.some((o) => Math.hypot(e.x - o.x, e.y - o.y) <= 38 + e.radius)) {
+              this._damageEnemy(e, fx.damage, 'flying', 0, 0, true);
+            }
+          }
+        }
       }
 
-      if (fx.life <= 0 && (fx.kind !== 'thunder_storm' || (fx.strikesLeft <= 0 && fx.bolts.length === 0))) {
+      if (
+        fx.life <= 0 &&
+        (fx.kind !== 'thunder_storm' || (fx.strikesLeft <= 0 && fx.bolts.length === 0)) &&
+        (fx.kind !== 'draco_meteors' || (fx.strikesLeft <= 0 && fx.impacts.length === 0))
+      ) {
         this.skillEffects.splice(i, 1);
       }
     }
@@ -1781,6 +2003,15 @@ export class PokeStrikeEngine {
       ult: Math.floor(this.player.ult),
       skillName: this.player.kit.ultName,
       skillIcon: this.player.kit.ultIcon,
+      secondSkill: this.secondSkill
+        ? {
+            id: this.secondSkill.id,
+            name: this.secondSkill.name,
+            icon: this.secondSkill.icon,
+            color: this.secondSkill.color,
+            charge: Math.floor(this.secondSkillCharge),
+          }
+        : null,
       dashReady: this.player.dashTimer <= 0,
       dashRatio: 1 - Math.min(1, this.player.dashTimer / this.player.dashCooldown),
       party: this.party.map((m, idx) => ({
@@ -1905,7 +2136,7 @@ export class PokeStrikeEngine {
   }
 
   _drawPokemonSprite(ctx, id, x, y, size, facing, hitFlash, glowColor, bobPhase = 0) {
-    const img = this.images.get(id);
+    const img = this._getImage(id);
     const bob = Math.sin(this.elapsed * 6 + bobPhase) * 3;
 
     // Ground shadow
@@ -2038,7 +2269,7 @@ export class PokeStrikeEngine {
 
   _drawAfterimages(ctx) {
     for (const a of this.afterimages) {
-      const img = this.images.get(a.id);
+      const img = this._getImage(a.id);
       if (!img || !img.complete) continue;
       ctx.save();
       ctx.globalAlpha = (a.life / a.maxLife) * 0.4;
@@ -2383,34 +2614,79 @@ export class PokeStrikeEngine {
         const x2 = p.x + Math.cos(fx.angle) * fx.length;
         const y2 = p.y + Math.sin(fx.angle) * fx.length;
         const pulse = 1 + Math.sin(this.elapsed * 32) * 0.12;
+        const mainGlow = fx.beamColor || '#4ade80';
         ctx.save();
-        ctx.shadowColor = '#4ade80';
+        ctx.shadowColor = mainGlow;
         ctx.shadowBlur = 28;
         ctx.lineCap = 'round';
 
-        // Outer emerald plasma aura
-        ctx.strokeStyle = 'rgba(34, 197, 94, 0.42)';
+        ctx.strokeStyle = fx.beamColor ? 'rgba(244, 63, 94, 0.45)' : 'rgba(34, 197, 94, 0.42)';
         ctx.lineWidth = fx.width * 1.35 * pulse;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(x2, y2);
         ctx.stroke();
 
-        // Mid golden-lime beam
-        ctx.strokeStyle = 'rgba(163, 230, 53, 0.85)';
+        ctx.strokeStyle = fx.beamColor ? 'rgba(251, 191, 36, 0.88)' : 'rgba(163, 230, 53, 0.85)';
         ctx.lineWidth = fx.width * 0.72 * pulse;
         ctx.stroke();
 
-        // Blinding white-gold core
         ctx.strokeStyle = '#fefce8';
         ctx.lineWidth = fx.width * 0.34;
         ctx.stroke();
 
-        // Solar charge orb at Venusaur
         ctx.fillStyle = '#fef08a';
         ctx.beginPath();
         ctx.arc(p.x + Math.cos(fx.angle) * 24, p.y + Math.sin(fx.angle) * 24, 20 * pulse, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
+      } else if (fx.kind === 'aegis_barrier' && p) {
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 20;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius + 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (fx.kind === 'draco_meteors') {
+        for (const m of fx.impacts) {
+          const a = Math.max(0, m.life / m.maxLife);
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.fillStyle = '#fb923c';
+          ctx.shadowColor = '#f97316';
+          ctx.shadowBlur = 22;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, 44 * (1 - a * 0.3), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, 18 * a, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (fx.kind === 'hurricane_cyclone' && p) {
+        ctx.save();
+        ctx.strokeStyle = '#a5b4fc';
+        ctx.shadowColor = '#818cf8';
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 3;
+        for (let k = 0; k < 3; k++) {
+          const ang = fx.angle + (Math.PI * 2 * k) / 3;
+          const ox = p.x + Math.cos(ang) * fx.radius;
+          const oy = p.y + Math.sin(ang) * fx.radius;
+          ctx.fillStyle = 'rgba(129, 140, 248, 0.28)';
+          ctx.beginPath();
+          ctx.arc(ox, oy, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(ox, oy, 22, this.elapsed * 8, this.elapsed * 8 + Math.PI * 1.3);
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }

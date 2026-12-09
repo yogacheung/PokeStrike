@@ -1,15 +1,24 @@
-// PokéStrike: Elemental Arena — UI Controller & Bootstrap
+// PokéStrike: Elemental Arena — UI Controller, 1,025 Pokédex Unlock Shop & Skill 2 HUD
 
 import { SoundEngine } from './audio.js';
 import { PokeStrikeEngine } from './engine.js';
-import { HERO_KITS, getTypeColor } from './types.js';
+import { STARTER_IDS, getHeroKit, getTypeColor, getUnlockCost } from './types.js';
 
 const $ = (sel) => document.querySelector(sel);
+
+const STORAGE_POINTS_KEY = 'pokestrike_points_v1';
+const STORAGE_UNLOCKED_KEY = 'pokestrike_unlocked_v1';
 
 const dom = {
   canvas: $('#game-canvas'),
   menuScreen: $('#menu-screen'),
   heroGrid: $('#hero-grid'),
+  gridMoreWrap: $('#grid-more-wrap'),
+  btnShowMore: $('#btn-show-more'),
+  pointsBalance: $('#points-balance'),
+  unlockedCount: $('#unlocked-count'),
+  pokedexSearch: $('#pokedex-search'),
+  btnRandomUnlock: $('#btn-random-unlock'),
   startBtn: $('#start-btn'),
   hud: $('#hud'),
   hudHeroImg: $('#hud-hero-img'),
@@ -27,6 +36,10 @@ const dom = {
   btnMute: $('#btn-mute'),
   btnPause: $('#btn-pause'),
   btnSkill: $('#btn-skill'),
+  btnSkill2: $('#btn-skill2'),
+  skill2DockName: $('#skill2-dock-name'),
+  skill2DockPct: $('#skill2-dock-pct'),
+  skill2DockFill: $('#skill2-dock-fill'),
   actionDock: $('#action-dock'),
   btnTouchDash: $('#btn-touch-dash'),
   skillDockName: $('#skill-dock-name'),
@@ -44,6 +57,8 @@ const dom = {
   bannerTop: $('#banner-top'),
   bannerSub: $('#banner-sub'),
   upgradeModal: $('#upgrade-modal'),
+  upgradeEyebrow: $('#upgrade-eyebrow'),
+  upgradeTitle: $('#upgrade-title'),
   upgradeSubtitle: $('#upgrade-subtitle'),
   upgradeCards: $('#upgrade-cards'),
   pauseModal: $('#pause-modal'),
@@ -68,7 +83,72 @@ let selectedHeroId = 25;
 let engine = null;
 let sound = null;
 let pokemonMap = new Map();
+let allPokemon = [];
 let bannerTimer = null;
+let lastPartySignature = '';
+
+// Persistent progression state
+let pokePoints = 0;
+let unlockedIds = new Set(STARTER_IDS);
+let activeFilter = 'unlocked';
+let searchQuery = '';
+let displayLimit = 30;
+
+function loadProgress() {
+  try {
+    const savedPts = Number(localStorage.getItem(STORAGE_POINTS_KEY));
+    if (Number.isFinite(savedPts) && savedPts >= 0) pokePoints = Math.floor(savedPts);
+    const savedIds = JSON.parse(localStorage.getItem(STORAGE_UNLOCKED_KEY) || '[]');
+    if (Array.isArray(savedIds)) {
+      for (const id of savedIds) {
+        if (Number.isInteger(id)) unlockedIds.add(id);
+      }
+    }
+  } catch {
+    // Ignore storage restriction in private/sandboxed browsing
+  }
+  for (const id of STARTER_IDS) unlockedIds.add(id);
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(STORAGE_POINTS_KEY, String(pokePoints));
+    localStorage.setItem(STORAGE_UNLOCKED_KEY, JSON.stringify(Array.from(unlockedIds)));
+  } catch {
+    // Safe fallback
+  }
+}
+
+function addPokePoints(delta) {
+  if (!delta || delta <= 0) return;
+  pokePoints += Math.floor(delta);
+  saveProgress();
+  syncProgressUI();
+}
+
+function syncProgressUI() {
+  dom.pointsBalance.textContent = pokePoints.toLocaleString();
+  dom.unlockedCount.textContent = String(unlockedIds.size);
+  const lockedAvailable = allPokemon.some((p) => !unlockedIds.has(p.id));
+  dom.btnRandomUnlock.disabled = pokePoints < 500 || !lockedAvailable;
+  if (engine) {
+    engine.setUnlockedHeroIds(Array.from(unlockedIds));
+  }
+}
+
+function unlockPokemon(poke, cost) {
+  if (unlockedIds.has(poke.id) || pokePoints < cost) return false;
+  pokePoints -= cost;
+  unlockedIds.add(poke.id);
+  selectedHeroId = poke.id;
+  saveProgress();
+  sound.unlock();
+  sound.playWaveClear();
+  sound.playCry(poke.assets.cry, 0.45);
+  syncProgressUI();
+  renderHeroCards();
+  return true;
+}
 
 function createTypePills(types) {
   return types
@@ -79,21 +159,43 @@ function createTypePills(types) {
     .join('');
 }
 
-function renderHeroCards(heroes) {
+function getFilteredPokemon() {
+  const q = searchQuery.trim().toLowerCase();
+  return allPokemon.filter((p) => {
+    const isUnlocked = unlockedIds.has(p.id);
+    if (activeFilter === 'unlocked' && !isUnlocked) return false;
+    if (activeFilter === 'locked' && isUnlocked) return false;
+    if (!q) return true;
+    const idStr = String(p.id);
+    return (
+      p.name.toLowerCase().includes(q) ||
+      idStr === q.replace(/^#/, '') ||
+      p.types.some((t) => t.includes(q))
+    );
+  });
+}
+
+function renderHeroCards() {
+  const list = getFilteredPokemon();
+  // Put starters & unlocked at top when viewing 'unlocked'
+  const visible = list.slice(0, displayLimit);
   dom.heroGrid.innerHTML = '';
-  for (const poke of heroes) {
-    const kit = HERO_KITS[poke.id];
+
+  for (const poke of visible) {
+    const kit = getHeroKit(poke);
     const col = getTypeColor(kit.attackType);
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = `hero-card${poke.id === selectedHeroId ? ' selected' : ''}`;
+    const isUnlocked = unlockedIds.has(poke.id);
+    const cost = getUnlockCost(poke);
+
+    const card = document.createElement('div');
+    card.className = `hero-card${isUnlocked && poke.id === selectedHeroId ? ' selected' : ''}${isUnlocked ? '' : ' locked'}`;
     card.style.setProperty('--accent', col.main);
     card.dataset.id = String(poke.id);
 
-    const maxStat = 135;
+    const maxStat = 145;
     const atkPct = Math.min(100, Math.round((Math.max(poke.stats.attack, poke.stats.spAttack) / maxStat) * 100));
     const spdPct = Math.min(100, Math.round((poke.stats.speed / maxStat) * 100));
-    const hpPct = Math.min(100, Math.round((kit.maxHp / 170) * 100));
+    const hpPct = Math.min(100, Math.round((kit.maxHp / 180) * 100));
 
     card.innerHTML = `
       <div class="hero-card-top">
@@ -101,7 +203,8 @@ function renderHeroCards(heroes) {
         <div class="type-row">${createTypePills(poke.types)}</div>
       </div>
       <div class="hero-art-wrap">
-        <img src="${poke.assets.artwork}" alt="${poke.name}" class="hero-art" />
+        <img src="${poke.assets.artwork}" alt="${poke.name}" loading="lazy" class="hero-art" />
+        ${isUnlocked ? '' : '<span class="lock-badge">🔒 LOCKED</span>'}
       </div>
       <div class="hero-name">${poke.name}</div>
       <div class="hero-role">${kit.title}</div>
@@ -118,19 +221,34 @@ function renderHeroCards(heroes) {
         <div class="stat-row"><span>PWR</span><div class="bar"><div style="width:${atkPct}%;background:${col.main}"></div></div></div>
         <div class="stat-row"><span>SPD</span><div class="bar"><div style="width:${spdPct}%;background:#38bdf8"></div></div></div>
       </div>
+      ${
+        isUnlocked
+          ? ''
+          : `<button type="button" class="unlock-card-btn" ${pokePoints < cost ? 'disabled' : ''}>UNLOCK · ⭐ ${cost} PTS</button>`
+      }
     `;
 
-    card.addEventListener('click', () => {
-      selectedHeroId = poke.id;
-      sound.unlock();
-      sound.playCry(poke.assets.cry, 0.35);
-      document.querySelectorAll('.hero-card').forEach((el) => {
-        el.classList.toggle('selected', Number(el.dataset.id) === selectedHeroId);
+    if (isUnlocked) {
+      card.addEventListener('click', () => {
+        selectedHeroId = poke.id;
+        sound.unlock();
+        sound.playCry(poke.assets.cry, 0.35);
+        document.querySelectorAll('.hero-card').forEach((el) => {
+          el.classList.toggle('selected', Number(el.dataset.id) === selectedHeroId);
+        });
       });
-    });
+    } else {
+      const unlockBtn = card.querySelector('.unlock-card-btn');
+      unlockBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        unlockPokemon(poke, cost);
+      });
+    }
 
     dom.heroGrid.appendChild(card);
   }
+
+  dom.gridMoreWrap.classList.toggle('hidden', list.length <= displayLimit);
 }
 
 function hideBanner() {
@@ -148,8 +266,6 @@ function showBanner(top, sub, accent = '#38bdf8') {
     dom.waveBanner.classList.add('hidden');
   }, 2400);
 }
-
-let lastPartySignature = '';
 
 function renderPartyDock(party) {
   if (!party || party.length === 0) {
@@ -203,13 +319,25 @@ function updateHud(data) {
     : `${skillLabel} ${data.ult}%`;
   dom.hudUltFill.parentElement.classList.toggle('ult-ready', data.ult >= 100);
 
-  // Sync dedicated Bottom-Right Skill Keycap Dock
+  // Sync Skill 1 Dock [Q]
   dom.skillDockName.textContent = skillLabel;
   dom.skillDockPct.textContent = data.ult >= 100 ? 'READY!' : `${data.ult}%`;
   dom.skillDockFill.style.width = `${data.ult}%`;
   dom.btnSkill.classList.toggle('ready', data.ult >= 100);
 
-  // Sync Bottom-Left Party Switch Dock
+  // Sync Skill 2 Dock [E] (learned after Level 10)
+  if (data.secondSkill) {
+    dom.btnSkill2.classList.remove('hidden');
+    dom.btnSkill2.style.setProperty('--skill-color', data.secondSkill.color);
+    dom.skill2DockName.textContent = `${data.secondSkill.icon} ${data.secondSkill.name.toUpperCase()}`;
+    dom.skill2DockPct.textContent = data.secondSkill.charge >= 100 ? 'READY!' : `${data.secondSkill.charge}%`;
+    dom.skill2DockFill.style.width = `${data.secondSkill.charge}%`;
+    dom.btnSkill2.classList.toggle('ready', data.secondSkill.charge >= 100);
+  } else {
+    dom.btnSkill2.classList.add('hidden');
+  }
+
+  // Sync Party Switch Dock [R]
   if (data.party) {
     renderPartyDock(data.party);
   }
@@ -237,7 +365,9 @@ function updateHud(data) {
 }
 
 function openUpgradeModal(clearedWave, choices) {
-  dom.upgradeSubtitle.textContent = `Wave ${clearedWave} cleared! Pick 1 Poké-Item for Wave ${clearedWave + 1}:`;
+  dom.upgradeEyebrow.textContent = `WAVE ${clearedWave} CLEARED`;
+  dom.upgradeTitle.textContent = 'Choose a Poké-Item Upgrade';
+  dom.upgradeSubtitle.textContent = `Pick 1 Poké-Item for Wave ${clearedWave + 1}:`;
   dom.upgradeCards.innerHTML = '';
   for (const up of choices) {
     const btn = document.createElement('button');
@@ -258,19 +388,43 @@ function openUpgradeModal(clearedWave, choices) {
   dom.upgradeModal.classList.remove('hidden');
 }
 
+function openLearnSecondSkillModal(choices) {
+  dom.upgradeEyebrow.textContent = 'LEVEL 10 MILESTONE UNLOCKED!';
+  dom.upgradeTitle.textContent = 'Learn Your Second Skill [E]';
+  dom.upgradeSubtitle.textContent = 'You conquered Level 10! Choose a permanent Second Skill for the rest of this run (starts at 100% READY):';
+  dom.upgradeCards.innerHTML = '';
+  for (const sk of choices) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'upgrade-card';
+    btn.style.setProperty('--up-color', sk.color);
+    btn.innerHTML = `
+      <span class="up-badge" style="background:${sk.color}">${sk.badge}</span>
+      <h3>${sk.icon} ${sk.name}</h3>
+      <p>${sk.desc}</p>
+    `;
+    btn.addEventListener('click', () => {
+      dom.upgradeModal.classList.add('hidden');
+      engine.learnSecondSkill(sk.id);
+    });
+    dom.upgradeCards.appendChild(btn);
+  }
+  dom.upgradeModal.classList.remove('hidden');
+}
+
 function showResult(isVictory, summary) {
   hideBanner();
   dom.bossBar.classList.add('hidden');
-  dom.resultBadge.textContent = isVictory ? 'KANTO CHAMPION' : 'ARENA DEFEAT';
+  dom.resultBadge.textContent = isVictory ? 'ARENA GRAND CHAMPION' : 'ARENA DEFEAT';
   dom.resultBadge.className = `result-badge ${isVictory ? 'win' : 'lose'}`;
   dom.resultTitle.textContent = isVictory
-    ? `${summary.hero.name} Defeated Mewtwo!`
+    ? `${summary.hero.name} Conquered Arceus!`
     : 'All Pokémon Fainted!';
   dom.resultDesc.textContent = isVictory
-    ? 'The psychic distortion above Cerulean Spire has been shattered!'
-    : `Your party fell on Wave ${summary.wave}. Capture Summon Balls to build a full team and strike again!`;
+    ? `All 19 waves cleared! Total PokePoints banked: ⭐ ${pokePoints.toLocaleString()} PTS.`
+    : `Your party fell on Wave ${summary.wave}. Spend your ⭐ ${pokePoints.toLocaleString()} PokePoints to unlock new Pokémon!`;
   dom.resultStats.innerHTML = `
-    <div><span>SCORE</span><strong>${summary.score.toLocaleString()}</strong></div>
+    <div><span>RUN POINTS</span><strong>+${summary.score.toLocaleString()}</strong></div>
     <div><span>DEFEATED</span><strong>${summary.kills}</strong></div>
     <div><span>WAVE</span><strong>${summary.wave}</strong></div>
   `;
@@ -279,6 +433,7 @@ function showResult(isVictory, summary) {
 }
 
 function startGame() {
+  if (!unlockedIds.has(selectedHeroId)) selectedHeroId = 25;
   const hero = pokemonMap.get(selectedHeroId);
   if (!hero) return;
 
@@ -288,18 +443,18 @@ function startGame() {
   dom.pauseModal.classList.add('hidden');
   dom.upgradeModal.classList.add('hidden');
   dom.bossBar.classList.add('hidden');
+  dom.btnSkill2.classList.add('hidden');
   dom.hud.classList.remove('hidden');
   dom.actionDock.classList.remove('hidden');
   dom.partyDock.classList.remove('hidden');
   lastPartySignature = '';
-  const kit = HERO_KITS[selectedHeroId];
-  if (kit) {
-    dom.btnSkill.style.setProperty('--skill-color', getTypeColor(kit.attackType).main);
-  }
 
+  const kit = getHeroKit(hero);
+  dom.btnSkill.style.setProperty('--skill-color', getTypeColor(kit.attackType).main);
   dom.hudHeroImg.src = hero.assets.artwork;
   dom.hudHeroName.textContent = hero.name.toUpperCase();
 
+  engine.setUnlockedHeroIds(Array.from(unlockedIds));
   engine.resize();
   engine.startRun(selectedHeroId);
 }
@@ -319,21 +474,23 @@ function syncAutoFireUI() {
 
 async function init() {
   sound = new SoundEngine();
+  loadProgress();
+
   const resp = await fetch('data/pokemon_data.json');
   const data = await resp.json();
 
-  const heroes = [];
-  for (const p of data.pokemon) {
+  allPokemon = data.pokemon;
+  for (const p of allPokemon) {
     pokemonMap.set(p.id, p);
-    if (p.role === 'heroes') heroes.push(p);
   }
 
-  dom.rosterCount.textContent = `${data.count} Real Pokémon Loaded from PokéAPI`;
-  renderHeroCards(heroes);
+  dom.rosterCount.textContent = `${data.count.toLocaleString()} Real Pokémon Loaded from PokéAPI`;
 
   engine = new PokeStrikeEngine(dom.canvas, pokemonMap, sound, {
     onHudUpdate: updateHud,
     onWaveClear: openUpgradeModal,
+    onLearnSecondSkill: openLearnSecondSkillModal,
+    onPointsEarned: (pts) => addPokePoints(pts),
     onGameOver: (summary) => showResult(false, summary),
     onVictory: (summary) => showResult(true, summary),
     onBanner: showBanner,
@@ -349,6 +506,46 @@ async function init() {
     },
   });
 
+  syncProgressUI();
+  renderHeroCards();
+
+  // Filter tabs & search for all 1,025 Pokémon
+  document.querySelectorAll('.filter-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      activeFilter = tab.dataset.filter;
+      displayLimit = 30;
+      document.querySelectorAll('.filter-tab').forEach((t) => t.classList.toggle('active', t === tab));
+      renderHeroCards();
+    });
+  });
+
+  dom.pokedexSearch.addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    if (searchQuery.trim().length > 0 && activeFilter === 'unlocked') {
+      activeFilter = 'all';
+      document.querySelectorAll('.filter-tab').forEach((t) => t.classList.toggle('active', t.dataset.filter === 'all'));
+    }
+    displayLimit = 30;
+    renderHeroCards();
+  });
+
+  dom.btnShowMore.addEventListener('click', () => {
+    displayLimit += 40;
+    renderHeroCards();
+  });
+
+  dom.btnRandomUnlock.addEventListener('click', () => {
+    const locked = allPokemon.filter((p) => !unlockedIds.has(p.id));
+    if (locked.length === 0 || pokePoints < 500) return;
+    const pick = locked[Math.floor(Math.random() * locked.length)];
+    unlockPokemon(pick, 500);
+    activeFilter = 'unlocked';
+    searchQuery = '';
+    dom.pokedexSearch.value = '';
+    document.querySelectorAll('.filter-tab').forEach((t) => t.classList.toggle('active', t.dataset.filter === 'unlocked'));
+    renderHeroCards();
+  });
+
   // Enable Touch Mode immediately on iPhone / iPad / coarse-pointer touch screens
   const isTouchDevice =
     (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
@@ -358,7 +555,6 @@ async function init() {
     document.body.classList.add('touch-mode');
   }
 
-  // Zero-latency tap/click helper for touch action buttons
   const bindTap = (el, fn) => {
     let touched = false;
     el.addEventListener('touchstart', (e) => {
@@ -377,7 +573,6 @@ async function init() {
     });
   };
 
-  // Allow clicking/tapping the HUD Ultimate, Dash, Skill, and Party Switch buttons directly
   dom.hudUltFill.parentElement.style.cursor = 'pointer';
   dom.hudUltFill.parentElement.addEventListener('click', () => {
     if (engine.state === 'playing') engine.triggerUltimate();
@@ -385,19 +580,23 @@ async function init() {
   bindTap(dom.btnSkill, () => {
     if (engine.state === 'playing') engine.triggerUltimate();
   });
+  bindTap(dom.btnSkill2, () => {
+    if (engine.state === 'playing') engine.triggerSecondSkill();
+  });
   bindTap(dom.btnTouchDash, () => {
     if (engine.state === 'playing') engine.triggerDash();
   });
   bindTap(dom.btnPartySwitch, () => {
     if (engine.state === 'playing') engine.switchPokemon();
   });
-  dom.hudDashFill.parentElement.style.cursor = 'pointer';
-  dom.hudDashFill.parentElement.addEventListener('click', () => {
-    if (engine.state === 'playing') engine.triggerDash();
-  });
 
   // Expose debug handle for automated regression testing
   window.__pokestrike = engine;
+  window.__pokestrikeUI = {
+    getPoints: () => pokePoints,
+    addPoints: (n) => addPokePoints(n),
+    getUnlocked: () => Array.from(unlockedIds),
+  };
 
   dom.startBtn.addEventListener('click', startGame);
 
@@ -432,6 +631,8 @@ async function init() {
     dom.actionDock.classList.add('hidden');
     dom.partyDock.classList.add('hidden');
     dom.bossBar.classList.add('hidden');
+    syncProgressUI();
+    renderHeroCards();
     dom.menuScreen.classList.remove('hidden');
   });
 
@@ -463,6 +664,8 @@ async function init() {
     dom.actionDock.classList.add('hidden');
     dom.partyDock.classList.add('hidden');
     dom.bossBar.classList.add('hidden');
+    syncProgressUI();
+    renderHeroCards();
     dom.menuScreen.classList.remove('hidden');
   });
 
