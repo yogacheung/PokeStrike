@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PokéStrike: Elemental Arena</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f8fafc' stroke='%230f172a' stroke-width='4'/%3E%3Cpath d='M2 32a30 30 0 0 1 60 0z' fill='%23ef4444'/%3E%3Crect x='2' y='29' width='60' height='6' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23f8fafc' stroke='%230f172a' stroke-width='4'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="stage">
+    <canvas id="game-canvas" aria-label="PokéStrike Elemental Arena"></canvas>
+
+    <!-- Active Combat HUD (<= 4 glanceable clusters) -->
+    <header id="hud" class="hud hidden">
+      <!-- Cluster 1: Hero Vitals, Ult & Dash -->
+      <section class="hud-cluster hud-vitals">
+        <img id="hud-hero-img" class="hud-avatar" alt="Active Pokémon" />
+        <div class="vitals-bars">
+          <div class="vitals-top">
+            <span id="hud-hero-name" class="hud-name">PIKACHU</span>
+            <span id="hud-hp-text" class="hud-mono">115 / 115</span>
+          </div>
+          <div class="meter hp-meter"><div id="hud-hp-fill" class="meter-fill"></div></div>
+          <div class="sub-meters">
+            <div class="meter ult-meter" title="Ultimate [Q or Right-Click]">
+              <div id="hud-ult-fill" class="meter-fill"></div>
+              <span id="hud-ult-text" class="meter-label">25%</span>
+            </div>
+            <div class="meter dash-meter" title="Dash [Space or Shift]">
+              <div id="hud-dash-fill" class="meter-fill"></div>
+              <span class="meter-label">DASH</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Cluster 2: Wave & Score -->
+      <section class="hud-cluster hud-wave">
+        <div class="wave-top">
+          <span id="hud-wave" class="wave-badge">WAVE 1/9</span>
+          <span id="hud-remaining" class="hud-muted">12 LEFT</span>
+        </div>
+        <div class="score-row">
+          <span id="hud-score" class="score-val">0</span>
+          <span id="hud-combo" class="combo-badge"></span>
+        </div>
+      </section>
+
+      <!-- Cluster 3: Quick Toggles -->
+      <section class="hud-cluster hud-controls">
+        <button id="btn-autofire" type="button" class="hud-btn" title="Toggle Auto-Fire [F]">AUTO: OFF</button>
+        <button id="btn-mute" type="button" class="hud-btn active" title="Toggle Sound">SFX ON</button>
+        <button id="btn-pause" type="button" class="hud-btn" title="Pause [P / Esc]">PAUSE</button>
+      </section>
+    </header>
+
+    <!-- Dedicated Party Switch Dock (Bottom-Left) -->
+    <section id="party-dock" class="party-dock hidden" aria-label="Captured Pokémon Party">
+      <button id="btn-party-switch" type="button" class="party-key-hint" title="Switch Pokémon [R]">
+        <kbd>R</kbd>
+        <span>SWITCH</span>
+      </button>
+      <div id="party-slots" class="party-slots"></div>
+    </section>
+
+    <!-- Bottom-Right Action Dock: Touch DASH + Special Skill -->
+    <div id="action-dock" class="action-dock hidden">
+      <button id="btn-touch-dash" type="button" class="touch-dash-btn" title="Dash [Space]">
+        <span class="dash-ring"></span>
+        <span class="dash-txt">DASH</span>
+      </button>
+      <button id="btn-skill" type="button" class="skill-dock" title="Cast Special Skill [Q / E / Right-Click]">
+        <div class="skill-keycap">Q</div>
+        <div class="skill-dock-info">
+          <div class="skill-dock-top">
+            <span id="skill-dock-name">⚡ THUNDERBOLT STORM</span>
+            <span id="skill-dock-pct" class="hud-mono">25%</span>
+          </div>
+          <div class="skill-dock-bar"><div id="skill-dock-fill" class="skill-dock-fill"></div></div>
+        </div>
+      </button>
+    </div>
+
+    <!-- Cluster 4: Boss Health Bar (visible during Boss waves) -->
+    <section id="boss-bar" class="boss-bar hidden" aria-live="polite">
+      <div class="boss-header">
+        <div>
+          <span id="boss-name" class="boss-name">GYARADOS</span>
+          <span id="boss-title" class="boss-title">RAGING SEA SERPENT</span>
+        </div>
+        <span id="boss-hp-text" class="hud-mono">1050 / 1050</span>
+      </div>
+      <div class="boss-track"><div id="boss-hp-fill" class="boss-fill"></div></div>
+    </section>
+
+    <!-- Wave / Boss Announcement Banner -->
+    <div id="wave-banner" class="wave-banner hidden">
+      <div id="banner-top" class="banner-top">WAVE 1</div>
+      <div id="banner-sub" class="banner-sub">Defeat 12 Wild Pokémon</div>
+    </div>
+
+    <!-- Title & Starter Selection Overlay -->
+    <section id="menu-screen" class="overlay menu-overlay">
+      <div class="menu-panel">
+        <div class="brand-header">
+          <div class="pokeball-emblem" aria-hidden="true"></div>
+          <div>
+            <div class="eyebrow">TOP-DOWN ELEMENTAL ACTION SHOOTER</div>
+            <h1>POKÉSTRIKE: <span>ELEMENTAL ARENA</span></h1>
+          </div>
+          <a href="docs/game_bible.html" target="_blank" rel="noopener" class="bible-link">Game Design Bible ↗</a>
+        </div>
+
+        <p class="subtitle">
+          Choose your Pokémon partner, exploit <strong>2× Super Effective</strong> type matchups, dodge bullet barrages, and defeat <strong>Gyarados</strong>, <strong>Dragonite</strong>, and <strong>Mewtwo</strong>.
+        </p>
+
+        <div id="hero-grid" class="hero-grid"></div>
+
+        <div class="menu-footer">
+          <div class="controls-strip">
+            <span><kbd>WASD</kbd> Move</span>
+            <span><kbd>Mouse</kbd> Aim &amp; Shoot</span>
+            <span><kbd>Space</kbd> Dash</span>
+            <span><kbd>Q</kbd> / <kbd>RMB</kbd> Special Skill</span>
+            <span><kbd>R</kbd> Switch Pokémon</span>
+            <span><kbd>F</kbd> Auto-Fire</span>
+          </div>
+          <div class="launch-group">
+            <span id="roster-count" class="roster-pill">Loading PokéAPI Roster…</span>
+            <button id="start-btn" type="button" class="primary-btn">ENTER ARENA</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Between-Wave Upgrade Draft Modal -->
+    <section id="upgrade-modal" class="overlay hidden">
+      <div class="modal-panel">
+        <div class="eyebrow">WAVE CLEARED</div>
+        <h2>Choose a Poké-Item Upgrade</h2>
+        <p id="upgrade-subtitle" class="subtitle"></p>
+        <div id="upgrade-cards" class="upgrade-cards"></div>
+      </div>
+    </section>
+
+    <!-- Pause & Accessibility Settings Modal -->
+    <section id="pause-modal" class="overlay hidden">
+      <div class="modal-panel compact-modal">
+        <div class="eyebrow">PAUSED</div>
+        <h2>Arena Settings</h2>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Screen Shake Effects</span>
+            <input id="toggle-shake" type="checkbox" checked />
+          </label>
+          <label class="setting-row">
+            <span>Auto-Fire Mode (F)</span>
+            <input id="toggle-autofire-modal" type="checkbox" />
+          </label>
+          <label class="setting-row">
+            <span>Mute All Audio</span>
+            <input id="toggle-mute-modal" type="checkbox" />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-resume" type="button" class="primary-btn">RESUME</button>
+          <button id="btn-restart" type="button" class="secondary-btn">RESTART</button>
+          <button id="btn-quit" type="button" class="ghost-btn">CHANGE POKÉMON</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory / Game Over Modal -->
+    <section id="result-modal" class="overlay hidden">
+      <div class="modal-panel compact-modal">
+        <div id="result-badge" class="result-badge win">KANTO CHAMPION</div>
+        <h2 id="result-title">Victory!</h2>
+        <p id="result-desc" class="subtitle"></p>
+        <div id="result-stats" class="result-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-endless" type="button" class="primary-btn hidden">CONTINUE ENDLESS</button>
+          <button id="btn-play-again" type="button" class="primary-btn">PLAY AGAIN</button>
+          <button id="btn-back-menu" type="button" class="secondary-btn">STARTER SELECT</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

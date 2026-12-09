@@ -1,0 +1,478 @@
+{
+  "source": "Pok\u00e9API (https://pokeapi.co/api/v2/pokemon/)",
+  "count": 20,
+  "pokemon": [
+    {
+      "id": 25,
+      "name": "Pikachu",
+      "role": "heroes",
+      "types": [
+        "electric"
+      ],
+      "stats": {
+        "hp": 35,
+        "attack": 55,
+        "defense": 40,
+        "spAttack": 50,
+        "spDefense": 50,
+        "speed": 90
+      },
+      "height": 4,
+      "weight": 60,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/25.png",
+        "sprite": "assets/pokemon/sprites/25.png",
+        "cry": "assets/pokemon/cries/25.ogg"
+      }
+    },
+    {
+      "id": 6,
+      "name": "Charizard",
+      "role": "heroes",
+      "types": [
+        "fire",
+        "flying"
+      ],
+      "stats": {
+        "hp": 78,
+        "attack": 84,
+        "defense": 78,
+        "spAttack": 109,
+        "spDefense": 85,
+        "speed": 100
+      },
+      "height": 17,
+      "weight": 905,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/6.png",
+        "sprite": "assets/pokemon/sprites/6.png",
+        "cry": "assets/pokemon/cries/6.ogg"
+      }
+    },
+    {
+      "id": 9,
+      "name": "Blastoise",
+      "role": "heroes",
+      "types": [
+        "water"
+      ],
+      "stats": {
+        "hp": 79,
+        "attack": 83,
+        "defense": 100,
+        "spAttack": 85,
+        "spDefense": 105,
+        "speed": 78
+      },
+      "height": 16,
+      "weight": 855,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/9.png",
+        "sprite": "assets/pokemon/sprites/9.png",
+        "cry": "assets/pokemon/cries/9.ogg"
+      }
+    },
+    {
+      "id": 3,
+      "name": "Venusaur",
+      "role": "heroes",
+      "types": [
+        "grass",
+        "poison"
+      ],
+      "stats": {
+        "hp": 80,
+        "attack": 82,
+        "defense": 83,
+        "spAttack": 100,
+        "spDefense": 100,
+        "speed": 80
+      },
+      "height": 20,
+      "weight": 1000,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/3.png",
+        "sprite": "assets/pokemon/sprites/3.png",
+        "cry": "assets/pokemon/cries/3.ogg"
+      }
+    },
+    {
+      "id": 94,
+      "name": "Gengar",
+      "role": "heroes",
+      "types": [
+        "ghost",
+        "poison"
+      ],
+      "stats": {
+        "hp": 60,
+        "attack": 65,
+        "defense": 60,
+        "spAttack": 130,
+        "spDefense": 75,
+        "speed": 110
+      },
+      "height": 15,
+      "weight": 405,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/94.png",
+        "sprite": "assets/pokemon/sprites/94.png",
+        "cry": "assets/pokemon/cries/94.ogg"
+      }
+    },
+    {
+      "id": 41,
+      "name": "Zubat",
+      "role": "enemies",
+      "types": [
+        "poison",
+        "flying"
+      ],
+      "stats": {
+        "hp": 40,
+        "attack": 45,
+        "defense": 35,
+        "spAttack": 30,
+        "spDefense": 40,
+        "speed": 55
+      },
+      "height": 8,
+      "weight": 75,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/41.png",
+        "sprite": "assets/pokemon/sprites/41.png",
+        "cry": "assets/pokemon/cries/41.ogg"
+      }
+    },
+    {
+      "id": 19,
+      "name": "Rattata",
+      "role": "enemies",
+      "types": [
+        "normal"
+      ],
+      "stats": {
+        "hp": 30,
+        "attack": 56,
+        "defense": 35,
+        "spAttack": 25,
+        "spDefense": 35,
+        "speed": 72
+      },
+      "height": 3,
+      "weight": 35,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/19.png",
+        "sprite": "assets/pokemon/sprites/19.png",
+        "cry": "assets/pokemon/cries/19.ogg"
+      }
+    },
+    {
+      "id": 92,
+      "name": "Gastly",
+      "role": "enemies",
+      "types": [
+        "ghost",
+        "poison"
+      ],
+      "stats": {
+        "hp": 30,
+        "attack": 35,
+        "defense": 30,
+        "spAttack": 100,
+        "spDefense": 35,
+        "speed": 80
+      },
+      "height": 13,
+      "weight": 1,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/92.png",
+        "sprite": "assets/pokemon/sprites/92.png",
+        "cry": "assets/pokemon/cries/92.ogg"
+      }
+    },
+    {
+      "id": 81,
+      "name": "Magnemite",
+      "role": "enemies",
+      "types": [
+        "electric",
+        "steel"
+      ],
+      "stats": {
+        "hp": 25,
+        "attack": 35,
+        "defense": 70,
+        "spAttack": 95,
+        "spDefense": 55,
+        "speed": 45
+      },
+      "height": 3,
+      "weight": 60,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/81.png",
+        "sprite": "assets/pokemon/sprites/81.png",
+        "cry": "assets/pokemon/cries/81.ogg"
+      }
+    },
+    {
+      "id": 37,
+      "name": "Vulpix",
+      "role": "enemies",
+      "types": [
+        "fire"
+      ],
+      "stats": {
+        "hp": 38,
+        "attack": 41,
+        "defense": 40,
+        "spAttack": 50,
+        "spDefense": 65,
+        "speed": 65
+      },
+      "height": 6,
+      "weight": 99,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/37.png",
+        "sprite": "assets/pokemon/sprites/37.png",
+        "cry": "assets/pokemon/cries/37.ogg"
+      }
+    },
+    {
+      "id": 60,
+      "name": "Poliwag",
+      "role": "enemies",
+      "types": [
+        "water"
+      ],
+      "stats": {
+        "hp": 40,
+        "attack": 50,
+        "defense": 40,
+        "spAttack": 40,
+        "spDefense": 40,
+        "speed": 90
+      },
+      "height": 6,
+      "weight": 124,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/60.png",
+        "sprite": "assets/pokemon/sprites/60.png",
+        "cry": "assets/pokemon/cries/60.ogg"
+      }
+    },
+    {
+      "id": 1,
+      "name": "Bulbasaur",
+      "role": "enemies",
+      "types": [
+        "grass",
+        "poison"
+      ],
+      "stats": {
+        "hp": 45,
+        "attack": 49,
+        "defense": 49,
+        "spAttack": 65,
+        "spDefense": 65,
+        "speed": 45
+      },
+      "height": 7,
+      "weight": 69,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/1.png",
+        "sprite": "assets/pokemon/sprites/1.png",
+        "cry": "assets/pokemon/cries/1.ogg"
+      }
+    },
+    {
+      "id": 63,
+      "name": "Abra",
+      "role": "enemies",
+      "types": [
+        "psychic"
+      ],
+      "stats": {
+        "hp": 25,
+        "attack": 20,
+        "defense": 15,
+        "spAttack": 105,
+        "spDefense": 55,
+        "speed": 90
+      },
+      "height": 9,
+      "weight": 195,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/63.png",
+        "sprite": "assets/pokemon/sprites/63.png",
+        "cry": "assets/pokemon/cries/63.ogg"
+      }
+    },
+    {
+      "id": 74,
+      "name": "Geodude",
+      "role": "enemies",
+      "types": [
+        "rock",
+        "ground"
+      ],
+      "stats": {
+        "hp": 40,
+        "attack": 80,
+        "defense": 100,
+        "spAttack": 30,
+        "spDefense": 30,
+        "speed": 20
+      },
+      "height": 4,
+      "weight": 200,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/74.png",
+        "sprite": "assets/pokemon/sprites/74.png",
+        "cry": "assets/pokemon/cries/74.ogg"
+      }
+    },
+    {
+      "id": 67,
+      "name": "Machoke",
+      "role": "enemies",
+      "types": [
+        "fighting"
+      ],
+      "stats": {
+        "hp": 80,
+        "attack": 100,
+        "defense": 70,
+        "spAttack": 50,
+        "spDefense": 60,
+        "speed": 45
+      },
+      "height": 15,
+      "weight": 705,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/67.png",
+        "sprite": "assets/pokemon/sprites/67.png",
+        "cry": "assets/pokemon/cries/67.ogg"
+      }
+    },
+    {
+      "id": 93,
+      "name": "Haunter",
+      "role": "enemies",
+      "types": [
+        "ghost",
+        "poison"
+      ],
+      "stats": {
+        "hp": 45,
+        "attack": 50,
+        "defense": 45,
+        "spAttack": 115,
+        "spDefense": 55,
+        "speed": 95
+      },
+      "height": 16,
+      "weight": 1,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/93.png",
+        "sprite": "assets/pokemon/sprites/93.png",
+        "cry": "assets/pokemon/cries/93.ogg"
+      }
+    },
+    {
+      "id": 123,
+      "name": "Scyther",
+      "role": "enemies",
+      "types": [
+        "bug",
+        "flying"
+      ],
+      "stats": {
+        "hp": 70,
+        "attack": 110,
+        "defense": 80,
+        "spAttack": 55,
+        "spDefense": 80,
+        "speed": 105
+      },
+      "height": 15,
+      "weight": 560,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/123.png",
+        "sprite": "assets/pokemon/sprites/123.png",
+        "cry": "assets/pokemon/cries/123.ogg"
+      }
+    },
+    {
+      "id": 130,
+      "name": "Gyarados",
+      "role": "bosses",
+      "types": [
+        "water",
+        "flying"
+      ],
+      "stats": {
+        "hp": 95,
+        "attack": 125,
+        "defense": 79,
+        "spAttack": 60,
+        "spDefense": 100,
+        "speed": 81
+      },
+      "height": 65,
+      "weight": 2350,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/130.png",
+        "sprite": "assets/pokemon/sprites/130.png",
+        "cry": "assets/pokemon/cries/130.ogg"
+      }
+    },
+    {
+      "id": 149,
+      "name": "Dragonite",
+      "role": "bosses",
+      "types": [
+        "dragon",
+        "flying"
+      ],
+      "stats": {
+        "hp": 91,
+        "attack": 134,
+        "defense": 95,
+        "spAttack": 100,
+        "spDefense": 100,
+        "speed": 80
+      },
+      "height": 22,
+      "weight": 2100,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/149.png",
+        "sprite": "assets/pokemon/sprites/149.png",
+        "cry": "assets/pokemon/cries/149.ogg"
+      }
+    },
+    {
+      "id": 150,
+      "name": "Mewtwo",
+      "role": "bosses",
+      "types": [
+        "psychic"
+      ],
+      "stats": {
+        "hp": 106,
+        "attack": 110,
+        "defense": 90,
+        "spAttack": 154,
+        "spDefense": 90,
+        "speed": 130
+      },
+      "height": 20,
+      "weight": 1220,
+      "assets": {
+        "artwork": "assets/pokemon/artwork/150.png",
+        "sprite": "assets/pokemon/sprites/150.png",
+        "cry": "assets/pokemon/cries/150.ogg"
+      }
+    }
+  ]
+}

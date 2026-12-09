@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PokéStrike: Elemental Arena — Game Design Bible & Build Tracker</title>
+<style>
+  :root {
+    --bg: #0a0e1a; --surface: #11182c; --card: #17213a; --border: #27355a;
+    --fg: #eef3ff; --muted: #93a4c9; --accent: #38bdf8; --accent2: #a78bfa;
+    --ok: #22c55e; --warn: #f59e0b; --danger: #f43f5e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.5; }
+  header { padding: 18px 24px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 21px; }
+  .meta-line { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--fg); padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #051322; border-color: var(--accent); }
+  nav.tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 24px; background: #0d1324; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .tab { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 7px 13px; border-radius: 8px; }
+  .tab.active { background: var(--card); border-color: var(--accent); color: var(--fg); }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 60px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .kpi .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .kpi .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .progress-bar { height: 10px; border-radius: 999px; background: #0c1222; border: 1px solid var(--border); overflow: hidden; margin-bottom: 18px; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width .2s; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 15px; display: flex; flex-direction: column; gap: 8px; }
+  .card h3 { margin: 0; font-size: 16px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(56,189,248,.14); color: #7dd3fc; font-weight: 600; }
+  .tag.p0 { background: rgba(244,63,94,.2); color: #fda4af; }
+  .tag.p1 { background: rgba(245,158,11,.2); color: #fcd34d; }
+  .tag.done { background: rgba(34,197,94,.2); color: #86efac; }
+  .tag.in_progress { background: rgba(56,189,248,.2); color: #7dd3fc; }
+  .tag.review { background: rgba(167,139,250,.22); color: #ddd6fe; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+  input, select, textarea { background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 13px; font-family: inherit; }
+  input[type="search"] { flex: 1; min-width: 200px; }
+  .form-row { display: flex; flex-wrap: wrap; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 16px; }
+  .swatch-row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .swatch { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 12px; }
+  .swatch-dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); }
+  .check-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+  .task-row { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .task-row.done { border-left-color: var(--ok); opacity: .78; }
+  .task-row.in_progress { border-left-color: var(--accent); }
+  .task-row.review { border-left-color: var(--accent2); }
+  .task-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: var(--ok); color: #052e16; padding: 10px 14px; border-radius: 8px; font-weight: 700; font-size: 13px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="hdrTitle">PokéStrike: Elemental Arena</h1>
+    <div class="meta-line" id="hdrMeta"></div>
+  </div>
+  <div class="actions">
+    <button id="btnExportJson" class="primary">Export Updated JSON</button>
+    <button id="btnExportMd">Export Status Report (.md)</button>
+    <button id="btnReset">Reset Local Edits</button>
+  </div>
+</header>
+<nav class="tabs" id="tabBar">
+  <button class="tab active" data-tab="overview">Overview &amp; Pillars</button>
+  <button class="tab" data-tab="story">Story &amp; World</button>
+  <button class="tab" data-tab="characters">Characters</button>
+  <button class="tab" data-tab="gameplay">Gameplay &amp; Platforms</button>
+  <button class="tab" data-tab="uiux">UI / UX &amp; Art</button>
+  <button class="tab" data-tab="tracker">Build Tracker &amp; Report</button>
+</nav>
+<main>
+  <section id="panel-overview" class="panel active"></section>
+  <section id="panel-story" class="panel"></section>
+  <section id="panel-characters" class="panel"></section>
+  <section id="panel-gameplay" class="panel"></section>
+  <section id="panel-uiux" class="panel"></section>
+  <section id="panel-tracker" class="panel"></section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const INITIAL = {"meta": {"title": "Pok\u00e9Strike: Elemental Arena", "genre": "Top-Down Elemental Action Shooter (Arcade Roguelite)", "engine": "HTML5 Canvas + Vanilla ES6 + Web Audio API", "platforms": ["Web", "PC"], "current_phase": "Vertical Slice", "audience": "Pok\u00e9mon fans and arcade twin-stick / bullet-heaven shooter players", "hook": "Command real Pok\u00e9mon with authentic stats, sprites, cries, and elemental type-effectiveness in a fast-paced 60 FPS twin-stick arena shooter culminating in a Mewtwo boss showdown.", "pillars": ["Authentic Pok\u00e9mon Identity: Real Pok\u00e9API stats, official sprites, cries, and 2x/0.5x elemental type-matchup combat", "Juicy 30-Second Arcade Loop: Crisp WASD movement, mouse-aimed elemental fire, invulnerable phase-dash, hit-stop, and Ultimate Bursts", "Build-Crafting & Boss Escalation: Wave-based roguelite upgrades, Pok\u00e9ball drops, and multi-phase bosses (Gyarados, Dragonite, Mewtwo)"]}, "story": {"premise": "A mysterious psychic distortion above Cerulean Spire has enraged wild Kanto Pok\u00e9mon into relentless elemental swarms. As an Elite Trainer's ace partner, enter the Elemental Arena, survive 9 escalating waves, and break Mewtwo's psychic resonance.", "world_background": "Set in an illuminated battle stadium suspended above Kanto's Indigo Plateau, where elemental energy fields amplify attacks and drop Pok\u00e9ball power cores from defeated foes.", "acts": [{"act": "Act 1 \u2014 Waves 1\u20133: Awakening Swarm & Gyarados", "summary": "Master movement, aiming, dodging, and type matchups against Kanto scouts before facing the enraged Sea Serpent Boss: Gyarados."}, {"act": "Act 2 \u2014 Waves 4\u20136: Elemental Escalation & Dragonite", "summary": "Ranged elemental shooters and armored bruisers flood the arena; draft synergistic upgrades to topple Dragonite's Draco Meteor barrage."}, {"act": "Act 3 \u2014 Waves 7\u20139: Psychic Singularity & Mewtwo", "summary": "Survive elite mixed squads and overcome Mewtwo's teleporting Psystrike bullet-hell patterns to restore calm to Kanto."}], "regions": [{"name": "Indigo Elemental Stadium", "biome": "Luminous Arena", "description": "High-contrast tactical battle floor with subtle Pok\u00e9ball center-court markings and clear projectile readability."}, {"name": "Cerulean Distortion Zone", "biome": "Boss Arena Shift", "description": "Ambient arena lighting shifts dynamically during Boss encounters (Gyarados tidal blue, Dragonite amber storm, Mewtwo psychic violet)."}]}, "characters": [{"name": "Pikachu (#25)", "role": "Playable Hero \u2014 Speedster / Chain Striker", "faction": "Trainer's Ace Team", "abilities": ["Twin Volt Shot (Rapid Electric bolts)", "Quick Attack Dash (High-speed i-frame dodge)", "Thunderstorm Nova (360\u00b0 AoE lightning burst)"], "arc": "Agile electric striker excelling against Water and Flying foes like Gyarados."}, {"name": "Charizard (#6)", "role": "Playable Hero \u2014 Heavy Blaster", "faction": "Trainer's Ace Team", "abilities": ["Flamethrower Burst (Piercing high-damage fireballs)", "Wing Dash (Evade with scorching trail)", "Blast Burn (Expanding ring of explosive flame)"], "arc": "High-power Fire/Flying sweeper that melts Grass, Bug, and Steel enemies."}, {"name": "Blastoise (#9)", "role": "Playable Hero \u2014 Tank / Shotgunner", "faction": "Trainer's Ace Team", "abilities": ["Hydro Cannon Spread (3-way knockback water blasts)", "Shell Slide (Armored dash)", "Hydro Vortex (360\u00b0 swirling water barrage)"], "arc": "Durable Water powerhouse that crushes Fire, Rock, and Ground chargers."}, {"name": "Venusaur (#3)", "role": "Playable Hero \u2014 Tactical Homing", "faction": "Trainer's Ace Team", "abilities": ["Razor Leaf Volley (Light-homing Grass blades)", "Vine Step (Snappy evasive dash)", "Solar Beam (High-damage sweeping radial pulse)"], "arc": "Sustained Grass/Poison controller with superior survivability and homing pressure."}, {"name": "Gengar (#94)", "role": "Playable Hero \u2014 Glass-Cannon Assassin", "faction": "Trainer's Ace Team", "abilities": ["Shadow Ball Barrage (Fast spectral orbs)", "Shadow Phase (Ultra-low cooldown phantom dash)", "Nightmare Pulse (Psychic/Ghost crushing detonation)"], "arc": "Lethal Ghost/Poison striker uniquely super-effective against Mewtwo."}, {"name": "Gyarados (#130)", "role": "Wave 3 Boss", "faction": "Distortion Enraged", "abilities": ["Aqua Spiral Barrage", "Tidal Charge", "Hyper Beam Burst"], "arc": "First major skill check testing dodging and radial projectile weaving."}, {"name": "Dragonite (#149)", "role": "Wave 6 Boss", "faction": "Distortion Enraged", "abilities": ["Draco Spread", "Extreme Speed Dash", "Meteor Ring"], "arc": "Mid-game aerial juggernaut demanding dash-timing mastery."}, {"name": "Mewtwo (#150)", "role": "Wave 9 Final Boss", "faction": "Psychic Singularity", "abilities": ["Psystrike Ring", "Teleport Ambush", "Psychic Nova"], "arc": "Apex final encounter combining teleportation and bullet-hell patterns."}], "gameplay": {"core_loop": ["Aim & fire elemental projectiles while kiting enemy Pok\u00e9mon (WASD + Mouse)", "Trigger Dash (Space/Shift) through danger and unleash Ultimate (Q/Right-Click) when charged", "Exploit 2x Super Effective type matchups and collect Pok\u00e9ball drops (XP, Oran Berries, Full Restores)", "Draft 1 of 3 roguelite upgrades between waves and defeat Wave 3/6/9 Bosses"], "mechanics": [{"name": "Authentic Type Effectiveness", "description": "Every projectile carries its Pok\u00e9mon elemental type; hits calculate real Gen-IX-style multipliers (2.0x Super Effective, 0.5x Not Very Effective) with distinct visual popups and audio chimes."}, {"name": "Wave Roguelite Upgrades", "description": "Between waves, choose from 3 curated Pok\u00e9-upgrades (Multi-Shot, Choice Specs +Dmg, Quick Claw +Fire Rate, Leftovers Regen, Focus Sash Shield, Charge Core)."}, {"name": "Ultimate Elemental Burst", "description": "Dealing damage and defeating foes fills the Ultimate meter; unleashing it plays the hero's real Pok\u00e9mon cry and clears bullets/enemies in a signature elemental pattern."}], "platform_notes": [{"platform": "Web", "controls": "WASD/Arrows move, Mouse aim & LMB shoot (Auto-Fire toggle F), Space/Shift dash, Q/RMB Ultimate, P/Esc pause", "target": "Zero-build instant load < 5 MB, 60 FPS Canvas 2D, Web Audio unlock on interaction"}, {"platform": "PC", "controls": "Full keyboard + mouse precision with responsive viewport scaling", "target": "60+ FPS with hit-stop and optional reduced-motion toggle"}]}, "ui_ux": {"art_direction": "High-contrast dark-arena Pok\u00e9dex arcade aesthetic: crisp official Pok\u00e9mon sprites with glowing type-colored rim auras, readable elemental projectiles, and clean <=4 cluster HUD.", "palette": [{"name": "Arena Obsidian", "hex": "#0b1020"}, {"name": "Pok\u00e9dex Cyan", "hex": "#38bdf8"}, {"name": "Super Effective Gold", "hex": "#fbbf24"}, {"name": "Pok\u00e9ball Crimson", "hex": "#ef4444"}], "screens": [{"name": "Starter Select & Title Screen", "purpose": "Choose from 5 real Pok\u00e9mon with authentic stats, types, and weapon previews; launch into action in 2 clicks"}, {"name": "Active Arena HUD", "purpose": "4 glanceable clusters: Hero HP/XP/Ult, Wave & Score, Active Boss Bar, and Control/Audio quick-toggles"}, {"name": "Between-Wave Upgrade Draft", "purpose": "3-card roguelite upgrade selection with clear stat deltas"}, {"name": "Pause & Accessibility Settings", "purpose": "Mute audio toggle, screen-shake reduction toggle, auto-fire toggle, and instant restart"}], "accessibility": [{"item": "Textual 'SUPER EFFECTIVE!' and 'RESISTED' labels alongside color-coded damage popups", "done": true}, {"item": "Auto-Fire toggle (F key or HUD button) to reduce hand strain", "done": true}, {"item": "Screen-shake reduction toggle in Pause/Settings menu", "done": true}, {"item": "Global audio mute toggle with safe Web Audio API unlock", "done": true}], "audio_cues": ["Real Pok\u00e9mon cries (.ogg from Pok\u00e9API) played on hero selection, Ultimate activation, and Boss entrances", "Synthesized Web Audio elemental firing SFX, Super Effective high-harmonic chime, dash whoosh, and pickup chimes"]}, "tasks": [{"id": "T-01", "phase": "Concept", "discipline": "design", "priority": "P0", "title": "Lock pitch, 3 pillars, roster, and core loop in Game Design Bible", "status": "done", "notes": "Completed full 7-stage design for Pok\u00e9Strike: Elemental Arena."}, {"id": "T-02", "phase": "Prototype", "discipline": "art", "priority": "P0", "title": "Fetch real Pok\u00e9mon stats, sprites, artwork, and cries from Pok\u00e9API", "status": "done", "notes": "Fetched 20 real Pok\u00e9mon (stats, artwork, sprites, cries) from Pok\u00e9API."}, {"id": "T-03", "phase": "Vertical Slice", "discipline": "code", "priority": "P0", "title": "Implement 60 FPS Canvas shooting engine, type chart, wave director, and boss AI", "status": "done", "notes": "Implemented 60 FPS Canvas engine, type chart, wave director, and 3 Boss AI patterns."}, {"id": "T-04", "phase": "Vertical Slice", "discipline": "audio", "priority": "P1", "title": "Build Web Audio SFX synthesizer and real Pok\u00e9mon cry player", "status": "done", "notes": "Implemented Web Audio procedural SFX and real Pok\u00e9mon .ogg cry playback."}, {"id": "T-05", "phase": "Alpha", "discipline": "design", "priority": "P1", "title": "Build Starter Select UI, <=4 cluster HUD, Upgrade Draft, and Settings", "status": "done", "notes": "Built Starter Select UI, 4-cluster HUD, Upgrade Draft, and Pause/Accessibility settings."}, {"id": "T-06", "phase": "Beta", "discipline": "qa", "priority": "P0", "title": "Verify desktop/mobile layout, zero console errors, and gameplay loop via Playwright", "status": "done", "notes": "Verified desktop (1440x900), mobile (375x812), and live gameplay in headless Chrome with 0 console/page errors."}], "risks": [{"id": "R-01", "risk": "External Pok\u00e9API sprite URLs could lag or fail offline", "mitigation": "Download all 20 real Pok\u00e9mon sprites, artwork, and cries locally into assets/pokemon/ during setup"}, {"id": "R-02", "risk": "Visual clutter during late-wave bullet-hell bosses", "mitigation": "Use high-contrast glowing projectiles with distinct friendly vs. enemy silhouettes and dark arena background"}]};
+const STORE_KEY = "game_design_bible_" + (INITIAL.meta && INITIAL.meta.title ? INITIAL.meta.title : "project");
+const STATUS_ORDER = ["todo", "in_progress", "review", "done"];
+let activeTab = "overview";
+let taskFilterDiscipline = "all";
+let taskFilterStatus = "all";
+let taskSearch = "";
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (saved && saved.meta && Array.isArray(saved.tasks)) return saved;
+  } catch (_) {}
+  return JSON.parse(JSON.stringify(INITIAL));
+}
+let state = loadState();
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) {}
+}
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.display = "none"; }, 2200);
+}
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = String(text);
+  return n;
+}
+function renderHeader() {
+  const m = state.meta;
+  document.getElementById("hdrTitle").textContent = m.title;
+  document.getElementById("hdrMeta").textContent =
+    `${m.genre} · Engine: ${m.engine} · Platforms: ${(m.platforms || []).join(", ")} · Milestone: ${m.current_phase || "Concept"}`;
+}
+function renderOverview() {
+  const root = document.getElementById("panel-overview");
+  root.textContent = "";
+  const totalTasks = state.tasks.length;
+  const doneTasks = state.tasks.filter(t => t.status === "done").length;
+  const pct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
+  const a11yDone = (state.ui_ux.accessibility || []).filter(a => a.done).length;
+
+  const kpis = el("div", "kpi-grid");
+  [
+    ["Build Progress", `${pct}% (${doneTasks}/${totalTasks})`],
+    ["Characters", String(state.characters.length)],
+    ["World Regions", String((state.story.regions || []).length)],
+    ["Mechanics", String((state.gameplay.mechanics || []).length)],
+    ["UX / A11y Checks", `${a11yDone}/${(state.ui_ux.accessibility || []).length}`],
+    ["Open Risks", String((state.risks || []).length)],
+  ].forEach(([k, v]) => {
+    const box = el("div", "kpi");
+    box.appendChild(el("div", "k", k));
+    box.appendChild(el("div", "v", v));
+    kpis.appendChild(box);
+  });
+  root.appendChild(kpis);
+
+  const bar = el("div", "progress-bar");
+  const fill = el("div", "progress-fill");
+  fill.style.width = pct + "%";
+  bar.appendChild(fill);
+  root.appendChild(bar);
+
+  const grid = el("div", "grid-2");
+  const pitch = el("div", "card");
+  pitch.appendChild(el("h3", "", "High Concept & Hook"));
+  const hookEdit = el("textarea", "");
+  hookEdit.rows = 3;
+  hookEdit.value = state.meta.hook || "";
+  hookEdit.oninput = (e) => { state.meta.hook = e.target.value; saveState(); };
+  pitch.appendChild(hookEdit);
+  pitch.appendChild(el("div", "muted", `Target Audience: ${state.meta.audience || "Core players"}`));
+  grid.appendChild(pitch);
+
+  const pillars = el("div", "card");
+  pillars.appendChild(el("h3", "", "Core Design Pillars"));
+  (state.meta.pillars || []).forEach(p => {
+    pillars.appendChild(el("div", "check-item", "• " + p));
+  });
+  grid.appendChild(pillars);
+  root.appendChild(grid);
+}
+function renderStory() {
+  const root = document.getElementById("panel-story");
+  root.textContent = "";
+  const top = el("div", "card");
+  top.style.marginBottom = "14px";
+  top.appendChild(el("h3", "", "Premise & World Background"));
+  const prem = el("textarea", "");
+  prem.rows = 3;
+  prem.value = state.story.premise || "";
+  prem.oninput = (e) => { state.story.premise = e.target.value; saveState(); };
+  top.appendChild(prem);
+  const bg = el("textarea", "");
+  bg.rows = 3;
+  bg.value = state.story.world_background || "";
+  bg.oninput = (e) => { state.story.world_background = e.target.value; saveState(); };
+  top.appendChild(bg);
+  root.appendChild(top);
+
+  const grid = el("div", "grid-2");
+  const acts = el("div", "card");
+  acts.appendChild(el("h3", "", "Story Acts & Plot Beats"));
+  (state.story.acts || []).forEach(a => {
+    const box = el("div", "check-item");
+    box.style.flexDirection = "column";
+    box.style.alignItems = "flex-start";
+    box.appendChild(el("strong", "", a.act));
+    box.appendChild(el("span", "muted", a.summary));
+    acts.appendChild(box);
+  });
+  grid.appendChild(acts);
+
+  const regions = el("div", "card");
+  regions.appendChild(el("h3", "", "Regions, Biomes & Factions"));
+  (state.story.regions || []).forEach(r => {
+    const box = el("div", "check-item");
+    box.style.flexDirection = "column";
+    box.style.alignItems = "flex-start";
+    box.appendChild(el("strong", "", `${r.name} (${r.biome})`));
+    box.appendChild(el("span", "muted", r.description));
+    regions.appendChild(box);
+  });
+  grid.appendChild(regions);
+  root.appendChild(grid);
+}
+function renderCharacters() {
+  const root = document.getElementById("panel-characters");
+  root.textContent = "";
+  const form = el("div", "form-row");
+  const fName = el("input"); fName.placeholder = "Character name";
+  const fRole = el("input"); fRole.placeholder = "Role (Protagonist, Rival...)";
+  const fFac = el("input"); fFac.placeholder = "Faction";
+  const fAb = el("input"); fAb.placeholder = "Abilities (comma-separated)"; fAb.style.flex = "1";
+  const fBtn = el("button", "primary", "+ Add Character");
+  fBtn.onclick = () => {
+    if (!fName.value.trim()) return;
+    state.characters.push({
+      name: fName.value.trim(),
+      role: fRole.value.trim() || "NPC",
+      faction: fFac.value.trim() || "Neutral",
+      abilities: fAb.value.split(",").map(s => s.trim()).filter(Boolean),
+      arc: "Draft character arc",
+    });
+    saveState(); renderAll(); toast("Added character " + fName.value.trim());
+  };
+  [fName, fRole, fFac, fAb, fBtn].forEach(x => form.appendChild(x));
+  root.appendChild(form);
+
+  const grid = el("div", "grid-3");
+  state.characters.forEach((c, idx) => {
+    const card = el("div", "card");
+    card.appendChild(el("h3", "", c.name));
+    const tags = el("div", "tags");
+    tags.appendChild(el("span", "tag", c.role));
+    tags.appendChild(el("span", "tag", c.faction));
+    card.appendChild(tags);
+    card.appendChild(el("div", "muted", "Abilities: " + (c.abilities || []).join(", ")));
+    const arcIn = el("input");
+    arcIn.value = c.arc || "";
+    arcIn.placeholder = "Character motivation / arc...";
+    arcIn.oninput = (e) => { state.characters[idx].arc = e.target.value; saveState(); };
+    card.appendChild(arcIn);
+    grid.appendChild(card);
+  });
+  root.appendChild(grid);
+}
+function renderGameplay() {
+  const root = document.getElementById("panel-gameplay");
+  root.textContent = "";
+  const grid = el("div", "grid-2");
+
+  const loopCard = el("div", "card");
+  loopCard.appendChild(el("h3", "", "Core Gameplay Loop"));
+  (state.gameplay.core_loop || []).forEach((step, i) => {
+    loopCard.appendChild(el("div", "check-item", `${i + 1}. ${step}`));
+  });
+  grid.appendChild(loopCard);
+
+  const mechCard = el("div", "card");
+  mechCard.appendChild(el("h3", "", "Key Mechanics & Systems"));
+  (state.gameplay.mechanics || []).forEach(m => {
+    const box = el("div", "check-item");
+    box.style.flexDirection = "column"; box.style.alignItems = "flex-start";
+    box.appendChild(el("strong", "", m.name));
+    box.appendChild(el("span", "muted", m.description));
+    mechCard.appendChild(box);
+  });
+  grid.appendChild(mechCard);
+
+  const platCard = el("div", "card");
+  platCard.appendChild(el("h3", "", "Platform Targets & Controls"));
+  (state.gameplay.platform_notes || []).forEach(pn => {
+    const box = el("div", "check-item");
+    box.style.flexDirection = "column"; box.style.alignItems = "flex-start";
+    box.appendChild(el("strong", "", pn.platform));
+    box.appendChild(el("span", "muted", pn.controls + " · " + pn.target));
+    platCard.appendChild(box);
+  });
+  grid.appendChild(platCard);
+  root.appendChild(grid);
+}
+function renderUiUx() {
+  const root = document.getElementById("panel-uiux");
+  root.textContent = "";
+  const grid = el("div", "grid-2");
+
+  const paletteCard = el("div", "card");
+  paletteCard.appendChild(el("h3", "", "Art Direction & Color Tokens"));
+  paletteCard.appendChild(el("div", "muted", state.ui_ux.art_direction || ""));
+  const swRow = el("div", "swatch-row");
+  (state.ui_ux.palette || []).forEach(p => {
+    const sw = el("div", "swatch");
+    const dot = el("span", "swatch-dot"); dot.style.background = p.hex;
+    sw.appendChild(dot);
+    sw.appendChild(el("span", "", `${p.name} (${p.hex})`));
+    swRow.appendChild(sw);
+  });
+  paletteCard.appendChild(swRow);
+  paletteCard.appendChild(el("h3", "", "Screens & HUD Flow"));
+  (state.ui_ux.screens || []).forEach(sc => {
+    paletteCard.appendChild(el("div", "check-item", `${sc.name}: ${sc.purpose}`));
+  });
+  grid.appendChild(paletteCard);
+
+  const a11yCard = el("div", "card");
+  a11yCard.appendChild(el("h3", "", "Interactive UX & Accessibility Checklist"));
+  (state.ui_ux.accessibility || []).forEach((item, idx) => {
+    const row = el("label", "check-item");
+    row.style.cursor = "pointer";
+    const cb = el("input"); cb.type = "checkbox"; cb.checked = !!item.done;
+    cb.onchange = () => { state.ui_ux.accessibility[idx].done = cb.checked; saveState(); renderOverview(); };
+    row.appendChild(cb);
+    row.appendChild(el("span", "", item.item));
+    a11yCard.appendChild(row);
+  });
+  a11yCard.appendChild(el("h3", "", "Audio & Feedback Cues"));
+  (state.ui_ux.audio_cues || []).forEach(cu => {
+    a11yCard.appendChild(el("div", "check-item", cu));
+  });
+  grid.appendChild(a11yCard);
+  root.appendChild(grid);
+}
+function renderTracker() {
+  const root = document.getElementById("panel-tracker");
+  root.textContent = "";
+
+  const form = el("div", "form-row");
+  const tPhase = el("input"); tPhase.placeholder = "Phase (e.g. Vertical Slice)"; tPhase.value = state.meta.current_phase || "Vertical Slice";
+  const tDisc = el("select");
+  ["design", "code", "art", "audio", "qa"].forEach(d => { const o = el("option", "", d); o.value = d; tDisc.appendChild(o); });
+  const tPrio = el("select");
+  ["P0", "P1", "P2"].forEach(p => { const o = el("option", "", p); o.value = p; tPrio.appendChild(o); });
+  const tTitle = el("input"); tTitle.placeholder = "New task title..."; tTitle.style.flex = "1";
+  const tBtn = el("button", "primary", "+ Add Task");
+  tBtn.onclick = () => {
+    if (!tTitle.value.trim()) return;
+    const nextNum = state.tasks.length + 1;
+    state.tasks.push({
+      id: "T-" + String(nextNum).padStart(2, "0"),
+      phase: tPhase.value.trim() || "Vertical Slice",
+      discipline: tDisc.value,
+      priority: tPrio.value,
+      title: tTitle.value.trim(),
+      status: "todo",
+      notes: "",
+    });
+    saveState(); renderAll(); toast("Added task T-" + String(nextNum).padStart(2, "0"));
+  };
+  [tPhase, tDisc, tPrio, tTitle, tBtn].forEach(x => form.appendChild(x));
+  root.appendChild(form);
+
+  const tb = el("div", "toolbar");
+  const sBox = el("input"); sBox.type = "search"; sBox.placeholder = "Filter tasks by title, phase, or notes..."; sBox.value = taskSearch;
+  sBox.oninput = (e) => { taskSearch = e.target.value; renderTracker(); };
+  const dSel = el("select");
+  ["all", "design", "code", "art", "audio", "qa"].forEach(d => {
+    const o = el("option", "", "Discipline: " + d); o.value = d; if (d === taskFilterDiscipline) o.selected = true; dSel.appendChild(o);
+  });
+  dSel.onchange = (e) => { taskFilterDiscipline = e.target.value; renderTracker(); };
+  const stSel = el("select");
+  ["all", ...STATUS_ORDER].forEach(s => {
+    const o = el("option", "", "Status: " + s); o.value = s; if (s === taskFilterStatus) o.selected = true; stSel.appendChild(o);
+  });
+  stSel.onchange = (e) => { taskFilterStatus = e.target.value; renderTracker(); };
+  [sBox, dSel, stSel].forEach(x => tb.appendChild(x));
+  root.appendChild(tb);
+
+  const q = taskSearch.trim().toLowerCase();
+  state.tasks.forEach((t, idx) => {
+    if (taskFilterDiscipline !== "all" && t.discipline !== taskFilterDiscipline) return;
+    if (taskFilterStatus !== "all" && t.status !== taskFilterStatus) return;
+    if (q && !(t.title.toLowerCase().includes(q) || t.phase.toLowerCase().includes(q) || (t.notes || "").toLowerCase().includes(q))) return;
+
+    const row = el("div", "task-row " + t.status);
+    const top = el("div", "task-top");
+    const left = el("div", "tags");
+    left.appendChild(el("strong", "", `${t.id} · ${t.title}`));
+    left.appendChild(el("span", "tag " + t.priority.toLowerCase(), t.priority));
+    left.appendChild(el("span", "tag", t.phase));
+    left.appendChild(el("span", "tag", t.discipline));
+    const stBtn = el("button", "tag " + t.status, t.status.toUpperCase() + " ↻");
+    stBtn.onclick = () => {
+      const next = STATUS_ORDER[(STATUS_ORDER.indexOf(t.status) + 1) % STATUS_ORDER.length];
+      state.tasks[idx].status = next;
+      saveState(); renderAll();
+    };
+    top.appendChild(left);
+    top.appendChild(stBtn);
+    row.appendChild(top);
+
+    const nIn = el("input");
+    nIn.placeholder = "Progress note / test result / blocker...";
+    nIn.value = t.notes || "";
+    nIn.oninput = (e) => { state.tasks[idx].notes = e.target.value; saveState(); };
+    row.appendChild(nIn);
+    root.appendChild(row);
+  });
+}
+function renderAll() {
+  renderHeader();
+  renderOverview();
+  renderStory();
+  renderCharacters();
+  renderGameplay();
+  renderUiUx();
+  renderTracker();
+}
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.onclick = () => {
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
+    document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + activeTab));
+  };
+});
+document.getElementById("btnReset").onclick = () => {
+  localStorage.removeItem(STORE_KEY);
+  state = JSON.parse(JSON.stringify(INITIAL));
+  renderAll(); toast("Reset to initial Game Design Bible");
+};
+document.getElementById("btnExportJson").onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "game_bible.json"; a.click();
+  toast("Exported game_bible.json");
+};
+document.getElementById("btnExportMd").onclick = () => {
+  const done = state.tasks.filter(t => t.status === "done").length;
+  const lines = [
+    `# ${state.meta.title} — Build Status Report`,
+    `- **Genre**: ${state.meta.genre} | **Engine**: ${state.meta.engine} | **Platforms**: ${(state.meta.platforms || []).join(", ")}`,
+    `- **Progress**: ${done}/${state.tasks.length} tasks done`,
+    "", "## Tasks",
+    ...state.tasks.map(t => `- [${t.status === "done" ? "x" : " "}] **${t.id}** (${t.phase} / ${t.discipline} / ${t.priority}) ${t.title}${t.notes ? " — " + t.notes : ""}`),
+  ];
+  const blob = new Blob([lines.join("\n") + "\n"], { type: "text/markdown" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "game_status_report.md"; a.click();
+  toast("Exported game_status_report.md");
+};
+renderAll();
+</script>
+</body>
+</html>

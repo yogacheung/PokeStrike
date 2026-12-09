@@ -1,0 +1,302 @@
+{
+  "meta": {
+    "title": "Pok\u00e9Strike: Elemental Arena",
+    "genre": "Top-Down Elemental Action Shooter (Arcade Roguelite)",
+    "engine": "HTML5 Canvas + Vanilla ES6 + Web Audio API",
+    "platforms": [
+      "Web",
+      "PC"
+    ],
+    "current_phase": "Vertical Slice",
+    "audience": "Pok\u00e9mon fans and arcade twin-stick / bullet-heaven shooter players",
+    "hook": "Command real Pok\u00e9mon with authentic stats, sprites, cries, and elemental type-effectiveness in a fast-paced 60 FPS twin-stick arena shooter culminating in a Mewtwo boss showdown.",
+    "pillars": [
+      "Authentic Pok\u00e9mon Identity: Real Pok\u00e9API stats, official sprites, cries, and 2x/0.5x elemental type-matchup combat",
+      "Juicy 30-Second Arcade Loop: Crisp WASD movement, mouse-aimed elemental fire, invulnerable phase-dash, hit-stop, and Ultimate Bursts",
+      "Build-Crafting & Boss Escalation: Wave-based roguelite upgrades, Pok\u00e9ball drops, and multi-phase bosses (Gyarados, Dragonite, Mewtwo)"
+    ]
+  },
+  "story": {
+    "premise": "A mysterious psychic distortion above Cerulean Spire has enraged wild Kanto Pok\u00e9mon into relentless elemental swarms. As an Elite Trainer's ace partner, enter the Elemental Arena, survive 9 escalating waves, and break Mewtwo's psychic resonance.",
+    "world_background": "Set in an illuminated battle stadium suspended above Kanto's Indigo Plateau, where elemental energy fields amplify attacks and drop Pok\u00e9ball power cores from defeated foes.",
+    "acts": [
+      {
+        "act": "Act 1 \u2014 Waves 1\u20133: Awakening Swarm & Gyarados",
+        "summary": "Master movement, aiming, dodging, and type matchups against Kanto scouts before facing the enraged Sea Serpent Boss: Gyarados."
+      },
+      {
+        "act": "Act 2 \u2014 Waves 4\u20136: Elemental Escalation & Dragonite",
+        "summary": "Ranged elemental shooters and armored bruisers flood the arena; draft synergistic upgrades to topple Dragonite's Draco Meteor barrage."
+      },
+      {
+        "act": "Act 3 \u2014 Waves 7\u20139: Psychic Singularity & Mewtwo",
+        "summary": "Survive elite mixed squads and overcome Mewtwo's teleporting Psystrike bullet-hell patterns to restore calm to Kanto."
+      }
+    ],
+    "regions": [
+      {
+        "name": "Indigo Elemental Stadium",
+        "biome": "Luminous Arena",
+        "description": "High-contrast tactical battle floor with subtle Pok\u00e9ball center-court markings and clear projectile readability."
+      },
+      {
+        "name": "Cerulean Distortion Zone",
+        "biome": "Boss Arena Shift",
+        "description": "Ambient arena lighting shifts dynamically during Boss encounters (Gyarados tidal blue, Dragonite amber storm, Mewtwo psychic violet)."
+      }
+    ]
+  },
+  "characters": [
+    {
+      "name": "Pikachu (#25)",
+      "role": "Playable Hero \u2014 Speedster / Chain Striker",
+      "faction": "Trainer's Ace Team",
+      "abilities": [
+        "Twin Volt Shot (Rapid Electric bolts)",
+        "Quick Attack Dash (High-speed i-frame dodge)",
+        "Thunderstorm Nova (360\u00b0 AoE lightning burst)"
+      ],
+      "arc": "Agile electric striker excelling against Water and Flying foes like Gyarados."
+    },
+    {
+      "name": "Charizard (#6)",
+      "role": "Playable Hero \u2014 Heavy Blaster",
+      "faction": "Trainer's Ace Team",
+      "abilities": [
+        "Flamethrower Burst (Piercing high-damage fireballs)",
+        "Wing Dash (Evade with scorching trail)",
+        "Blast Burn (Expanding ring of explosive flame)"
+      ],
+      "arc": "High-power Fire/Flying sweeper that melts Grass, Bug, and Steel enemies."
+    },
+    {
+      "name": "Blastoise (#9)",
+      "role": "Playable Hero \u2014 Tank / Shotgunner",
+      "faction": "Trainer's Ace Team",
+      "abilities": [
+        "Hydro Cannon Spread (3-way knockback water blasts)",
+        "Shell Slide (Armored dash)",
+        "Hydro Vortex (360\u00b0 swirling water barrage)"
+      ],
+      "arc": "Durable Water powerhouse that crushes Fire, Rock, and Ground chargers."
+    },
+    {
+      "name": "Venusaur (#3)",
+      "role": "Playable Hero \u2014 Tactical Homing",
+      "faction": "Trainer's Ace Team",
+      "abilities": [
+        "Razor Leaf Volley (Light-homing Grass blades)",
+        "Vine Step (Snappy evasive dash)",
+        "Solar Beam (High-damage sweeping radial pulse)"
+      ],
+      "arc": "Sustained Grass/Poison controller with superior survivability and homing pressure."
+    },
+    {
+      "name": "Gengar (#94)",
+      "role": "Playable Hero \u2014 Glass-Cannon Assassin",
+      "faction": "Trainer's Ace Team",
+      "abilities": [
+        "Shadow Ball Barrage (Fast spectral orbs)",
+        "Shadow Phase (Ultra-low cooldown phantom dash)",
+        "Nightmare Pulse (Psychic/Ghost crushing detonation)"
+      ],
+      "arc": "Lethal Ghost/Poison striker uniquely super-effective against Mewtwo."
+    },
+    {
+      "name": "Gyarados (#130)",
+      "role": "Wave 3 Boss",
+      "faction": "Distortion Enraged",
+      "abilities": [
+        "Aqua Spiral Barrage",
+        "Tidal Charge",
+        "Hyper Beam Burst"
+      ],
+      "arc": "First major skill check testing dodging and radial projectile weaving."
+    },
+    {
+      "name": "Dragonite (#149)",
+      "role": "Wave 6 Boss",
+      "faction": "Distortion Enraged",
+      "abilities": [
+        "Draco Spread",
+        "Extreme Speed Dash",
+        "Meteor Ring"
+      ],
+      "arc": "Mid-game aerial juggernaut demanding dash-timing mastery."
+    },
+    {
+      "name": "Mewtwo (#150)",
+      "role": "Wave 9 Final Boss",
+      "faction": "Psychic Singularity",
+      "abilities": [
+        "Psystrike Ring",
+        "Teleport Ambush",
+        "Psychic Nova"
+      ],
+      "arc": "Apex final encounter combining teleportation and bullet-hell patterns."
+    }
+  ],
+  "gameplay": {
+    "core_loop": [
+      "Aim & fire elemental projectiles while kiting enemy Pok\u00e9mon (WASD + Mouse)",
+      "Trigger Dash (Space/Shift) through danger and unleash Ultimate (Q/Right-Click) when charged",
+      "Exploit 2x Super Effective type matchups and collect Pok\u00e9ball drops (XP, Oran Berries, Full Restores)",
+      "Draft 1 of 3 roguelite upgrades between waves and defeat Wave 3/6/9 Bosses"
+    ],
+    "mechanics": [
+      {
+        "name": "Authentic Type Effectiveness",
+        "description": "Every projectile carries its Pok\u00e9mon elemental type; hits calculate real Gen-IX-style multipliers (2.0x Super Effective, 0.5x Not Very Effective) with distinct visual popups and audio chimes."
+      },
+      {
+        "name": "Wave Roguelite Upgrades",
+        "description": "Between waves, choose from 3 curated Pok\u00e9-upgrades (Multi-Shot, Choice Specs +Dmg, Quick Claw +Fire Rate, Leftovers Regen, Focus Sash Shield, Charge Core)."
+      },
+      {
+        "name": "Ultimate Elemental Burst",
+        "description": "Dealing damage and defeating foes fills the Ultimate meter; unleashing it plays the hero's real Pok\u00e9mon cry and clears bullets/enemies in a signature elemental pattern."
+      }
+    ],
+    "platform_notes": [
+      {
+        "platform": "Web",
+        "controls": "WASD/Arrows move, Mouse aim & LMB shoot (Auto-Fire toggle F), Space/Shift dash, Q/RMB Ultimate, P/Esc pause",
+        "target": "Zero-build instant load < 5 MB, 60 FPS Canvas 2D, Web Audio unlock on interaction"
+      },
+      {
+        "platform": "PC",
+        "controls": "Full keyboard + mouse precision with responsive viewport scaling",
+        "target": "60+ FPS with hit-stop and optional reduced-motion toggle"
+      }
+    ]
+  },
+  "ui_ux": {
+    "art_direction": "High-contrast dark-arena Pok\u00e9dex arcade aesthetic: crisp official Pok\u00e9mon sprites with glowing type-colored rim auras, readable elemental projectiles, and clean <=4 cluster HUD.",
+    "palette": [
+      {
+        "name": "Arena Obsidian",
+        "hex": "#0b1020"
+      },
+      {
+        "name": "Pok\u00e9dex Cyan",
+        "hex": "#38bdf8"
+      },
+      {
+        "name": "Super Effective Gold",
+        "hex": "#fbbf24"
+      },
+      {
+        "name": "Pok\u00e9ball Crimson",
+        "hex": "#ef4444"
+      }
+    ],
+    "screens": [
+      {
+        "name": "Starter Select & Title Screen",
+        "purpose": "Choose from 5 real Pok\u00e9mon with authentic stats, types, and weapon previews; launch into action in 2 clicks"
+      },
+      {
+        "name": "Active Arena HUD",
+        "purpose": "4 glanceable clusters: Hero HP/XP/Ult, Wave & Score, Active Boss Bar, and Control/Audio quick-toggles"
+      },
+      {
+        "name": "Between-Wave Upgrade Draft",
+        "purpose": "3-card roguelite upgrade selection with clear stat deltas"
+      },
+      {
+        "name": "Pause & Accessibility Settings",
+        "purpose": "Mute audio toggle, screen-shake reduction toggle, auto-fire toggle, and instant restart"
+      }
+    ],
+    "accessibility": [
+      {
+        "item": "Textual 'SUPER EFFECTIVE!' and 'RESISTED' labels alongside color-coded damage popups",
+        "done": true
+      },
+      {
+        "item": "Auto-Fire toggle (F key or HUD button) to reduce hand strain",
+        "done": true
+      },
+      {
+        "item": "Screen-shake reduction toggle in Pause/Settings menu",
+        "done": true
+      },
+      {
+        "item": "Global audio mute toggle with safe Web Audio API unlock",
+        "done": true
+      }
+    ],
+    "audio_cues": [
+      "Real Pok\u00e9mon cries (.ogg from Pok\u00e9API) played on hero selection, Ultimate activation, and Boss entrances",
+      "Synthesized Web Audio elemental firing SFX, Super Effective high-harmonic chime, dash whoosh, and pickup chimes"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T-01",
+      "phase": "Concept",
+      "discipline": "design",
+      "priority": "P0",
+      "title": "Lock pitch, 3 pillars, roster, and core loop in Game Design Bible",
+      "status": "done",
+      "notes": "Completed full 7-stage design for Pok\u00e9Strike: Elemental Arena."
+    },
+    {
+      "id": "T-02",
+      "phase": "Prototype",
+      "discipline": "art",
+      "priority": "P0",
+      "title": "Fetch real Pok\u00e9mon stats, sprites, artwork, and cries from Pok\u00e9API",
+      "status": "done",
+      "notes": "Fetched 20 real Pok\u00e9mon (stats, artwork, sprites, cries) from Pok\u00e9API."
+    },
+    {
+      "id": "T-03",
+      "phase": "Vertical Slice",
+      "discipline": "code",
+      "priority": "P0",
+      "title": "Implement 60 FPS Canvas shooting engine, type chart, wave director, and boss AI",
+      "status": "done",
+      "notes": "Implemented 60 FPS Canvas engine, type chart, wave director, and 3 Boss AI patterns."
+    },
+    {
+      "id": "T-04",
+      "phase": "Vertical Slice",
+      "discipline": "audio",
+      "priority": "P1",
+      "title": "Build Web Audio SFX synthesizer and real Pok\u00e9mon cry player",
+      "status": "done",
+      "notes": "Implemented Web Audio procedural SFX and real Pok\u00e9mon .ogg cry playback."
+    },
+    {
+      "id": "T-05",
+      "phase": "Alpha",
+      "discipline": "design",
+      "priority": "P1",
+      "title": "Build Starter Select UI, <=4 cluster HUD, Upgrade Draft, and Settings",
+      "status": "done",
+      "notes": "Built Starter Select UI, 4-cluster HUD, Upgrade Draft, and Pause/Accessibility settings."
+    },
+    {
+      "id": "T-06",
+      "phase": "Beta",
+      "discipline": "qa",
+      "priority": "P0",
+      "title": "Verify desktop/mobile layout, zero console errors, and gameplay loop via Playwright",
+      "status": "done",
+      "notes": "Verified desktop (1440x900), mobile (375x812), and live gameplay in headless Chrome with 0 console/page errors."
+    }
+  ],
+  "risks": [
+    {
+      "id": "R-01",
+      "risk": "External Pok\u00e9API sprite URLs could lag or fail offline",
+      "mitigation": "Download all 20 real Pok\u00e9mon sprites, artwork, and cries locally into assets/pokemon/ during setup"
+    },
+    {
+      "id": "R-02",
+      "risk": "Visual clutter during late-wave bullet-hell bosses",
+      "mitigation": "Use high-contrast glowing projectiles with distinct friendly vs. enemy silhouettes and dark arena background"
+    }
+  ]
+}
