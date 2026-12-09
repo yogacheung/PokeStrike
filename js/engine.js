@@ -124,6 +124,11 @@ export class PokeStrikeEngine {
     this.secondSkill = null;
     this.secondSkillCharge = 0;
 
+    // Level 10+ Temporary Ally Summon (summons a benched captured Pokémon to fight beside you)
+    this.ally = null;
+    this.allyCooldown = 0;
+    this.allyMaxCooldown = 18;
+
     this.spawnQueue = [];
     this.spawnTimer = 0;
     this.activeBoss = null;
@@ -186,6 +191,8 @@ export class PokeStrikeEngine {
           }
         } else if (code === 'KeyR') {
           this.switchPokemon();
+        } else if (code === 'KeyT') {
+          this.triggerSummonAlly();
         } else if (code === 'KeyF') {
           this.toggleAutoFire();
         } else if (code === 'Escape' || code === 'KeyP') {
@@ -446,6 +453,8 @@ export class PokeStrikeEngine {
     this.comboTimer = 0;
     this.secondSkill = null;
     this.secondSkillCharge = 0;
+    this.ally = null;
+    this.allyCooldown = 0;
     this.activeBoss = null;
     this.shakeTime = 0;
     this.hitStop = 0;
@@ -500,6 +509,8 @@ export class PokeStrikeEngine {
     this._clearInputs();
     this.state = 'menu';
     this.activeBoss = null;
+    this.ally = null;
+    this.allyCooldown = 0;
     this.skillEffects = [];
     this.shockwaves = [];
     this.skillFlash.alpha = 0;
@@ -559,6 +570,11 @@ export class PokeStrikeEngine {
     this.activePartyIndex = nextIdx;
     this._syncPlayerFromActiveMember(true);
     this.player.invuln = Math.max(this.player.invuln, 0.35);
+
+    // If the switched-in Pokémon was currently out as a temporary ally, recall the ally cleanly
+    if (this.ally && this.ally.id === this.player.id) {
+      this.ally = null;
+    }
 
     const col = getTypeColor(this.player.kit.attackType).main;
     this.sound.playDash();
@@ -1195,6 +1211,7 @@ export class PokeStrikeEngine {
     }
 
     this._updateProjectiles(dt);
+    this._updateAlly(dt);
     this._updateSkillEffects(dt);
     this._updateEnemies(dt);
     this._updateEnemyProjectiles(dt);
@@ -1229,6 +1246,111 @@ export class PokeStrikeEngine {
     if (this.hudSyncTimer <= 0) {
       this.hudSyncTimer = 0.08;
       this._syncHud();
+    }
+  }
+
+  triggerSummonAlly() {
+    const p = this.player;
+    if (this.state !== 'playing' || !p) return false;
+    if (this.wave < 10) return false;
+    if (this.ally || this.allyCooldown > 0) return false;
+
+    const benched = this.party.filter((_, idx) => idx !== this.activePartyIndex);
+    if (benched.length === 0) return false;
+
+    const chosen = benched[Math.floor(Math.random() * benched.length)];
+    const col = getTypeColor(chosen.kit.attackType).main;
+
+    this.ally = {
+      id: chosen.id,
+      poke: chosen.poke,
+      kit: chosen.kit,
+      x: Math.max(40, Math.min(this.width - 40, p.x + 56)),
+      y: Math.max(40, Math.min(this.height - 40, p.y - 24)),
+      facing: p.facing,
+      life: 12.0,
+      maxLife: 12.0,
+      fireCooldown: 0.25,
+      orbitAngle: 0,
+    };
+
+    this.sound.playWaveClear();
+    this.sound.playCry(chosen.poke.assets.cry, 0.48);
+    this._addShockwave(this.ally.x, this.ally.y, 120, col, 0.35, 4);
+    this._burstParticles(this.ally.x, this.ally.y, '#fbbf24', 24, 220);
+    this._addFloatingText(this.ally.x, this.ally.y - 38, `🤝 ALLY ${chosen.poke.name.toUpperCase()}!`, '#fbbf24', 16);
+    this._syncHud();
+    return true;
+  }
+
+  _updateAlly(dt) {
+    if (this.allyCooldown > 0) {
+      this.allyCooldown = Math.max(0, this.allyCooldown - dt);
+    }
+    const a = this.ally;
+    const p = this.player;
+    if (!a || !p) return;
+
+    a.life -= dt;
+    if (a.life <= 0) {
+      const col = getTypeColor(a.kit.attackType).main;
+      this._burstParticles(a.x, a.y, col, 18, 180);
+      this._addFloatingText(a.x, a.y - 28, `${a.poke.name.toUpperCase()} RETURNED`, '#94a3b8', 13);
+      this.ally = null;
+      this.allyCooldown = this.allyMaxCooldown;
+      this._syncHud();
+      return;
+    }
+
+    // Orbit gently around the player at a supportive flank position
+    a.orbitAngle += dt * 1.45;
+    const targetX = Math.max(36, Math.min(this.width - 36, p.x + Math.cos(a.orbitAngle) * 76));
+    const targetY = Math.max(36, Math.min(this.height - 36, p.y + Math.sin(a.orbitAngle) * 76));
+    a.x += (targetX - a.x) * Math.min(1, dt * 6);
+    a.y += (targetY - a.y) * Math.min(1, dt * 6);
+
+    // Find closest live enemy and fire the ally's real elemental weapon!
+    let closest = null;
+    let bestDist = Infinity;
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue;
+      const d = Math.hypot(e.x - a.x, e.y - a.y);
+      if (d < bestDist) {
+        bestDist = d;
+        closest = e;
+      }
+    }
+
+    if (closest) {
+      a.facing = closest.x >= a.x ? 1 : -1;
+      a.fireCooldown -= dt;
+      if (a.fireCooldown <= 0) {
+        a.fireCooldown = 1 / Math.max(2.2, a.kit.fireRate * 0.9);
+        const aim = Math.atan2(closest.y - a.y, closest.x - a.x);
+        const statPower = Math.max(a.poke.stats.attack, a.poke.stats.spAttack);
+        const dmg = (12 + statPower * 0.13) * a.kit.damageMult * (1 + (this.runMods?.damageBonus || 0) * 0.7);
+        const count = Math.min(3, a.kit.projectileCount);
+        for (let i = 0; i < count; i++) {
+          const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * a.kit.spread;
+          const ang = aim + offset;
+          this.projectiles.push({
+            x: a.x + Math.cos(ang) * 18,
+            y: a.y + Math.sin(ang) * 18,
+            vx: Math.cos(ang) * a.kit.projectileSpeed,
+            vy: Math.sin(ang) * a.kit.projectileSpeed,
+            radius: 7,
+            type: a.kit.attackType,
+            damage: dmg,
+            pierce: a.kit.pierce,
+            chain: a.kit.chain,
+            homing: a.kit.homing,
+            knockback: a.kit.knockback * 0.7,
+            life: 1.3,
+            hitIds: new Set(),
+            isUlt: false,
+          });
+        }
+      }
     }
   }
 
@@ -2012,6 +2134,19 @@ export class PokeStrikeEngine {
             charge: Math.floor(this.secondSkillCharge),
           }
         : null,
+      allySummon: {
+        unlocked: this.wave >= 10,
+        hasBenched: this.party.length > 1,
+        active: this.ally
+          ? {
+              name: this.ally.poke.name,
+              remaining: Math.ceil(this.ally.life),
+              ratio: Math.max(0, this.ally.life / this.ally.maxLife),
+            }
+          : null,
+        cooldown: Math.ceil(this.allyCooldown),
+        ready: this.wave >= 10 && this.party.length > 1 && !this.ally && this.allyCooldown <= 0,
+      },
       dashReady: this.player.dashTimer <= 0,
       dashRatio: 1 - Math.min(1, this.player.dashTimer / this.player.dashCooldown),
       party: this.party.map((m, idx) => ({
@@ -2059,6 +2194,7 @@ export class PokeStrikeEngine {
       this._drawPickups(ctx);
       this._drawAfterimages(ctx);
       this._drawEnemies(ctx);
+      this._drawAlly(ctx);
       this._drawPlayer(ctx);
       this._drawProjectiles(ctx);
       this._drawEnemyProjectiles(ctx);
@@ -2169,6 +2305,34 @@ export class PokeStrikeEngine {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  _drawAlly(ctx) {
+    const a = this.ally;
+    if (!a) return;
+    const col = getTypeColor(a.kit.attackType);
+    // Glowing golden-elemental ally halo
+    ctx.save();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.shadowColor = col.main;
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, 28, this.elapsed * 3, this.elapsed * 3 + Math.PI * 1.3);
+    ctx.stroke();
+    ctx.restore();
+
+    this._drawPokemonSprite(ctx, a.id, a.x, a.y, 54, a.facing, 0, col.glow, a.id);
+
+    // Compact remaining duration bar above ally
+    const bw = 38;
+    const bh = 4;
+    const bx = a.x - bw / 2;
+    const by = a.y - 34;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(bx, by, bw * Math.max(0, a.life / a.maxLife), bh);
   }
 
   _drawPlayer(ctx) {

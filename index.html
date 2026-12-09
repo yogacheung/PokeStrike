@@ -57,13 +57,17 @@
       </section>
     </header>
 
-    <!-- Dedicated Party Switch Dock (Bottom-Left) -->
+    <!-- Dedicated Party Switch & Level 10+ Ally Summon Dock (Bottom-Left) -->
     <section id="party-dock" class="party-dock hidden" aria-label="Captured Pokémon Party">
       <button id="btn-party-switch" type="button" class="party-key-hint" title="Switch Pokémon [R]">
         <kbd>R</kbd>
         <span>SWITCH</span>
       </button>
       <div id="party-slots" class="party-slots"></div>
+      <button id="btn-summon-ally" type="button" class="ally-btn hidden" title="Summon Captured Ally [T] (Level 10+)">
+        <kbd>T</kbd>
+        <span id="ally-btn-label">🤝 ALLY</span>
+      </button>
     </section>
 
     <!-- Bottom-Right Action Dock: Touch DASH + Skill 2 [E] + Special Skill [Q] -->
@@ -129,7 +133,7 @@
         </p>
 
         <div class="pokedex-toolbar">
-          <div class="points-chip">⭐ <strong id="points-balance">0</strong> PTS</div>
+          <div class="points-chip">⭐ <strong id="points-balance">0</strong> PTS <span id="save-status" class="save-badge">✓ Saved</span></div>
           <div class="filter-tabs" role="tablist">
             <button type="button" class="filter-tab active" data-filter="unlocked">Unlocked (<span id="unlocked-count">5</span>)</button>
             <button type="button" class="filter-tab" data-filter="all">All 1,025</button>
@@ -137,6 +141,7 @@
           </div>
           <input id="pokedex-search" type="search" class="pokedex-search" placeholder="Search 1,025 Pokémon (e.g. Lucario, Rayquaza, #150)…" autocomplete="off" />
           <button id="btn-random-unlock" type="button" class="unlock-random-btn">🎲 Random Unlock (500 PTS)</button>
+          <button id="btn-save-io" type="button" class="hud-btn" title="Export or Import Save Code">💾 Backup</button>
         </div>
 
         <div id="hero-grid" class="hero-grid"></div>
@@ -151,6 +156,7 @@
             <span><kbd>Space</kbd> Dash</span>
             <span><kbd>Q</kbd> / <kbd>RMB</kbd> Skill 1</span>
             <span><kbd>E</kbd> Skill 2 (Lv 10+)</span>
+            <span><kbd>T</kbd> Summon Ally (Lv 10+)</span>
             <span><kbd>R</kbd> Switch Pokémon</span>
             <span><kbd>F</kbd> Auto-Fire</span>
           </div>

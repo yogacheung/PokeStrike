@@ -16,6 +16,8 @@ const dom = {
   gridMoreWrap: $('#grid-more-wrap'),
   btnShowMore: $('#btn-show-more'),
   pointsBalance: $('#points-balance'),
+  saveStatus: $('#save-status'),
+  btnSaveIO: $('#btn-save-io'),
   unlockedCount: $('#unlocked-count'),
   pokedexSearch: $('#pokedex-search'),
   btnRandomUnlock: $('#btn-random-unlock'),
@@ -47,6 +49,8 @@ const dom = {
   skillDockFill: $('#skill-dock-fill'),
   partyDock: $('#party-dock'),
   btnPartySwitch: $('#btn-party-switch'),
+  btnSummonAlly: $('#btn-summon-ally'),
+  allyBtnLabel: $('#ally-btn-label'),
   partySlots: $('#party-slots'),
   bossBar: $('#boss-bar'),
   bossName: $('#boss-name'),
@@ -94,7 +98,55 @@ let activeFilter = 'unlocked';
 let searchQuery = '';
 let displayLimit = 30;
 
-function loadProgress() {
+// Reliable multi-layer persistence: localStorage + IndexedDB + flush on close
+const IDB_NAME = 'PokeStrikeSaveDB';
+const IDB_STORE = 'kv';
+
+function openSaveDB() {
+  return new Promise((resolve) => {
+    if (!window.indexedDB) return resolve(null);
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+          req.result.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbReadProgress() {
+  const db = await openSaveDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get('progress');
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbWriteProgress(payload) {
+  const db = await openSaveDB();
+  if (!db) return;
+  try {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(payload, 'progress');
+  } catch {
+    // Safe fallback
+  }
+}
+
+function loadProgressSync() {
   try {
     const savedPts = Number(localStorage.getItem(STORAGE_POINTS_KEY));
     if (Number.isFinite(savedPts) && savedPts >= 0) pokePoints = Math.floor(savedPts);
@@ -110,12 +162,40 @@ function loadProgress() {
   for (const id of STARTER_IDS) unlockedIds.add(id);
 }
 
+async function hydrateProgressFromIDB() {
+  const rec = await idbReadProgress();
+  if (!rec) return;
+  let changed = false;
+  if (Number.isFinite(rec.points) && rec.points > pokePoints) {
+    pokePoints = Math.floor(rec.points);
+    changed = true;
+  }
+  if (Array.isArray(rec.unlocked)) {
+    for (const id of rec.unlocked) {
+      if (Number.isInteger(id) && !unlockedIds.has(id)) {
+        unlockedIds.add(id);
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    saveProgress();
+    syncProgressUI();
+    renderHeroCards();
+  }
+}
+
 function saveProgress() {
+  const payload = { points: pokePoints, unlocked: Array.from(unlockedIds), updatedAt: Date.now() };
   try {
     localStorage.setItem(STORAGE_POINTS_KEY, String(pokePoints));
-    localStorage.setItem(STORAGE_UNLOCKED_KEY, JSON.stringify(Array.from(unlockedIds)));
+    localStorage.setItem(STORAGE_UNLOCKED_KEY, JSON.stringify(payload.unlocked));
   } catch {
     // Safe fallback
+  }
+  idbWriteProgress(payload);
+  if (dom.saveStatus) {
+    dom.saveStatus.textContent = '✓ Saved';
   }
 }
 
@@ -147,6 +227,34 @@ function unlockPokemon(poke, cost) {
   sound.playCry(poke.assets.cry, 0.45);
   syncProgressUI();
   renderHeroCards();
+  hydrateProgressFromIDB();
+
+  // Manual Save Code Export / Import for cross-browser / cross-device backup
+  dom.btnSaveIO.addEventListener('click', () => {
+    const code = btoa(JSON.stringify({ p: pokePoints, u: Array.from(unlockedIds) }));
+    const input = window.prompt(
+      'Your PokéStrike Save Code (copy to back up, or paste another Save Code below and click OK to restore):',
+      code
+    );
+    if (!input || input.trim() === code) return;
+    try {
+      const parsed = JSON.parse(atob(input.trim()));
+      if (Number.isFinite(parsed.p) && parsed.p >= 0) {
+        pokePoints = Math.floor(parsed.p);
+      }
+      if (Array.isArray(parsed.u)) {
+        for (const id of parsed.u) {
+          if (Number.isInteger(id)) unlockedIds.add(id);
+        }
+      }
+      saveProgress();
+      syncProgressUI();
+      renderHeroCards();
+      window.alert(`Save restored! ⭐ ${pokePoints.toLocaleString()} PTS · ${unlockedIds.size} Pokémon unlocked.`);
+    } catch {
+      window.alert('Invalid save code. Please paste a valid PokéStrike save code.');
+    }
+  });
   return true;
 }
 
@@ -337,9 +445,26 @@ function updateHud(data) {
     dom.btnSkill2.classList.add('hidden');
   }
 
-  // Sync Party Switch Dock [R]
+  // Sync Party Switch Dock [R] & Level 10+ Ally Summon Button [T]
   if (data.party) {
     renderPartyDock(data.party);
+  }
+  if (data.allySummon && data.allySummon.unlocked && (data.allySummon.hasBenched || data.allySummon.active)) {
+    dom.btnSummonAlly.classList.remove('hidden');
+    if (data.allySummon.active) {
+      dom.allyBtnLabel.textContent = `🤝 ${data.allySummon.active.remaining}s`;
+      dom.btnSummonAlly.classList.remove('ready');
+      dom.btnSummonAlly.classList.add('active');
+    } else if (data.allySummon.cooldown > 0) {
+      dom.allyBtnLabel.textContent = `CD ${data.allySummon.cooldown}s`;
+      dom.btnSummonAlly.classList.remove('ready', 'active');
+    } else {
+      dom.allyBtnLabel.textContent = '🤝 ALLY';
+      dom.btnSummonAlly.classList.add('ready');
+      dom.btnSummonAlly.classList.remove('active');
+    }
+  } else {
+    dom.btnSummonAlly.classList.add('hidden');
   }
 
   const dashPct = Math.round(data.dashRatio * 100);
@@ -444,6 +569,7 @@ function startGame() {
   dom.upgradeModal.classList.add('hidden');
   dom.bossBar.classList.add('hidden');
   dom.btnSkill2.classList.add('hidden');
+  dom.btnSummonAlly.classList.add('hidden');
   dom.hud.classList.remove('hidden');
   dom.actionDock.classList.remove('hidden');
   dom.partyDock.classList.remove('hidden');
@@ -474,7 +600,14 @@ function syncAutoFireUI() {
 
 async function init() {
   sound = new SoundEngine();
-  loadProgress();
+  loadProgressSync();
+
+  // Flush save right before page close/tab hide so points are never lost
+  window.addEventListener('pagehide', saveProgress);
+  window.addEventListener('beforeunload', saveProgress);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveProgress();
+  });
 
   const resp = await fetch('data/pokemon_data.json');
   const data = await resp.json();
@@ -508,6 +641,34 @@ async function init() {
 
   syncProgressUI();
   renderHeroCards();
+  hydrateProgressFromIDB();
+
+  // Manual Save Code Export / Import for cross-browser / cross-device backup
+  dom.btnSaveIO.addEventListener('click', () => {
+    const code = btoa(JSON.stringify({ p: pokePoints, u: Array.from(unlockedIds) }));
+    const input = window.prompt(
+      'Your PokéStrike Save Code (copy to back up, or paste another Save Code below and click OK to restore):',
+      code
+    );
+    if (!input || input.trim() === code) return;
+    try {
+      const parsed = JSON.parse(atob(input.trim()));
+      if (Number.isFinite(parsed.p) && parsed.p >= 0) {
+        pokePoints = Math.floor(parsed.p);
+      }
+      if (Array.isArray(parsed.u)) {
+        for (const id of parsed.u) {
+          if (Number.isInteger(id)) unlockedIds.add(id);
+        }
+      }
+      saveProgress();
+      syncProgressUI();
+      renderHeroCards();
+      window.alert(`Save restored! ⭐ ${pokePoints.toLocaleString()} PTS · ${unlockedIds.size} Pokémon unlocked.`);
+    } catch {
+      window.alert('Invalid save code. Please paste a valid PokéStrike save code.');
+    }
+  });
 
   // Filter tabs & search for all 1,025 Pokémon
   document.querySelectorAll('.filter-tab').forEach((tab) => {
@@ -588,6 +749,9 @@ async function init() {
   });
   bindTap(dom.btnPartySwitch, () => {
     if (engine.state === 'playing') engine.switchPokemon();
+  });
+  bindTap(dom.btnSummonAlly, () => {
+    if (engine.state === 'playing') engine.triggerSummonAlly();
   });
 
   // Expose debug handle for automated regression testing
