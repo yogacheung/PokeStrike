@@ -6,6 +6,7 @@ export class SoundEngine {
     this.muted = false;
     this.cryCache = new Map();
     this.lastShootTime = 0;
+    this.lastHitTime = 0;
   }
 
   unlock() {
@@ -89,6 +90,9 @@ export class SoundEngine {
   }
 
   playHit(mult = 1.0) {
+    const now = performance.now();
+    if (now - this.lastHitTime < 42) return;
+    this.lastHitTime = now;
     if (mult >= 1.5) {
       this._tone(720, 1280, 0.09, 'triangle', 0.08);
     } else if (mult <= 0.6) {

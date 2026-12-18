@@ -151,12 +151,15 @@ let searchQuery = '';
 let currentPage = 1;
 let pageSize = 5;
 
-// Reliable multi-layer persistence: localStorage + IndexedDB + flush on close
+// Reliable multi-layer persistence: localStorage + singleton IndexedDB + debounced flush on close
 const IDB_NAME = 'PokeStrikeSaveDB';
 const IDB_STORE = 'kv';
+let cachedDbPromise = null;
+let saveDebounceTimer = null;
 
 function openSaveDB() {
-  return new Promise((resolve) => {
+  if (cachedDbPromise) return cachedDbPromise;
+  cachedDbPromise = new Promise((resolve) => {
     if (!window.indexedDB) return resolve(null);
     try {
       const req = indexedDB.open(IDB_NAME, 1);
@@ -171,6 +174,7 @@ function openSaveDB() {
       resolve(null);
     }
   });
+  return cachedDbPromise;
 }
 
 async function idbReadProgress() {
@@ -238,7 +242,9 @@ async function hydrateProgressFromIDB() {
   }
 }
 
-function saveProgress() {
+function saveProgressNow() {
+  clearTimeout(saveDebounceTimer);
+  saveDebounceTimer = null;
   const payload = { points: pokePoints, unlocked: Array.from(unlockedIds), updatedAt: Date.now() };
   try {
     localStorage.setItem(STORAGE_POINTS_KEY, String(pokePoints));
@@ -252,11 +258,20 @@ function saveProgress() {
   }
 }
 
+function saveProgress(immediate = false) {
+  if (immediate) {
+    saveProgressNow();
+    return;
+  }
+  if (saveDebounceTimer) return;
+  saveDebounceTimer = setTimeout(saveProgressNow, 1200);
+}
+
 function addPokePoints(delta) {
   if (!delta || delta <= 0) return;
   pokePoints += Math.floor(delta);
-  saveProgress();
-  syncProgressUI();
+  saveProgress(false);
+  dom.pointsBalance.textContent = pokePoints.toLocaleString();
 }
 
 function syncProgressUI() {
@@ -274,7 +289,7 @@ function unlockPokemon(poke, cost) {
   pokePoints -= cost;
   unlockedIds.add(poke.id);
   selectedHeroId = poke.id;
-  saveProgress();
+  saveProgress(true);
   sound.unlock();
   sound.playWaveClear();
   sound.playCry(poke.assets.cry, 0.45);
@@ -658,6 +673,7 @@ function openLearnSecondSkillModal(choices) {
 }
 
 function showResult(isVictory, summary) {
+  saveProgress(true);
   hideBanner();
   clearTimeout(giftOpenTimer);
   dom.bossBar.classList.add('hidden');
@@ -737,10 +753,10 @@ async function init() {
   loadProgressSync();
 
   // Flush save right before page close/tab hide so points are never lost
-  window.addEventListener('pagehide', saveProgress);
-  window.addEventListener('beforeunload', saveProgress);
+  window.addEventListener('pagehide', () => saveProgress(true));
+  window.addEventListener('beforeunload', () => saveProgress(true));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) saveProgress();
+    if (document.hidden) saveProgress(true);
   });
 
   const resp = await fetch('data/pokemon_data.json');

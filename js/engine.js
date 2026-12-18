@@ -1076,7 +1076,9 @@ export class PokeStrikeEngine {
   }
 
   _burstParticles(x, y, color, count, speed = 150) {
-    for (let i = 0; i < count; i++) {
+    if (this.particles.length >= 220) return;
+    const allowed = Math.min(count, 220 - this.particles.length);
+    for (let i = 0; i < allowed; i++) {
       const ang = Math.random() * Math.PI * 2;
       const spd = (0.3 + Math.random() * 0.7) * speed;
       this.particles.push({
@@ -1093,6 +1095,9 @@ export class PokeStrikeEngine {
   }
 
   _addFloatingText(x, y, text, color, size = 14) {
+    if (this.floatingTexts.length >= 45) {
+      this.floatingTexts.shift();
+    }
     this.floatingTexts.push({
       x,
       y,
@@ -1106,20 +1111,26 @@ export class PokeStrikeEngine {
   }
 
   _loop(now) {
+    // Always schedule next animation frame FIRST so a transient error can never permanently freeze the game
+    this.rafId = requestAnimationFrame((t) => this._loop(t));
+
     const rawDt = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
-    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    const dt = Math.min(0.05, Math.max(0.001, Number.isFinite(rawDt) ? rawDt : 0.016));
 
-    if (this.state === 'playing') {
-      if (this.hitStop > 0) {
-        this.hitStop -= dt;
-      } else {
-        this._update(dt);
+    try {
+      if (this.state === 'playing') {
+        if (this.hitStop > 0) {
+          this.hitStop -= dt;
+        } else {
+          this._update(dt);
+        }
       }
+      this._render();
+    } catch (err) {
+      console.error('PokeStrike frame error recovered:', err);
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     }
-
-    this._render();
-    this.rafId = requestAnimationFrame((t) => this._loop(t));
   }
 
   _update(dt) {
@@ -2313,15 +2324,16 @@ export class PokeStrikeEngine {
       ctx.stroke();
     }
 
-    // Glowing gold star topper
+    // Glowing gold star topper (lightweight concentric halo instead of expensive shadowBlur)
     const starGlow = 0.75 + 0.25 * Math.sin(this.elapsed * 4 + seed);
+    ctx.fillStyle = `rgba(251, 191, 36, ${starGlow * 0.28})`;
+    ctx.beginPath();
+    ctx.arc(0, -48, 11, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = `rgba(253, 224, 71, ${starGlow})`;
-    ctx.shadowColor = '#fbbf24';
-    ctx.shadowBlur = 12;
     ctx.beginPath();
     ctx.arc(0, -48, 5.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.shadowBlur = 0;
 
     // Twinkling tree ornaments
     const ornaments = [
@@ -2371,16 +2383,18 @@ export class PokeStrikeEngine {
     }
     ctx.stroke();
 
-    // Glowing bulbs
+    // Glowing bulbs (lightweight concentric glow — avoids 30+ GPU shadowBlur passes/frame)
     for (let i = 0; i <= count; i++) {
       const bx = margin + (span * i) / count;
       const by = y + (i % 2 === 1 ? 6 : 2);
       const col = colors[i % colors.length];
       const tw = 0.55 + 0.45 * Math.sin(this.elapsed * 4.2 + i * 0.85);
-      ctx.globalAlpha = tw;
+      ctx.globalAlpha = tw * 0.28;
       ctx.fillStyle = col;
-      ctx.shadowColor = col;
-      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(bx, by, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = tw;
       ctx.beginPath();
       ctx.arc(bx, by, 3.6, 0, Math.PI * 2);
       ctx.fill();
@@ -2585,10 +2599,14 @@ export class PokeStrikeEngine {
     ctx.fill();
     ctx.stroke();
 
-    // Fluffy white brim
+    // Fluffy white brim (universal Safari-safe rounded rect)
     ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
-    ctx.roundRect(-14, -1, 26, 6, 3);
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(-14, -1, 26, 6, 3);
+    } else {
+      ctx.rect(-14, -1, 26, 6);
+    }
     ctx.fill();
 
     // Pom-pom
