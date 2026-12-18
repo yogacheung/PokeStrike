@@ -75,7 +75,7 @@ export class PokeStrikeEngine {
 
     this.settings = {
       screenShake: true,
-      autoFire: false,
+      autoFire: true,
     };
 
     this.keys = new Set();
@@ -1513,10 +1513,18 @@ export class PokeStrikeEngine {
         this._addShake(14, 0.45);
         this.activeBoss = null;
         this.callbacks.onBossChange?.(null);
-        this._spawnPickup(enemy.x - 24, enemy.y, 'heal');
-        this._spawnPickup(enemy.x + 24, enemy.y, 'candy');
+        // Chance-based Pokéball drops after defeating a Boss
+        if (Math.random() < 0.70) {
+          this._spawnPickup(enemy.x - 26, enemy.y, 'heal');
+        }
+        if (Math.random() < 0.65) {
+          this._spawnPickup(enemy.x + 26, enemy.y, 'ult');
+        }
+        if (Math.random() < 0.60) {
+          this._spawnPickup(enemy.x, enemy.y + 24, 'candy');
+        }
         const avail = this._getUnselectedHeroIds();
-        if (avail.length > 0) {
+        if (avail.length > 0 && Math.random() < 0.65) {
           const pickId = avail[Math.floor(Math.random() * avail.length)];
           this._spawnPickup(enemy.x, enemy.y - 24, 'summon', pickId);
         }
@@ -2025,6 +2033,15 @@ export class PokeStrikeEngine {
     }
   }
 
+  _extendAllyDuration(seconds = 3.5) {
+    if (!this.ally) return;
+    const maxCap = 24.0;
+    this.ally.life = Math.min(maxCap, this.ally.life + seconds);
+    this.ally.maxLife = Math.max(this.ally.maxLife, this.ally.life);
+    this._addShockwave(this.ally.x, this.ally.y, 70, '#fbbf24', 0.26, 3);
+    this._addFloatingText(this.ally.x, this.ally.y - 44, `+${seconds}s ALLY!`, '#fbbf24', 13);
+  }
+
   _updatePickups(dt) {
     const p = this.player;
     for (let i = this.pickups.length - 1; i >= 0; i--) {
@@ -2037,13 +2054,20 @@ export class PokeStrikeEngine {
       }
 
       const d = Math.hypot(p.x - pk.x, p.y - pk.y);
-      // Gentle magnet pull when close
+      const dAlly = this.ally ? Math.hypot(this.ally.x - pk.x, this.ally.y - pk.y) : Infinity;
+      // Gentle magnet pull when close to player (or ally for energy orbs)
       if (d < 110) {
         pk.x += ((p.x - pk.x) / (d || 1)) * 240 * dt;
         pk.y += ((p.y - pk.y) / (d || 1)) * 240 * dt;
+      } else if (this.ally && pk.kind !== 'summon' && dAlly < 85) {
+        pk.x += ((this.ally.x - pk.x) / (dAlly || 1)) * 210 * dt;
+        pk.y += ((this.ally.y - pk.y) / (dAlly || 1)) * 210 * dt;
       }
 
-      if (d < p.radius + 16) {
+      const caughtByPlayer = d < p.radius + 16;
+      const caughtByAlly = this.ally && pk.kind !== 'summon' && dAlly < 34;
+
+      if (caughtByPlayer || caughtByAlly) {
         this.sound.playPickup();
         if (pk.kind === 'summon' && pk.summonId) {
           const alreadyOwned = this.party.some((m) => m.id === pk.summonId);
@@ -2065,13 +2089,20 @@ export class PokeStrikeEngine {
         } else if (pk.kind === 'heal') {
           p.hp = Math.min(p.maxHp, p.hp + 24);
           this._addFloatingText(p.x, p.y - 26, '+24 HP BERRY', '#22c55e', 14);
+          this._extendAllyDuration(3.5);
         } else if (pk.kind === 'ult') {
           p.ult = Math.min(100, p.ult + 22);
-          this._addFloatingText(p.x, p.y - 26, '+22% ULT', '#ec4899', 14);
+          if (this.secondSkill) {
+            this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 22);
+          }
+          this._addFloatingText(p.x, p.y - 26, '+22% MP/SKILL', '#ec4899', 14);
+          this._extendAllyDuration(3.5);
         } else {
           this.score += 150;
+          this.callbacks.onPointsEarned?.(150);
           p.boostTimer = 5.0;
           this._addFloatingText(p.x, p.y - 26, 'RARE CANDY! +FIRE RATE', '#38bdf8', 14);
+          this._extendAllyDuration(3.5);
         }
         this.pickups.splice(i, 1);
         this._syncHud();
