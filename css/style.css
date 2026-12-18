@@ -799,9 +799,122 @@ body.touch-mode .touch-dash-btn {
   cursor: not-allowed;
 }
 
-.grid-more-wrap {
-  text-align: center;
+/* ===== Multi-Page Pokédex Pagination Bar ===== */
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 14px;
+  padding: 8px 12px;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.page-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.page-numbers {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.page-btn,
+.page-num-btn {
+  background: rgba(30, 41, 59, 0.9);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.page-num-btn {
+  min-width: 34px;
+  text-align: center;
+}
+
+.page-btn:hover:not(:disabled),
+.page-num-btn:hover {
+  border-color: var(--cyan);
+}
+
+.page-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.page-num-btn.active {
+  background: linear-gradient(135deg, #ef4444, #f97316);
+  border-color: #fbbf24;
+  color: #ffffff;
+}
+
+.page-ellipsis {
+  color: var(--muted);
+  font-weight: 800;
+  padding: 0 4px;
+}
+
+.page-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.page-summary {
+  font-variant-numeric: tabular-nums;
+}
+
+.page-jump-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.page-jump-input,
+.page-size-select {
+  background: rgba(15, 23, 42, 0.95);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  outline: none;
+}
+
+.page-jump-input {
+  width: 62px;
+  text-align: center;
+}
+
+.page-jump-input:focus,
+.page-size-select:focus {
+  border-color: var(--cyan);
+}
+
+.empty-pokedex {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 36px 16px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 /* ===== Hero Cards ===== */
@@ -809,8 +922,11 @@ body.touch-mode .touch-dash-btn {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
-  margin: 14px 0 16px;
-  max-height: 410px;
+  margin: 14px 0 12px;
+}
+
+.hero-grid.scrollable-grid {
+  max-height: 465px;
   overflow-y: auto;
   padding-right: 4px;
 }

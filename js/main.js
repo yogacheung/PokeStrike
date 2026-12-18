@@ -13,8 +13,15 @@ const dom = {
   canvas: $('#game-canvas'),
   menuScreen: $('#menu-screen'),
   heroGrid: $('#hero-grid'),
-  gridMoreWrap: $('#grid-more-wrap'),
-  btnShowMore: $('#btn-show-more'),
+  paginationBar: $('#pagination-bar'),
+  btnPageFirst: $('#btn-page-first'),
+  btnPagePrev: $('#btn-page-prev'),
+  pageNumbers: $('#page-numbers'),
+  btnPageNext: $('#btn-page-next'),
+  btnPageLast: $('#btn-page-last'),
+  pageSummary: $('#page-summary'),
+  pageJump: $('#page-jump'),
+  pageSizeSelect: $('#page-size-select'),
   pointsBalance: $('#points-balance'),
   saveStatus: $('#save-status'),
   btnSaveIO: $('#btn-save-io'),
@@ -141,7 +148,8 @@ let pokePoints = 0;
 let unlockedIds = new Set(STARTER_IDS);
 let activeFilter = 'unlocked';
 let searchQuery = '';
-let displayLimit = 30;
+let currentPage = 1;
+let pageSize = 5;
 
 // Reliable multi-layer persistence: localStorage + IndexedDB + flush on close
 const IDB_NAME = 'PokeStrikeSaveDB';
@@ -340,11 +348,66 @@ function getFilteredPokemon() {
   });
 }
 
+function renderPagination(totalItems, totalPages, startIdx, endIdx) {
+  if (totalItems <= pageSize && pageSize === 5) {
+    dom.paginationBar.classList.toggle('hidden', totalItems === 0);
+  } else {
+    dom.paginationBar.classList.remove('hidden');
+  }
+  if (totalItems === 0) return;
+
+  dom.pageSummary.textContent = `Showing ${startIdx + 1}–${endIdx} of ${totalItems.toLocaleString()}`;
+  dom.btnPageFirst.disabled = currentPage <= 1;
+  dom.btnPagePrev.disabled = currentPage <= 1;
+  dom.btnPageNext.disabled = currentPage >= totalPages;
+  dom.btnPageLast.disabled = currentPage >= totalPages;
+  dom.pageJump.max = String(totalPages);
+  dom.pageJump.value = String(currentPage);
+
+  // Render compact page number buttons with ellipses (e.g. 1 … 4 5 6 … 205)
+  const pages = new Set([1, totalPages, currentPage, currentPage - 1, currentPage + 1]);
+  if (currentPage <= 3) { pages.add(2); pages.add(3); pages.add(4); }
+  if (currentPage >= totalPages - 2) { pages.add(totalPages - 1); pages.add(totalPages - 2); pages.add(totalPages - 3); }
+  const sorted = Array.from(pages).filter((n) => n >= 1 && n <= totalPages).sort((a, b) => a - b);
+
+  dom.pageNumbers.innerHTML = '';
+  let prev = 0;
+  for (const n of sorted) {
+    if (prev && n - prev > 1) {
+      const ell = document.createElement('span');
+      ell.className = 'page-ellipsis';
+      ell.textContent = '…';
+      dom.pageNumbers.appendChild(ell);
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `page-num-btn${n === currentPage ? ' active' : ''}`;
+    btn.textContent = String(n);
+    btn.addEventListener('click', () => {
+      currentPage = n;
+      renderHeroCards();
+    });
+    dom.pageNumbers.appendChild(btn);
+    prev = n;
+  }
+}
+
 function renderHeroCards() {
   const list = getFilteredPokemon();
-  // Put starters & unlocked at top when viewing 'unlocked'
-  const visible = list.slice(0, displayLimit);
+  const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+  currentPage = Math.max(1, Math.min(currentPage, totalPages));
+  const startIdx = (currentPage - 1) * pageSize;
+  const endIdx = Math.min(list.length, startIdx + pageSize);
+  const visible = list.slice(startIdx, endIdx);
+
+  dom.heroGrid.classList.toggle('scrollable-grid', pageSize > 5);
   dom.heroGrid.innerHTML = '';
+
+  if (visible.length === 0) {
+    dom.heroGrid.innerHTML = '<div class="empty-pokedex">No Pokémon match your filter. Try another search!</div>';
+    renderPagination(0, 1, 0, 0);
+    return;
+  }
 
   for (const poke of visible) {
     const kit = getHeroKit(poke);
@@ -413,7 +476,7 @@ function renderHeroCards() {
     dom.heroGrid.appendChild(card);
   }
 
-  dom.gridMoreWrap.classList.toggle('hidden', list.length <= displayLimit);
+  renderPagination(list.length, totalPages, startIdx, endIdx);
 }
 
 function hideBanner() {
@@ -753,11 +816,11 @@ async function init() {
     }
   });
 
-  // Filter tabs & search for all 1,025 Pokémon
+  // Filter tabs, search & multi-page pagination for all 1,025 Pokémon
   document.querySelectorAll('.filter-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       activeFilter = tab.dataset.filter;
-      displayLimit = 30;
+      currentPage = 1;
       document.querySelectorAll('.filter-tab').forEach((t) => t.classList.toggle('active', t === tab));
       renderHeroCards();
     });
@@ -769,12 +832,28 @@ async function init() {
       activeFilter = 'all';
       document.querySelectorAll('.filter-tab').forEach((t) => t.classList.toggle('active', t.dataset.filter === 'all'));
     }
-    displayLimit = 30;
+    currentPage = 1;
     renderHeroCards();
   });
 
-  dom.btnShowMore.addEventListener('click', () => {
-    displayLimit += 40;
+  dom.btnPageFirst.addEventListener('click', () => { currentPage = 1; renderHeroCards(); });
+  dom.btnPagePrev.addEventListener('click', () => { currentPage = Math.max(1, currentPage - 1); renderHeroCards(); });
+  dom.btnPageNext.addEventListener('click', () => { currentPage += 1; renderHeroCards(); });
+  dom.btnPageLast.addEventListener('click', () => {
+    const total = Math.max(1, Math.ceil(getFilteredPokemon().length / pageSize));
+    currentPage = total;
+    renderHeroCards();
+  });
+  dom.pageJump.addEventListener('change', (e) => {
+    const val = parseInt(e.target.value, 10);
+    if (Number.isFinite(val)) {
+      currentPage = Math.max(1, val);
+      renderHeroCards();
+    }
+  });
+  dom.pageSizeSelect.addEventListener('change', (e) => {
+    pageSize = parseInt(e.target.value, 10) || 5;
+    currentPage = 1;
     renderHeroCards();
   });
 

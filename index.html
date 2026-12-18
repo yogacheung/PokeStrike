@@ -146,9 +146,27 @@
         </div>
 
         <div id="hero-grid" class="hero-grid"></div>
-        <div id="grid-more-wrap" class="grid-more-wrap hidden">
-          <button id="btn-show-more" type="button" class="secondary-btn">LOAD MORE POKÉMON</button>
-        </div>
+        <nav id="pagination-bar" class="pagination-bar hidden" aria-label="Pokédex pages">
+          <div class="page-controls">
+            <button id="btn-page-first" type="button" class="page-btn" title="First page">«</button>
+            <button id="btn-page-prev" type="button" class="page-btn" title="Previous page">‹ Prev</button>
+            <div id="page-numbers" class="page-numbers"></div>
+            <button id="btn-page-next" type="button" class="page-btn" title="Next page">Next ›</button>
+            <button id="btn-page-last" type="button" class="page-btn" title="Last page">»</button>
+          </div>
+          <div class="page-meta">
+            <span id="page-summary" class="page-summary">Showing 1–5 of 1,025</span>
+            <label class="page-jump-wrap">
+              Page
+              <input id="page-jump" type="number" min="1" value="1" class="page-jump-input" aria-label="Jump to page" />
+            </label>
+            <select id="page-size-select" class="page-size-select" aria-label="Pokémon per page">
+              <option value="5" selected>5 / page</option>
+              <option value="10">10 / page</option>
+              <option value="20">20 / page</option>
+            </select>
+          </div>
+        </nav>
 
         <div class="menu-footer">
           <div class="controls-strip">
