@@ -111,6 +111,8 @@ export class PokeStrikeEngine {
     this.skillEffects = [];
     this.shockwaves = [];
     this.skillFlash = { alpha: 0, color: '#fbbf24' };
+    this.snowflakes = [];
+    this._initSnow();
 
     this.wave = 1;
     this.maxWaves = 19;
@@ -321,6 +323,21 @@ export class PokeStrikeEngine {
     this.canvas.addEventListener('touchcancel', endTouches, { passive: true });
   }
 
+  _initSnow() {
+    this.snowflakes = [];
+    for (let i = 0; i < 68; i++) {
+      this.snowflakes.push({
+        x: Math.random() * this.width,
+        y: Math.random() * this.height,
+        r: 1.4 + Math.random() * 2.8,
+        vy: 24 + Math.random() * 44,
+        vx: -10 + Math.random() * 22,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.35 + Math.random() * 0.5,
+      });
+    }
+  }
+
   resize() {
     const parent = this.canvas.parentElement;
     if (!parent) return;
@@ -331,6 +348,9 @@ export class PokeStrikeEngine {
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (this.snowflakes && this.snowflakes.length === 0) {
+      this._initSnow();
+    }
   }
 
   toggleAutoFire() {
@@ -444,6 +464,8 @@ export class PokeStrikeEngine {
     this.skillEffects = [];
     this.shockwaves = [];
     this.skillFlash = { alpha: 0, color: '#fbbf24' };
+    this.snowflakes = [];
+    this._initSnow();
 
     this.wave = 1;
     this.endless = false;
@@ -2141,6 +2163,16 @@ export class PokeStrikeEngine {
     if (this.skillFlash.alpha > 0) {
       this.skillFlash.alpha = Math.max(0, this.skillFlash.alpha - dt * 1.15);
     }
+    for (const sf of this.snowflakes) {
+      sf.y += sf.vy * dt;
+      sf.x += (sf.vx + Math.sin(this.elapsed * 1.4 + sf.phase) * 16) * dt;
+      if (sf.y > this.height + 10) {
+        sf.y = -10;
+        sf.x = Math.random() * this.width;
+      }
+      if (sf.x < -10) sf.x = this.width + 10;
+      if (sf.x > this.width + 10) sf.x = -10;
+    }
   }
 
   _syncHud() {
@@ -2234,29 +2266,32 @@ export class PokeStrikeEngine {
       this._drawLightningArcs(ctx);
       this._drawParticles(ctx);
       this._drawFloatingTexts(ctx);
+      this._drawSnow(ctx);
       this._drawSkillFlash(ctx);
       this._drawTouchOverlay(ctx);
       this._drawCrosshair(ctx);
+    } else {
+      this._drawSnow(ctx);
     }
 
     ctx.restore();
   }
 
   _drawArena(ctx) {
-    // Deep stadium radial gradient
+    // Festive Christmas midnight evergreen & winter sky gradient
     const cx = this.width / 2;
     const cy = this.height / 2;
-    const bossAccent = this.activeBoss ? this.activeBoss.bossAccent : '#1e3a8a';
+    const bossAccent = this.activeBoss ? this.activeBoss.bossAccent : '#ef4444';
 
     const grad = ctx.createRadialGradient(cx, cy, 40, cx, cy, Math.max(this.width, this.height) * 0.72);
-    grad.addColorStop(0, '#121c36');
-    grad.addColorStop(0.65, '#0b1020');
-    grad.addColorStop(1, '#060913');
+    grad.addColorStop(0, '#0f2826');
+    grad.addColorStop(0.58, '#081722');
+    grad.addColorStop(1, '#050a14');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // Subtle tactical grid
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.055)';
+    // Frosty winter tactical grid
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.055)';
     ctx.lineWidth = 1;
     const grid = 64;
     ctx.beginPath();
@@ -2270,16 +2305,40 @@ export class PokeStrikeEngine {
     }
     ctx.stroke();
 
-    // Iconic Pokéball center-court emblem
+    // Festive Pokéball Christmas Wreath center-court emblem
     const arenaR = Math.min(this.width, this.height) * 0.23;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.strokeStyle = this.activeBoss ? `${bossAccent}33` : 'rgba(56, 189, 248, 0.12)';
+    // Soft evergreen wreath glow
+    ctx.strokeStyle = 'rgba(34, 197, 94, 0.16)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, arenaR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = this.activeBoss ? `${bossAccent}44` : 'rgba(251, 191, 36, 0.22)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, arenaR, 0, Math.PI * 2);
     ctx.stroke();
 
+    // Twinkling ornaments around the center wreath
+    const ornamentColors = ['#ef4444', '#fbbf24', '#38bdf8', '#22c55e'];
+    for (let i = 0; i < 12; i++) {
+      const ang = (Math.PI * 2 * i) / 12;
+      const ox = Math.cos(ang) * arenaR;
+      const oy = Math.sin(ang) * arenaR;
+      const tw = 0.45 + 0.45 * Math.sin(this.elapsed * 3.5 + i * 1.1);
+      ctx.fillStyle = ornamentColors[i % ornamentColors.length];
+      ctx.globalAlpha = tw;
+      ctx.beginPath();
+      ctx.arc(ox, oy, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.14)';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(-arenaR, 0);
     ctx.lineTo(-arenaR * 0.28, 0);
@@ -2296,10 +2355,53 @@ export class PokeStrikeEngine {
     ctx.stroke();
     ctx.restore();
 
-    // Arena border frame
-    ctx.strokeStyle = this.activeBoss ? `${bossAccent}66` : 'rgba(56, 189, 248, 0.22)';
+    // Festive gold & crimson border frame with twinkling corner lights
+    ctx.strokeStyle = this.activeBoss ? `${bossAccent}77` : 'rgba(251, 191, 36, 0.28)';
     ctx.lineWidth = 2;
     ctx.strokeRect(10, 10, this.width - 20, this.height - 20);
+  }
+
+  _drawSnow(ctx) {
+    ctx.save();
+    for (const sf of this.snowflakes) {
+      ctx.globalAlpha = sf.alpha;
+      ctx.fillStyle = '#f0f9ff';
+      ctx.beginPath();
+      ctx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawSantaHat(ctx, x, y, size, facing, bobPhase = 0) {
+    const bob = Math.sin(this.elapsed * 6 + bobPhase) * 3;
+    ctx.save();
+    ctx.translate(x, y + bob - size * 0.34);
+    if (facing < 0) ctx.scale(-1, 1);
+
+    // Red hat body
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-12, 2);
+    ctx.quadraticCurveTo(-2, -16, 13, -8);
+    ctx.lineTo(10, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Fluffy white brim
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.roundRect(-14, -1, 26, 6, 3);
+    ctx.fill();
+
+    // Pom-pom
+    ctx.beginPath();
+    ctx.arc(14, -7, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   _drawPokemonSprite(ctx, id, x, y, size, facing, hitFlash, glowColor, bobPhase = 0) {
@@ -2354,6 +2456,7 @@ export class PokeStrikeEngine {
     ctx.restore();
 
     this._drawPokemonSprite(ctx, a.id, a.x, a.y, 54, a.facing, 0, col.glow, a.id);
+    this._drawSantaHat(ctx, a.x, a.y, 54, a.facing, a.id);
 
     // Compact remaining duration bar above ally
     const bw = 38;
@@ -2456,6 +2559,7 @@ export class PokeStrikeEngine {
     ctx.stroke();
 
     this._drawPokemonSprite(ctx, p.id, p.x, p.y, 64, p.facing, p.hitFlash, col.glow, 0);
+    this._drawSantaHat(ctx, p.x, p.y, 64, p.facing, 0);
 
     if (p.invuln > 0 && Math.floor(this.elapsed * 18) % 2 === 0) {
       ctx.restore();

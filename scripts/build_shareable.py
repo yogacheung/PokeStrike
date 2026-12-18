@@ -100,8 +100,10 @@ def main() -> int:
     )
 
     OUT_FILE.write_text(out_html, encoding="utf-8")
+    xmas_file = DIST_DIR / "PokeStrike-Christmas-Special.html"
+    xmas_file.write_text(out_html, encoding="utf-8")
     size_mb = OUT_FILE.stat().st_size / (1024 * 1024)
-    print(f"Built standalone shareable game: {OUT_FILE} ({size_mb:.2f} MB)")
+    print(f"Built standalone shareable games: {OUT_FILE} & {xmas_file} ({size_mb:.2f} MB each)")
     return 0
 
 

@@ -145,6 +145,18 @@ export class SoundEngine {
     });
   }
 
+  playGiftFanfare() {
+    // Festive Jingle Bells chime melody (E E E - E E E - E G C D E)
+    const melody = [
+      [659.25, 0], [659.25, 160], [659.25, 320],
+      [659.25, 560], [659.25, 720], [659.25, 880],
+      [659.25, 1120], [783.99, 1280], [523.25, 1440], [587.33, 1620], [659.25, 1800],
+    ];
+    for (const [freq, delay] of melody) {
+      setTimeout(() => this._tone(freq, freq, 0.18, 'triangle', 0.095), delay);
+    }
+  }
+
   playBossWarning() {
     this._tone(150, 120, 0.35, 'sawtooth', 0.11);
     setTimeout(() => this._tone(150, 110, 0.4, 'sawtooth', 0.11), 360);

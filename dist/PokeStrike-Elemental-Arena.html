@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>PokéStrike: Elemental Arena</title>
+  <title>🎄 PokéStrike: Christmas Special</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f8fafc' stroke='%230f172a' stroke-width='4'/%3E%3Cpath d='M2 32a30 30 0 0 1 60 0z' fill='%23ef4444'/%3E%3Crect x='2' y='29' width='60' height='6' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23f8fafc' stroke='%230f172a' stroke-width='4'/%3E%3C/svg%3E" />
   <style>
 :root {
@@ -629,11 +629,22 @@ body.touch-mode .touch-dash-btn {
   width: min(1140px, 100%);
   max-height: 100%;
   overflow-y: auto;
-  background: linear-gradient(160deg, rgba(17, 24, 44, 0.96), rgba(9, 14, 28, 0.98));
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: linear-gradient(160deg, rgba(13, 34, 32, 0.96), rgba(9, 16, 28, 0.98));
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-top: 3px solid #dc2626;
   border-radius: 20px;
   padding: 24px 28px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 36px rgba(220, 38, 38, 0.14);
+}
+
+.gift-for-pill {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.25), rgba(251, 191, 36, 0.22));
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fef08a;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
 }
 
 .brand-header {
@@ -1244,6 +1255,226 @@ kbd {
   font-weight: 900;
 }
 
+/* ===== Christmas Victory Gift Box Animation ===== */
+.result-panel {
+  width: min(500px, 100%);
+}
+
+.gift-stage {
+  position: relative;
+  margin: 18px auto 12px;
+  padding: 16px 12px 10px;
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.gift-confetti {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.confetti-bit {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  animation: confettiBurst 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes confettiBurst {
+  0% {
+    transform: translate(0, 0) scale(0.5) rotate(0deg);
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx), var(--ty)) scale(1.05) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+.gift-box {
+  position: relative;
+  width: 112px;
+  height: 92px;
+  z-index: 2;
+  animation: giftWiggle 0.65s ease-in-out infinite;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gift-stage.opened .gift-box {
+  animation: none;
+  transform: translateY(18px) scale(0.86);
+}
+
+@keyframes giftWiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(-6deg) scale(1.04); }
+  45% { transform: rotate(6deg) scale(1.06); }
+  70% { transform: rotate(-3deg) scale(1.02); }
+}
+
+.gift-body {
+  position: absolute;
+  bottom: 0;
+  left: 6px;
+  right: 6px;
+  height: 70px;
+  background: linear-gradient(180deg, #dc2626, #991b1b);
+  border: 2px solid #fca5a5;
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(220, 38, 38, 0.45);
+  overflow: hidden;
+}
+
+.gift-ribbon-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 18px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #f59e0b, #fde047, #f59e0b);
+}
+
+.gift-ribbon-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 14px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #f59e0b, #fde047, #f59e0b);
+}
+
+.gift-lid {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  right: 0;
+  height: 24px;
+  background: linear-gradient(180deg, #ef4444, #b91c1c);
+  border: 2px solid #fecaca;
+  border-radius: 6px;
+  transform-origin: left bottom;
+  transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.45s ease;
+  z-index: 3;
+}
+
+.gift-lid-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 18px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #f59e0b, #fde047, #f59e0b);
+}
+
+.gift-bow {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  width: 40px;
+  height: 16px;
+  transform: translateX(-50%);
+}
+
+.gift-bow::before,
+.gift-bow::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 19px;
+  height: 15px;
+  border: 3px solid #fde047;
+  border-radius: 50% 50% 0 50%;
+  background: rgba(251, 191, 36, 0.3);
+}
+
+.gift-bow::before {
+  left: 0;
+  transform: rotate(-18deg);
+}
+
+.gift-bow::after {
+  right: 0;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(18deg);
+}
+
+.gift-stage.opened .gift-lid {
+  transform: translate(-18px, -46px) rotate(-42deg);
+  opacity: 0.25;
+}
+
+.gift-card {
+  position: relative;
+  z-index: 5;
+  width: min(340px, 94%);
+  background: linear-gradient(155deg, #fffbeb, #fef3c7);
+  color: #1e1b18;
+  border: 2px solid #f59e0b;
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: -58px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 0 24px rgba(251, 191, 36, 0.45);
+  transform: translateY(42px) scale(0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.15s, opacity 0.45s ease 0.15s;
+}
+
+.gift-stage.opened .gift-card {
+  transform: translateY(-6px) scale(1);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.gift-card-top {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #b91c1c;
+  margin-bottom: 10px;
+}
+
+.gift-card-line {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #44403c;
+}
+
+.gift-card-line span {
+  font-weight: 700;
+  color: #991b1b;
+  margin-right: 4px;
+}
+
+.gift-card-line strong {
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.gift-hint {
+  margin-top: 24px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde047;
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 980px) {
   .hero-grid {
@@ -1462,9 +1693,10 @@ body.touch-mode #btn-autofire {
         <div class="brand-header">
           <div class="pokeball-emblem" aria-hidden="true"></div>
           <div>
-            <div class="eyebrow">TOP-DOWN ELEMENTAL ACTION SHOOTER</div>
-            <h1>POKÉSTRIKE: <span>ELEMENTAL ARENA</span></h1>
+            <div class="eyebrow">❄️ CHRISTMAS SPECIAL EDITION · TOP-DOWN SHOOTER</div>
+            <h1>🎄 POKÉSTRIKE: <span>CHRISTMAS SPECIAL</span></h1>
           </div>
+          <span id="gift-for-pill" class="gift-for-pill hidden">🎁 Gift for Friend</span>
         </div>
 
         <p class="subtitle">
@@ -1544,11 +1776,33 @@ body.touch-mode #btn-autofire {
       </div>
     </section>
 
-    <!-- Victory / Game Over Modal -->
+    <!-- Victory / Game Over Modal (with Christmas Gift Box Opening Animation on Victory) -->
     <section id="result-modal" class="overlay hidden">
-      <div class="modal-panel compact-modal">
-        <div id="result-badge" class="result-badge win">KANTO CHAMPION</div>
+      <div class="modal-panel compact-modal result-panel">
+        <div id="result-badge" class="result-badge win">🎄 CHRISTMAS CHAMPION</div>
         <h2 id="result-title">Victory!</h2>
+
+        <!-- Animated Christmas Gift Box (shown after defeating Final Boss) -->
+        <div id="gift-stage" class="gift-stage hidden" title="Tap to open your Christmas Gift!">
+          <div id="gift-confetti" class="gift-confetti" aria-hidden="true"></div>
+          <div id="gift-card" class="gift-card">
+            <div class="gift-card-top">🎄 MERRY CHRISTMAS 🎄</div>
+            <div class="gift-card-line"><span>To:</span> <strong id="gift-to-name">Friend</strong></div>
+            <div class="gift-card-line"><span>From:</span> <strong>Jethro Cheung</strong></div>
+          </div>
+          <div id="gift-box" class="gift-box">
+            <div class="gift-lid">
+              <div class="gift-bow"></div>
+              <div class="gift-lid-band"></div>
+            </div>
+            <div class="gift-body">
+              <div class="gift-ribbon-v"></div>
+              <div class="gift-ribbon-h"></div>
+            </div>
+          </div>
+          <div id="gift-hint" class="gift-hint">✨ Opening your Christmas gift… ✨</div>
+        </div>
+
         <p id="result-desc" class="subtitle"></p>
         <div id="result-stats" class="result-stats"></div>
         <div class="modal-actions">
@@ -2072,6 +2326,18 @@ class SoundEngine {
     });
   }
 
+  playGiftFanfare() {
+    // Festive Jingle Bells chime melody (E E E - E E E - E G C D E)
+    const melody = [
+      [659.25, 0], [659.25, 160], [659.25, 320],
+      [659.25, 560], [659.25, 720], [659.25, 880],
+      [659.25, 1120], [783.99, 1280], [523.25, 1440], [587.33, 1620], [659.25, 1800],
+    ];
+    for (const [freq, delay] of melody) {
+      setTimeout(() => this._tone(freq, freq, 0.18, 'triangle', 0.095), delay);
+    }
+  }
+
   playBossWarning() {
     this._tone(150, 120, 0.35, 'sawtooth', 0.11);
     setTimeout(() => this._tone(150, 110, 0.4, 'sawtooth', 0.11), 360);
@@ -2180,6 +2446,8 @@ class PokeStrikeEngine {
     this.skillEffects = [];
     this.shockwaves = [];
     this.skillFlash = { alpha: 0, color: '#fbbf24' };
+    this.snowflakes = [];
+    this._initSnow();
 
     this.wave = 1;
     this.maxWaves = 19;
@@ -2390,6 +2658,21 @@ class PokeStrikeEngine {
     this.canvas.addEventListener('touchcancel', endTouches, { passive: true });
   }
 
+  _initSnow() {
+    this.snowflakes = [];
+    for (let i = 0; i < 68; i++) {
+      this.snowflakes.push({
+        x: Math.random() * this.width,
+        y: Math.random() * this.height,
+        r: 1.4 + Math.random() * 2.8,
+        vy: 24 + Math.random() * 44,
+        vx: -10 + Math.random() * 22,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.35 + Math.random() * 0.5,
+      });
+    }
+  }
+
   resize() {
     const parent = this.canvas.parentElement;
     if (!parent) return;
@@ -2400,6 +2683,9 @@ class PokeStrikeEngine {
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (this.snowflakes && this.snowflakes.length === 0) {
+      this._initSnow();
+    }
   }
 
   toggleAutoFire() {
@@ -2513,6 +2799,8 @@ class PokeStrikeEngine {
     this.skillEffects = [];
     this.shockwaves = [];
     this.skillFlash = { alpha: 0, color: '#fbbf24' };
+    this.snowflakes = [];
+    this._initSnow();
 
     this.wave = 1;
     this.endless = false;
@@ -4210,6 +4498,16 @@ class PokeStrikeEngine {
     if (this.skillFlash.alpha > 0) {
       this.skillFlash.alpha = Math.max(0, this.skillFlash.alpha - dt * 1.15);
     }
+    for (const sf of this.snowflakes) {
+      sf.y += sf.vy * dt;
+      sf.x += (sf.vx + Math.sin(this.elapsed * 1.4 + sf.phase) * 16) * dt;
+      if (sf.y > this.height + 10) {
+        sf.y = -10;
+        sf.x = Math.random() * this.width;
+      }
+      if (sf.x < -10) sf.x = this.width + 10;
+      if (sf.x > this.width + 10) sf.x = -10;
+    }
   }
 
   _syncHud() {
@@ -4303,29 +4601,32 @@ class PokeStrikeEngine {
       this._drawLightningArcs(ctx);
       this._drawParticles(ctx);
       this._drawFloatingTexts(ctx);
+      this._drawSnow(ctx);
       this._drawSkillFlash(ctx);
       this._drawTouchOverlay(ctx);
       this._drawCrosshair(ctx);
+    } else {
+      this._drawSnow(ctx);
     }
 
     ctx.restore();
   }
 
   _drawArena(ctx) {
-    // Deep stadium radial gradient
+    // Festive Christmas midnight evergreen & winter sky gradient
     const cx = this.width / 2;
     const cy = this.height / 2;
-    const bossAccent = this.activeBoss ? this.activeBoss.bossAccent : '#1e3a8a';
+    const bossAccent = this.activeBoss ? this.activeBoss.bossAccent : '#ef4444';
 
     const grad = ctx.createRadialGradient(cx, cy, 40, cx, cy, Math.max(this.width, this.height) * 0.72);
-    grad.addColorStop(0, '#121c36');
-    grad.addColorStop(0.65, '#0b1020');
-    grad.addColorStop(1, '#060913');
+    grad.addColorStop(0, '#0f2826');
+    grad.addColorStop(0.58, '#081722');
+    grad.addColorStop(1, '#050a14');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // Subtle tactical grid
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.055)';
+    // Frosty winter tactical grid
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.055)';
     ctx.lineWidth = 1;
     const grid = 64;
     ctx.beginPath();
@@ -4339,16 +4640,40 @@ class PokeStrikeEngine {
     }
     ctx.stroke();
 
-    // Iconic Pokéball center-court emblem
+    // Festive Pokéball Christmas Wreath center-court emblem
     const arenaR = Math.min(this.width, this.height) * 0.23;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.strokeStyle = this.activeBoss ? `${bossAccent}33` : 'rgba(56, 189, 248, 0.12)';
+    // Soft evergreen wreath glow
+    ctx.strokeStyle = 'rgba(34, 197, 94, 0.16)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, arenaR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = this.activeBoss ? `${bossAccent}44` : 'rgba(251, 191, 36, 0.22)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(0, 0, arenaR, 0, Math.PI * 2);
     ctx.stroke();
 
+    // Twinkling ornaments around the center wreath
+    const ornamentColors = ['#ef4444', '#fbbf24', '#38bdf8', '#22c55e'];
+    for (let i = 0; i < 12; i++) {
+      const ang = (Math.PI * 2 * i) / 12;
+      const ox = Math.cos(ang) * arenaR;
+      const oy = Math.sin(ang) * arenaR;
+      const tw = 0.45 + 0.45 * Math.sin(this.elapsed * 3.5 + i * 1.1);
+      ctx.fillStyle = ornamentColors[i % ornamentColors.length];
+      ctx.globalAlpha = tw;
+      ctx.beginPath();
+      ctx.arc(ox, oy, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.14)';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(-arenaR, 0);
     ctx.lineTo(-arenaR * 0.28, 0);
@@ -4365,10 +4690,53 @@ class PokeStrikeEngine {
     ctx.stroke();
     ctx.restore();
 
-    // Arena border frame
-    ctx.strokeStyle = this.activeBoss ? `${bossAccent}66` : 'rgba(56, 189, 248, 0.22)';
+    // Festive gold & crimson border frame with twinkling corner lights
+    ctx.strokeStyle = this.activeBoss ? `${bossAccent}77` : 'rgba(251, 191, 36, 0.28)';
     ctx.lineWidth = 2;
     ctx.strokeRect(10, 10, this.width - 20, this.height - 20);
+  }
+
+  _drawSnow(ctx) {
+    ctx.save();
+    for (const sf of this.snowflakes) {
+      ctx.globalAlpha = sf.alpha;
+      ctx.fillStyle = '#f0f9ff';
+      ctx.beginPath();
+      ctx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawSantaHat(ctx, x, y, size, facing, bobPhase = 0) {
+    const bob = Math.sin(this.elapsed * 6 + bobPhase) * 3;
+    ctx.save();
+    ctx.translate(x, y + bob - size * 0.34);
+    if (facing < 0) ctx.scale(-1, 1);
+
+    // Red hat body
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-12, 2);
+    ctx.quadraticCurveTo(-2, -16, 13, -8);
+    ctx.lineTo(10, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Fluffy white brim
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.roundRect(-14, -1, 26, 6, 3);
+    ctx.fill();
+
+    // Pom-pom
+    ctx.beginPath();
+    ctx.arc(14, -7, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   _drawPokemonSprite(ctx, id, x, y, size, facing, hitFlash, glowColor, bobPhase = 0) {
@@ -4423,6 +4791,7 @@ class PokeStrikeEngine {
     ctx.restore();
 
     this._drawPokemonSprite(ctx, a.id, a.x, a.y, 54, a.facing, 0, col.glow, a.id);
+    this._drawSantaHat(ctx, a.x, a.y, 54, a.facing, a.id);
 
     // Compact remaining duration bar above ally
     const bw = 38;
@@ -4525,6 +4894,7 @@ class PokeStrikeEngine {
     ctx.stroke();
 
     this._drawPokemonSprite(ctx, p.id, p.x, p.y, 64, p.facing, p.hitFlash, col.glow, 0);
+    this._drawSantaHat(ctx, p.x, p.y, 64, p.facing, 0);
 
     if (p.invuln > 0 && Math.floor(this.elapsed * 18) % 2 === 0) {
       ctx.restore();
@@ -5178,7 +5548,52 @@ const dom = {
   btnPlayAgain: $('#btn-play-again'),
   btnBackMenu: $('#btn-back-menu'),
   rosterCount: $('#roster-count'),
+  giftForPill: $('#gift-for-pill'),
+  giftStage: $('#gift-stage'),
+  giftBox: $('#gift-box'),
+  giftCard: $('#gift-card'),
+  giftConfetti: $('#gift-confetti'),
+  giftToName: $('#gift-to-name'),
+  giftHint: $('#gift-hint'),
 };
+
+function getReceiverName() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('to') || params.get('name') || params.get('receiver') || '';
+    const cleaned = raw.trim().slice(0, 60);
+    return cleaned || 'Friend';
+  } catch {
+    return 'Friend';
+  }
+}
+
+let giftOpenTimer = null;
+
+function spawnGiftConfetti() {
+  dom.giftConfetti.innerHTML = '';
+  const colors = ['#ef4444', '#fbbf24', '#22c55e', '#f8fafc', '#38bdf8'];
+  for (let i = 0; i < 28; i++) {
+    const piece = document.createElement('span');
+    piece.className = 'confetti-bit';
+    const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.3;
+    const dist = 65 + Math.random() * 85;
+    piece.style.setProperty('--tx', `${Math.round(Math.cos(angle) * dist)}px`);
+    piece.style.setProperty('--ty', `${Math.round(Math.sin(angle) * dist - 40)}px`);
+    piece.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 540)}deg`);
+    piece.style.background = colors[i % colors.length];
+    dom.giftConfetti.appendChild(piece);
+  }
+}
+
+function triggerGiftOpen() {
+  if (!dom.giftStage || dom.giftStage.classList.contains('opened')) return;
+  clearTimeout(giftOpenTimer);
+  dom.giftStage.classList.add('opened');
+  dom.giftHint.textContent = '🎁 Merry Christmas!';
+  spawnGiftConfetti();
+  sound.playGiftFanfare();
+}
 
 let selectedHeroId = 25;
 let engine = null;
@@ -5325,6 +5740,18 @@ function unlockPokemon(poke, cost) {
   syncProgressUI();
   renderHeroCards();
   hydrateProgressFromIDB();
+
+  // Show personalized receiver badge on title screen when ?to= is provided
+  const receiver = getReceiverName();
+  const hasExplicitParam = new URLSearchParams(window.location.search).has('to') ||
+    new URLSearchParams(window.location.search).has('name') ||
+    new URLSearchParams(window.location.search).has('receiver');
+  if (hasExplicitParam && dom.giftForPill) {
+    dom.giftForPill.textContent = `🎁 Christmas Gift for ${receiver}`;
+    dom.giftForPill.classList.remove('hidden');
+  }
+
+  dom.giftStage.addEventListener('click', () => triggerGiftOpen());
 
   // Manual Save Code Export / Import for cross-browser / cross-device backup
   dom.btnSaveIO.addEventListener('click', () => {
@@ -5636,8 +6063,9 @@ function openLearnSecondSkillModal(choices) {
 
 function showResult(isVictory, summary) {
   hideBanner();
+  clearTimeout(giftOpenTimer);
   dom.bossBar.classList.add('hidden');
-  dom.resultBadge.textContent = isVictory ? 'ARENA GRAND CHAMPION' : 'ARENA DEFEAT';
+  dom.resultBadge.textContent = isVictory ? '🎄 CHRISTMAS CHAMPION' : 'ARENA DEFEAT';
   dom.resultBadge.className = `result-badge ${isVictory ? 'win' : 'lose'}`;
   dom.resultTitle.textContent = isVictory
     ? `${summary.hero.name} Conquered Arceus!`
@@ -5650,6 +6078,19 @@ function showResult(isVictory, summary) {
     <div><span>DEFEATED</span><strong>${summary.kills}</strong></div>
     <div><span>WAVE</span><strong>${summary.wave}</strong></div>
   `;
+
+  if (isVictory) {
+    const receiver = getReceiverName();
+    dom.giftToName.textContent = receiver;
+    dom.giftStage.classList.remove('hidden', 'opened');
+    dom.giftConfetti.innerHTML = '';
+    dom.giftHint.textContent = '✨ Opening your Christmas gift… ✨';
+    giftOpenTimer = setTimeout(() => triggerGiftOpen(), 900);
+  } else {
+    dom.giftStage.classList.add('hidden');
+    dom.giftStage.classList.remove('opened');
+  }
+
   dom.btnEndless.classList.toggle('hidden', !isVictory);
   dom.resultModal.classList.remove('hidden');
 }
@@ -5738,6 +6179,18 @@ async function init() {
   syncProgressUI();
   renderHeroCards();
   hydrateProgressFromIDB();
+
+  // Show personalized receiver badge on title screen when ?to= is provided
+  const receiver = getReceiverName();
+  const hasExplicitParam = new URLSearchParams(window.location.search).has('to') ||
+    new URLSearchParams(window.location.search).has('name') ||
+    new URLSearchParams(window.location.search).has('receiver');
+  if (hasExplicitParam && dom.giftForPill) {
+    dom.giftForPill.textContent = `🎁 Christmas Gift for ${receiver}`;
+    dom.giftForPill.classList.remove('hidden');
+  }
+
+  dom.giftStage.addEventListener('click', () => triggerGiftOpen());
 
   // Manual Save Code Export / Import for cross-browser / cross-device backup
   dom.btnSaveIO.addEventListener('click', () => {

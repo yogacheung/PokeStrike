@@ -81,7 +81,52 @@ const dom = {
   btnPlayAgain: $('#btn-play-again'),
   btnBackMenu: $('#btn-back-menu'),
   rosterCount: $('#roster-count'),
+  giftForPill: $('#gift-for-pill'),
+  giftStage: $('#gift-stage'),
+  giftBox: $('#gift-box'),
+  giftCard: $('#gift-card'),
+  giftConfetti: $('#gift-confetti'),
+  giftToName: $('#gift-to-name'),
+  giftHint: $('#gift-hint'),
 };
+
+function getReceiverName() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('to') || params.get('name') || params.get('receiver') || '';
+    const cleaned = raw.trim().slice(0, 60);
+    return cleaned || 'Friend';
+  } catch {
+    return 'Friend';
+  }
+}
+
+let giftOpenTimer = null;
+
+function spawnGiftConfetti() {
+  dom.giftConfetti.innerHTML = '';
+  const colors = ['#ef4444', '#fbbf24', '#22c55e', '#f8fafc', '#38bdf8'];
+  for (let i = 0; i < 28; i++) {
+    const piece = document.createElement('span');
+    piece.className = 'confetti-bit';
+    const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.3;
+    const dist = 65 + Math.random() * 85;
+    piece.style.setProperty('--tx', `${Math.round(Math.cos(angle) * dist)}px`);
+    piece.style.setProperty('--ty', `${Math.round(Math.sin(angle) * dist - 40)}px`);
+    piece.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 540)}deg`);
+    piece.style.background = colors[i % colors.length];
+    dom.giftConfetti.appendChild(piece);
+  }
+}
+
+function triggerGiftOpen() {
+  if (!dom.giftStage || dom.giftStage.classList.contains('opened')) return;
+  clearTimeout(giftOpenTimer);
+  dom.giftStage.classList.add('opened');
+  dom.giftHint.textContent = '🎁 Merry Christmas!';
+  spawnGiftConfetti();
+  sound.playGiftFanfare();
+}
 
 let selectedHeroId = 25;
 let engine = null;
@@ -228,6 +273,18 @@ function unlockPokemon(poke, cost) {
   syncProgressUI();
   renderHeroCards();
   hydrateProgressFromIDB();
+
+  // Show personalized receiver badge on title screen when ?to= is provided
+  const receiver = getReceiverName();
+  const hasExplicitParam = new URLSearchParams(window.location.search).has('to') ||
+    new URLSearchParams(window.location.search).has('name') ||
+    new URLSearchParams(window.location.search).has('receiver');
+  if (hasExplicitParam && dom.giftForPill) {
+    dom.giftForPill.textContent = `🎁 Christmas Gift for ${receiver}`;
+    dom.giftForPill.classList.remove('hidden');
+  }
+
+  dom.giftStage.addEventListener('click', () => triggerGiftOpen());
 
   // Manual Save Code Export / Import for cross-browser / cross-device backup
   dom.btnSaveIO.addEventListener('click', () => {
@@ -539,8 +596,9 @@ function openLearnSecondSkillModal(choices) {
 
 function showResult(isVictory, summary) {
   hideBanner();
+  clearTimeout(giftOpenTimer);
   dom.bossBar.classList.add('hidden');
-  dom.resultBadge.textContent = isVictory ? 'ARENA GRAND CHAMPION' : 'ARENA DEFEAT';
+  dom.resultBadge.textContent = isVictory ? '🎄 CHRISTMAS CHAMPION' : 'ARENA DEFEAT';
   dom.resultBadge.className = `result-badge ${isVictory ? 'win' : 'lose'}`;
   dom.resultTitle.textContent = isVictory
     ? `${summary.hero.name} Conquered Arceus!`
@@ -553,6 +611,19 @@ function showResult(isVictory, summary) {
     <div><span>DEFEATED</span><strong>${summary.kills}</strong></div>
     <div><span>WAVE</span><strong>${summary.wave}</strong></div>
   `;
+
+  if (isVictory) {
+    const receiver = getReceiverName();
+    dom.giftToName.textContent = receiver;
+    dom.giftStage.classList.remove('hidden', 'opened');
+    dom.giftConfetti.innerHTML = '';
+    dom.giftHint.textContent = '✨ Opening your Christmas gift… ✨';
+    giftOpenTimer = setTimeout(() => triggerGiftOpen(), 900);
+  } else {
+    dom.giftStage.classList.add('hidden');
+    dom.giftStage.classList.remove('opened');
+  }
+
   dom.btnEndless.classList.toggle('hidden', !isVictory);
   dom.resultModal.classList.remove('hidden');
 }
@@ -642,6 +713,18 @@ async function init() {
   syncProgressUI();
   renderHeroCards();
   hydrateProgressFromIDB();
+
+  // Show personalized receiver badge on title screen when ?to= is provided
+  const receiver = getReceiverName();
+  const hasExplicitParam = new URLSearchParams(window.location.search).has('to') ||
+    new URLSearchParams(window.location.search).has('name') ||
+    new URLSearchParams(window.location.search).has('receiver');
+  if (hasExplicitParam && dom.giftForPill) {
+    dom.giftForPill.textContent = `🎁 Christmas Gift for ${receiver}`;
+    dom.giftForPill.classList.remove('hidden');
+  }
+
+  dom.giftStage.addEventListener('click', () => triggerGiftOpen());
 
   // Manual Save Code Export / Import for cross-browser / cross-device backup
   dom.btnSaveIO.addEventListener('click', () => {
