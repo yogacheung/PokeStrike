@@ -38,3 +38,6 @@ python3 scripts/build_shareable.py
 ```bash
 open ios/PokeStrikeiOS/PokeStrikeiOS.xcodeproj
 ```
+
+### Build It Yourself (Teaching Guide & Prompts)
+See [docs/TEACHING_GUIDE.md](docs/TEACHING_GUIDE.md) for the complete 8-lesson step-by-step teaching guide and copy-pasteable prompts to recreate this entire Christmas-style Pokémon shooting game from scratch.
