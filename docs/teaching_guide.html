@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎄 Teaching Guide: How to Build *PokéStrike: Christmas Special* With AI Prompts</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f8fafc' stroke='%230f172a' stroke-width='4'/%3E%3Cpath d='M2 32a30 30 0 0 1 60 0z' fill='%23dc2626'/%3E%3Crect x='2' y='29' width='60' height='6' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23f8fafc' stroke='%230f172a' stroke-width='4'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #060d18;
+      --surface: #0f1b2b;
+      --surface-2: #0a1420;
+      --border: rgba(251, 191, 36, 0.24);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --gold: #fbbf24;
+      --crimson: #dc2626;
+      --emerald: #22c55e;
+      --cyan: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top, #0f2c28 0%, #071320 45%, #050a14 100%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    header.hero {
+      background: linear-gradient(155deg, rgba(16, 46, 41, 0.94), rgba(10, 18, 32, 0.96));
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--crimson);
+      border-radius: 20px;
+      padding: 26px 28px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.55);
+      margin-bottom: 20px;
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+    h1 {
+      font-size: clamp(24px, 3.6vw, 34px);
+      font-weight: 900;
+      margin: 6px 0 10px;
+      line-height: 1.2;
+    }
+    .intro {
+      color: #cbd5e1;
+      font-size: 15px;
+    }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .progress-pill {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold);
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+    .link-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-link {
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 8px 15px;
+      border-radius: 10px;
+      color: #fff;
+      background: linear-gradient(135deg, #dc2626, #f97316);
+      box-shadow: 0 6px 18px rgba(220, 38, 38, 0.35);
+    }
+    .btn-link.secondary {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      box-shadow: none;
+    }
+    nav.quick-nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+    .nav-pill {
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 800;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 6px 12px;
+      border-radius: 999px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .nav-pill:hover {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.15);
+    }
+    .lesson-card {
+      background: rgba(15, 27, 43, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 18px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.2s;
+    }
+    .lesson-card.completed {
+      border-color: rgba(34, 197, 94, 0.55);
+    }
+    .lesson-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .lesson-head h2 {
+      font-size: 20px;
+      font-weight: 900;
+      color: #fef08a;
+    }
+    .done-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--emerald);
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .done-toggle input {
+      accent-color: var(--emerald);
+      width: 15px;
+      height: 15px;
+    }
+    .lesson-goal {
+      background: rgba(56, 189, 248, 0.1);
+      border-left: 3px solid var(--cyan);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #e0f2fe;
+      margin-bottom: 12px;
+    }
+    .lesson-note {
+      color: #cbd5e1;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    code {
+      background: rgba(2, 6, 23, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 0.9em;
+      color: #fde047;
+    }
+    .prompt-box {
+      background: #060b14;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 14px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .prompt-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: rgba(30, 41, 59, 0.65);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .prompt-label {
+      font-size: 10.5px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: var(--gold);
+    }
+    .copy-btn {
+      background: linear-gradient(135deg, #f59e0b, #f97316);
+      color: #0b1020;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.12s, filter 0.12s;
+    }
+    .copy-btn:hover {
+      filter: brightness(1.08);
+    }
+    .copy-btn.copied {
+      background: var(--emerald);
+      color: #052e16;
+    }
+    .prompt-code {
+      padding: 16px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+    footer {
+      text-align: center;
+      margin-top: 32px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    footer strong {
+      color: var(--gold);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="eyebrow">❄️ Interactive AI Game-Dev Workshop · 8 Lessons + Master Prompt</div>
+      <h1>🎄 Teaching Guide: How to Build <em>PokéStrike: Christmas Special</em> With AI Prompts</h1>
+      <p class="intro">This step-by-step guide shows students, hobbyists, and builders how to create the complete <strong>Christmas-Style Pokémon Arena Shooting Game</strong> (all 1,025 real Pokémon, 19 levels, 7 Legendary Bosses, Special Skills, Party Summon &amp; Ally Assist, iPhone/iPad touch controls, persistent PokePoints save, and a personalized <code>?to=&lt;Name&gt;</code> Christmas Gift Box ending) from scratch using clear, structured prompts.</p>
+      <div class="hero-actions">
+        <span id="progress-pill" class="progress-pill">0 / 9 Completed</span>
+        <div class="link-group">
+          <a href="../dist/PokeStrike-Christmas-Special.html" class="btn-link">🎮 Play Christmas Special</a>
+          <a href="game_bible.html" class="btn-link secondary">📘 Game Design Bible</a>
+        </div>
+      </div>
+    </header>
+
+    <nav class="quick-nav" aria-label="Lesson navigation">
+      <a href="#lesson-1-concept-fetching-all-1-025-real-pok-mon" class="nav-pill">Lesson 1</a><a href="#lesson-2-core-60-fps-arena-engine-19-levels-bosses" class="nav-pill">Lesson 2</a><a href="#lesson-3-signature-special-skills-artisan-canvas-vfx" class="nav-pill">Lesson 3</a><a href="#lesson-4-summon-balls-party-switching-r-level-10-second-skill-e-ally-assist-t" class="nav-pill">Lesson 4</a><a href="#lesson-5-pokepoints-unlock-shop-persistent-save" class="nav-pill">Lesson 5</a><a href="#lesson-6-touch-screen-controls-for-iphone-ipad" class="nav-pill">Lesson 6</a><a href="#lesson-7-christmas-special-theme-3-tier-gift-box-ending" class="nav-pill">Lesson 7</a><a href="#lesson-8-single-file-shareable-html-automated-qa-publishing" class="nav-pill">Lesson 8</a><a href="#bonus-all-in-one-master-prompt-single-shot" class="nav-pill">Bonus: All-in-One Master Prompt (Single Shot)</a>
+    </nav>
+
+    <main>
+      
+        <article id="lesson-1-concept-fetching-all-1-025-real-pok-mon" class="lesson-card" data-lesson="lesson-1-concept-fetching-all-1-025-real-pok-mon">
+          <div class="lesson-head">
+            <label class="done-toggle" title="Mark lesson complete">
+              <input type="checkbox" class="lesson-check" data-lesson="lesson-1-concept-fetching-all-1-025-real-pok-mon" />
+              <span>Done</span>
+            </label>
+            <h2>Lesson 1 — Concept &amp; Fetching All 1,025 Real Pokémon</h2>
+          </div>
+          <div class="lesson-goal"><strong>Goal</strong>: Pull real Pokémon stats, types, artwork, and cries from PokéAPI instead of fake placeholder data.</div>
+          
+          
+            <div class="prompt-box">
+              <div class="prompt-bar">
+                <span class="prompt-label">PROMPT TO COPY</span>
+                <button type="button" class="copy-btn" data-target="prompt-1-0">📋 Copy Prompt</button>
+              </div>
+              <pre id="prompt-1-0" class="prompt-code">Create a top-down 2D HTML5 Canvas Pokémon shooting game project with zero build tools (vanilla HTML, CSS, ES6 JS).
+1. Write a Python script `scripts/fetch_all_pokemon.py` that fetches all 1,025 National Pokédex Pokémon (id, name, types, base stats HP/Atk/Def/SpA/SpD/Spe) from PokéAPI&#x27;s official CSV dataset on GitHub, and saves them to `data/pokemon_data.json`.
+2. Download the official artwork PNGs and `.ogg` cries locally for the 5 starter Pokémon (Pikachu #25, Charizard #6, Blastoise #9, Venusaur #3, Gengar #94) and core Kanto enemies/bosses so starters load instantaneously offline, while linking official PokéAPI sprite/cry URLs for the remaining Pokémon.
+3. Build `js/types.js` with the full 18-type Pokémon effectiveness chart (2x Super Effective, 0.5x Resisted, 0.35x immunity clamp) and a `getHeroKit(pokemon)` helper that gives custom kits to the 5 starters and dynamically generates balanced elemental kits for all 1,025 Pokémon.</pre>
+            </div>
+            
+        </article>
+        
+        <article id="lesson-2-core-60-fps-arena-engine-19-levels-bosses" class="lesson-card" data-lesson="lesson-2-core-60-fps-arena-engine-19-levels-bosses">
+          <div class="lesson-head">
+            <label class="done-toggle" title="Mark lesson complete">
+              <input type="checkbox" class="lesson-check" data-lesson="lesson-2-core-60-fps-arena-engine-19-levels-bosses" />
+              <span>Done</span>
+            </label>
+            <h2>Lesson 2 — Core 60 FPS Arena Engine, 19 Levels &amp; Bosses</h2>
+          </div>
+          <div class="lesson-goal"><strong>Goal</strong>: Build the playable loop with smooth movement, Auto-Fire default ON, enemy AI, and 19 escalating waves.</div>
+          
+          
+            <div class="prompt-box">
+              <div class="prompt-bar">
+                <span class="prompt-label">PROMPT TO COPY</span>
+                <button type="button" class="copy-btn" data-target="prompt-2-0">📋 Copy Prompt</button>
+              </div>
+              <pre id="prompt-2-0" class="prompt-code">Build the 60 FPS Canvas shooting engine (`js/engine.js`) and procedural Web Audio SFX + real Pokémon cry player (`js/audio.js`):
+- Controls: WASD/Arrows to move, Mouse to aim &amp; shoot, Auto-Fire ON by default (toggleable with F), Space/Shift to Dash with invulnerability frames and motion afterimages, P/Esc to Pause.
+- Clear held keys and pointer state on `window.blur`, tab switch, and modal open; call `blur()` on HUD button clicks so Space never re-clicks UI buttons.
+- Implement 19 campaign levels (+ Endless Mode Wave 20+) with 4 enemy AI types (rusher, ranged shooter, telegraphed charger, teleporter), pairwise enemy separation so swarms don&#x27;t stack, and 7 milestone Bosses: Gyarados (W3), Dragonite (W6), Mewtwo (W9), Tyranitar (W12), Rayquaza (W15), Giratina (W18), and Arceus (W19 Final Boss).
+- Between waves, show a 3-card Poké-Item upgrade draft (Choice Specs, Quick Claw, Scope Lens, Choice Scarf, Leftovers, Assault Vest, Power Herb, Razor Fang).
+- Only Bosses drop Summon Pokéballs (with chance: 65%, or 80% if a party Pokémon has fainted), plus chance-based HP Berry, MP/Skill Elixir, and Rare Candy drops. Small enemies only drop HP/MP/Candy (never Summon Pokéballs).</pre>
+            </div>
+            
+        </article>
+        
+        <article id="lesson-3-signature-special-skills-artisan-canvas-vfx" class="lesson-card" data-lesson="lesson-3-signature-special-skills-artisan-canvas-vfx">
+          <div class="lesson-head">
+            <label class="done-toggle" title="Mark lesson complete">
+              <input type="checkbox" class="lesson-check" data-lesson="lesson-3-signature-special-skills-artisan-canvas-vfx" />
+              <span>Done</span>
+            </label>
+            <h2>Lesson 3 — Signature Special Skills &amp; Artisan Canvas VFX</h2>
+          </div>
+          <div class="lesson-goal"><strong>Goal</strong>: Make every Pokémon feel unique with a Special Skill charge/recharge loop and polished visual effects.</div>
+          
+          
+            <div class="prompt-box">
+              <div class="prompt-bar">
+                <span class="prompt-label">PROMPT TO COPY</span>
+                <button type="button" class="copy-btn" data-target="prompt-3-0">📋 Copy Prompt</button>
+              </div>
+              <pre id="prompt-3-0" class="prompt-code">Give each playable Pokémon archetype a distinct Special Skill that accumulates from 0% to 100% through normal combat hits/kills, casts on Q or Right-Click (or clicking a bottom-right [Q] Skill Keycap Dock), resets to 0% without self-refilling from its own damage, and recharges through combat:
+1. Thunderbolt Storm (8 forked sky-to-ground lightning bolts + Paralysis slow + crackling sparks on enemies).
+2. Blast Burn Inferno (3 staggered expanding fireball rings + 5 swirling magma floor zones).
+3. Hydro Vortex Beam (translucent Water Shell bubble shield + 360° rotating twin water beams erasing enemy bullets).
+4. Solar Beam Bloom (3-layer pulsing emerald-gold laser tracking the cursor + +35 HP heal).
+5. Nightmare Black Hole (dark event-horizon gravity vortex with rotating accretion arms that pulls enemies inward and detonates).
+Polish the 100% Ready Aura behind the player using a soft breathing radial glow, two counter-rotating tapered crescent arcs with white spark tips, and three orbiting energy motes (do not use crude dashed circles). Add activation shockwaves, screen-edge flashes, and custom per-skill Web Audio SFX.</pre>
+            </div>
+            
+        </article>
+        
+        <article id="lesson-4-summon-balls-party-switching-r-level-10-second-skill-e-ally-assist-t" class="lesson-card" data-lesson="lesson-4-summon-balls-party-switching-r-level-10-second-skill-e-ally-assist-t">
+          <div class="lesson-head">
+            <label class="done-toggle" title="Mark lesson complete">
+              <input type="checkbox" class="lesson-check" data-lesson="lesson-4-summon-balls-party-switching-r-level-10-second-skill-e-ally-assist-t" />
+              <span>Done</span>
+            </label>
+            <h2>Lesson 4 — Summon Balls, Party Switching (<code>R</code>), Level 10 Second Skill (<code>E</code>) &amp; Ally Assist (<code>T</code>)</h2>
+          </div>
+          <div class="lesson-goal"><strong>Goal</strong>: Add tag-team Pokémon party mechanics and late-game power spikes after Level 10.</div>
+          
+          
+            <div class="prompt-box">
+              <div class="prompt-bar">
+                <span class="prompt-label">PROMPT TO COPY</span>
+                <button type="button" class="copy-btn" data-target="prompt-4-0">📋 Copy Prompt</button>
+              </div>
+              <pre id="prompt-4-0" class="prompt-code">Add party tag-team and Level 10+ progression mechanics:
+1. Defeating Bosses rolls a chance to drop a Summon Pokéball containing a random unselected (or previously fainted) Pokémon from the player&#x27;s unlocked roster. Capturing it adds that Pokémon to the player&#x27;s party dock. Small enemies never drop Summon Pokéballs.
+2. Press `R` (or click a party slot) to switch between captured Pokémon, preserving each Pokémon&#x27;s individual HP and Skill charge. When a Pokémon&#x27;s HP hits 0, it faints and leaves the active party (automatically tagging in the next living Pokémon); its Summon Ball becomes eligible to drop again on future enemy kills. Game Over only triggers when all party Pokémon faint.
+3. After clearing Level 10, open a &quot;Learn Your Second Skill [E]&quot; modal with 3 choices from 6 unique secondary skills (Aegis Barrier, Draco Meteor Rain, Blizzard Freeze, Hurricane Cyclone, Hyper Overdrive, Recover &amp; Haste), displayed in a dedicated [E] HUD dock.
+4. Starting at Level 10+, press `T` (or tap the 🤝 ALLY button) to summon a benched captured Pokémon onto the arena for 12s to fight alongside you (18s cooldown). While the ally is active, catching HP, MP/Skill, or Rare Candy pickups extends the ally&#x27;s duration by +3.5s (up to 24s max).</pre>
+            </div>
+            
+        </article>
+        
+        <article id="lesson-5-pokepoints-unlock-shop-persistent-save" class="lesson-card" data-lesson="lesson-5-pokepoints-unlock-shop-persistent-save">
+          <div class="lesson-head">
+            <label class="done-toggle" title="Mark lesson complete">
+              <input type="checkbox" class="lesson-check" data-lesson="lesson-5-pokepoints-unlock-shop-persistent-save" />
+              <span>Done</span>
+            </label>
+            <h2>Lesson 5 — PokePoints Unlock Shop &amp; Persistent Save</h2>
+          </div>
+          <div class="lesson-goal"><strong>Goal</strong>: Let players earn points, unlock all 1,025 Pokémon, and keep their progress after closing the website.</div>
+          
+          
+            <div class="prompt-box">
+              <div class="prompt-bar">
+                <span class="prompt-label">PROMPT TO COPY</span>
+                <button type="button" class="copy-btn" data-target="prompt-5-0">📋 Copy Prompt</button>
+              </div>
+              <pre id="prompt-5-0" class="prompt-code">Add a persistent PokePoints economy and 1,025-Pokémon unlock shop on the Starter Select screen:
+- Every point scored in combat banks into a persistent PokePoints balance saved in BOTH `localStorage` and a cached singleton `IndexedDB` connection (debounced during combat and flushed immediately on unlock, victory/defeat, `pagehide`, `beforeunload`, and `visibilitychange`) so points are never lost when closing the browser.
+- Add a Pokédex toolbar with: ⭐ PokePoints balance + &quot;✓ Saved&quot; badge, filter tabs (Unlocked / All 1,025 / Locked), instant search by name/#ID/type, &quot;🎲 Random Unlock (500 PTS)&quot;, per-card UNLOCK buttons scaled by Base Stat Total (300 / 600 / 1,200 PTS), and a &quot;💾 Backup&quot; export/import save-code button.
+- Use a Multi-Page Pagination Bar (`«`, `‹ Prev`, numbered page buttons with ellipses, `Next ›`, `»`, direct Page Jump input, and `5 / 10 / 20` per-page selector defaulting to `5 / page` for zero card clipping) instead of a &quot;Load More&quot; button.
+- Add a &quot;Built by Jethro Cheung&quot; credit to the bottom-left of the menu footer.</pre>
+            </div>
+            
+        </article>
+        
+        <article id="lesson-6-touch-screen-controls-for-iphone-ipad" class="lesson-card" data-lesson="lesson-6-touch-screen-controls-for-iphone-ipad">
+          <div class="lesson-head">
+            <label class="done-toggle" title="Mark lesson complete">
+              <input type="checkbox" class="lesson-check" data-lesson="lesson-6-touch-screen-controls-for-iphone-ipad" />
+              <span>Done</span>
+            </label>
+            <h2>Lesson 6 — Touch-Screen Controls for iPhone &amp; iPad</h2>
+          </div>
+          <div class="lesson-goal"><strong>Goal</strong>: Make the web game feel native on touch-only mobile devices.</div>
+          
+          
+            <div class="prompt-box">
+              <div class="prompt-bar">
+                <span class="prompt-label">PROMPT TO COPY</span>
+                <button type="button" class="copy-btn" data-target="prompt-6-0">📋 Copy Prompt</button>
+              </div>
+              <pre id="prompt-6-0" class="prompt-code">Add touch-screen-only support for iPhone and iPad Safari:
+- Auto-detect coarse-pointer / touch devices and enable Touch Mode: touch and drag anywhere on the canvas to spawn a translucent floating virtual joystick for 360° movement, with smart auto-aim and auto-fire targeting the closest enemy (plus optional 2nd-finger manual aim).
+- Add a circular bottom-right Touch DASH button stacked cleanly above the Special Skill buttons, and make the bottom-left SWITCH and ALLY buttons zero-latency tappable (`touchstart`).
+- Lock Safari gestures (`touch-action: none`, `overscroll-behavior: none`, `viewport-fit=cover`, `user-scalable=no`) and apply `env(safe-area-inset-*)` padding so Dynamic Island and Home Indicator never clip the HUD.</pre>
+            </div>
+            
+        </article>
+        
+        <article id="lesson-7-christmas-special-theme-3-tier-gift-box-ending" class="lesson-card" data-lesson="lesson-7-christmas-special-theme-3-tier-gift-box-ending">
+          <div class="lesson-head">
+            <label class="done-toggle" title="Mark lesson complete">
+              <input type="checkbox" class="lesson-check" data-lesson="lesson-7-christmas-special-theme-3-tier-gift-box-ending" />
+              <span>Done</span>
+            </label>
+            <h2>Lesson 7 — Christmas Special Theme &amp; 3-Tier Gift Box Ending</h2>
+          </div>
+          <div class="lesson-goal"><strong>Goal</strong>: Transform the game into a festive holiday gift with a dynamic <code>?to=&lt;Name&gt;</code> 3-tier ending.</div>
+          
+          
+            <div class="prompt-box">
+              <div class="prompt-bar">
+                <span class="prompt-label">PROMPT TO COPY</span>
+                <button type="button" class="copy-btn" data-target="prompt-7-0">📋 Copy Prompt</button>
+              </div>
+              <pre id="prompt-7-0" class="prompt-code">Create a Christmas Special version and visual style:
+- Restyle the arena into a midnight evergreen winter stadium with:
+  * Soft animated Northern Lights (Aurora Borealis) across the upper sky
+  * 4 decorated snow-dusted Christmas trees with glowing golden star toppers, twinkling ornaments, and mini wrapped gifts framing the corners
+  * Scalloped twinkling fairy-light garlands along the top and bottom borders (using lightweight concentric glows instead of heavy shadowBlur)
+  * A lush evergreen Pokéball wreath topped with a crimson-and-gold bow, soft bottom snowdrifts, crystalline 6-pointed snowflakes, and vector Santa Hats worn by the active Pokémon and summoned allies
+- Read the receiver&#x27;s name from the URL parameter `?to=&lt;Name&gt;` (also accepting `?name=` or `?receiver=`, defaulting to &quot;Friend&quot;), and show a &quot;🎁 Christmas Gift for &lt;Name&gt;&quot; badge on the title screen when provided.
+- Show 3 personalized Christmas ending message tiers (all signed `From: Jethro Cheung`):
+  1. Lost before Level 10 (`wave &lt; 10`): Simple Christmas greeting card (`❄️ Merry Christmas, &lt;Name&gt;!`).
+  2. Reached Level 10+ (`wave &gt;= 10`) &amp; lost: Festive evergreen-and-gold Milestone Christmas card celebrating reaching Wave `&lt;wave&gt;` and teasing the Wave 19 Final Boss Gift Box.
+  3. Won Final Boss (Wave 19 Arceus): Animated wrapped crimson-and-gold Christmas Gift Box that wiggles, pops its lid open with a confetti burst and a Web Audio Jingle Bells melody, and pops up the greeting card (`🎄 MERRY CHRISTMAS 🎄` / `To: &lt;Name&gt;` / `From: Jethro Cheung`).</pre>
+            </div>
+            
+        </article>
+        
+        <article id="lesson-8-single-file-shareable-html-automated-qa-publishing" class="lesson-card" data-lesson="lesson-8-single-file-shareable-html-automated-qa-publishing">
+          <div class="lesson-head">
+            <label class="done-toggle" title="Mark lesson complete">
+              <input type="checkbox" class="lesson-check" data-lesson="lesson-8-single-file-shareable-html-automated-qa-publishing" />
+              <span>Done</span>
+            </label>
+            <h2>Lesson 8 — Single-File Shareable HTML, Automated QA &amp; Publishing</h2>
+          </div>
+          <div class="lesson-goal"><strong>Goal</strong>: Package the entire game into one double-click-playable HTML file and verify zero errors.</div>
+          
+          
+            <div class="prompt-box">
+              <div class="prompt-bar">
+                <span class="prompt-label">PROMPT TO COPY</span>
+                <button type="button" class="copy-btn" data-target="prompt-8-0">📋 Copy Prompt</button>
+              </div>
+              <pre id="prompt-8-0" class="prompt-code">1. Write `scripts/build_shareable.py` to bundle `index.html`, `css/style.css`, all JS modules (stripping ES imports/exports into one classic inline script), `data/pokemon_data.json`, and the 20 local Pokémon artworks (resized to 256px PNG data URIs) + `.ogg` cries into a single zero-server file `dist/PokeStrike-Christmas-Special.html` that works directly over `file://`.
+2. Harden late-wave performance so high-chaos waves never freeze: schedule `requestAnimationFrame` at the top of `_loop()` with a `try/catch`, throttle `playHit()` SFX (`42ms`), cap particles (`220`) and floating texts (`45`), and use a cached singleton IndexedDB connection with debounced combat saves.
+3. Verify the standalone file in headless Chrome via Playwright across desktop (1440x900) and iPhone (390x844, touch enabled), testing: 0 console/page errors, Auto-Fire default ON, multi-page pagination (Pages 1, 2, 205, 10/page), PokePoints save across browser close/reopen, boss-only Summon Ball drops (0 from small enemies), R-switch, Level 10 Second Skill [E] &amp; Ally Summon [T] + pickup duration extension, 600-frame Wave 15 stress test, and all 3 Christmas ending tiers with `?to=Sarah`.
+4. Push to GitHub and enable GitHub Pages so friends can play directly via `https://&lt;username&gt;.github.io/&lt;repo&gt;/?to=&lt;FriendName&gt;`.</pre>
+            </div>
+            
+        </article>
+        
+        <article id="bonus-all-in-one-master-prompt-single-shot" class="lesson-card" data-lesson="bonus-all-in-one-master-prompt-single-shot">
+          <div class="lesson-head">
+            <label class="done-toggle" title="Mark lesson complete">
+              <input type="checkbox" class="lesson-check" data-lesson="bonus-all-in-one-master-prompt-single-shot" />
+              <span>Done</span>
+            </label>
+            <h2>Bonus: All-in-One Master Prompt (Single Shot)</h2>
+          </div>
+          
+          <p class="lesson-note">If you want to hand an AI coding agent one complete specification from the start, copy and customize this master prompt:</p>
+          
+            <div class="prompt-box">
+              <div class="prompt-bar">
+                <span class="prompt-label">PROMPT TO COPY</span>
+                <button type="button" class="copy-btn" data-target="prompt-9-0">📋 Copy Prompt</button>
+              </div>
+              <pre id="prompt-9-0" class="prompt-code">Build a complete, zero-build HTML5 Canvas 2D top-down Christmas Pokémon shooting game (&quot;PokéStrike: Christmas Special&quot;) with these exact features:
+1. Real PokéAPI Data: Write a Python script to fetch all 1,025 National Pokédex Pokémon (stats, 18 types, official artwork, cries) from PokéAPI CSVs into `data/pokemon_data.json`, caching the 5 starters (Pikachu #25, Charizard #6, Blastoise #9, Venusaur #3, Gengar #94) locally.
+2. Core Combat &amp; 19 Levels: 60 FPS Canvas shooter with WASD/Mouse, Auto-Fire ON by default (`F`), Dash i-frames (`Space`), 18-type effectiveness popups, pairwise enemy separation, between-wave 3-card upgrades, and 7 Bosses (Gyarados W3, Dragonite W6, Mewtwo W9, Tyranitar W12, Rayquaza W15, Giratina W18, Arceus W19 + Endless).
+3. Special Skills &amp; Artisan VFX: Distinct per-type Special Skills (`Q`/RMB) that accumulate to 100%, reset to 0% on cast without self-refill, and recharge. Draw a layered breathing Ready Aura with counter-rotating tapered energy arcs and orbiting motes (no dashed circles), plus Web Audio procedural SFX.
+4. Party, Boss-Only Summon Balls &amp; Level 10+ Powers: Only Bosses drop Summon Balls (with chance) for unselected/fainted unlocked Pokémon (small enemies only drop HP/MP/Candy); press `R` to switch party members; fainted Pokémon leave the party (and can drop again from future Bosses); Game Over triggers only when all party Pokémon faint. Clearing Level 10 unlocks a Second Skill (`E`, 6 choices) and temporary Ally Summon (`T`, 12s duration, extended +3.5s when catching HP/MP/Candy pickups).
+5. Persistent PokePoints Shop &amp; Multi-Page Pokédex: Save PokePoints and unlocked Pokémon across browser restarts using `localStorage` + singleton `IndexedDB` (debounced in combat, flushed on `pagehide`/`beforeunload`) + Save Code backup. Include search, filter tabs, multi-page pagination (`5 / 10 / 20` per page + direct page jump), unlock buttons for all 1,025 Pokémon, and a &quot;Built by Jethro Cheung&quot; footer credit.
+6. Mobile Touch Support: Auto-enable floating virtual joystick, smart auto-aim, safe-area thumb buttons (DASH, SKILL, SWITCH, ALLY), and Safari touch-lock on iPhone/iPad.
+7. Christmas Special &amp; 3-Tier Gift Box Ending: Midnight winter arena with Aurora Borealis, 4 decorated corner Christmas trees with gifts, top &amp; bottom fairy-light garlands, evergreen Pokéball wreath with crimson bow, crystalline snowflakes, Santa Hats on playable &amp; ally Pokémon, and Jingle Bells chime. Read `?to=&lt;Name&gt;` from the URL and show 3 Christmas ending tiers signed `From: Jethro Cheung`: (1) lost before Level 10 simple Christmas card, (2) reached Level 10+ &amp; lost milestone card, (3) won Final Boss Wave 19 animated Gift Box opening with confetti and popup Merry Christmas card.
+8. Performance, Shareable Bundle &amp; QA: Harden RAF loop with `try/catch`, throttle hit SFX, cap particles/texts, add `scripts/build_shareable.py` to output a single zero-server `dist/PokeStrike-Christmas-Special.html` playable over `file://`, and verify all features in headless Chrome with Playwright and 0 console/page errors.</pre>
+            </div>
+            
+        </article>
+        
+    </main>
+
+    <footer>
+      Built by <strong>Jethro Cheung</strong> · PokéStrike: Christmas Special Teaching Guide
+    </footer>
+  </div>
+
+  <script>
+    (function() {
+      const KEY = 'pokestrike_guide_done_v1';
+      let done = {};
+      try { done = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+
+      const checks = Array.from(document.querySelectorAll('.lesson-check'));
+      const pill = document.getElementById('progress-pill');
+
+      function updateProgress() {
+        let count = 0;
+        checks.forEach((cb) => {
+          const id = cb.dataset.lesson;
+          cb.checked = !!done[id];
+          cb.closest('.lesson-card').classList.toggle('completed', cb.checked);
+          if (cb.checked) count++;
+        });
+        pill.textContent = count + ' / ' + checks.length + ' Completed';
+      }
+
+      checks.forEach((cb) => {
+        cb.addEventListener('change', () => {
+          done[cb.dataset.lesson] = cb.checked;
+          try { localStorage.setItem(KEY, JSON.stringify(done)); } catch {}
+          updateProgress();
+        });
+      });
+
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const pre = document.getElementById(btn.dataset.target);
+          if (!pre) return;
+          const text = pre.textContent;
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          btn.textContent = '✓ Copied!';
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.textContent = '📋 Copy Prompt';
+            btn.classList.remove('copied');
+          }, 1600);
+        });
+      });
+
+      updateProgress();
+    })();
+  </script>
+</body>
+</html>
