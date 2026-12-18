@@ -1350,6 +1350,50 @@ kbd {
   border: 1px solid var(--crimson);
 }
 
+.result-badge.milestone {
+  background: rgba(34, 197, 94, 0.2);
+  color: #86efac;
+  border: 1px solid #22c55e;
+}
+
+.xmas-note-card {
+  margin: 14px auto 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  text-align: center;
+}
+
+.xmas-note-card.tier-simple {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+}
+
+.xmas-note-card.tier-level10 {
+  background: linear-gradient(155deg, rgba(20, 83, 45, 0.45), rgba(127, 29, 29, 0.35));
+  border: 1.5px solid rgba(251, 191, 36, 0.6);
+  box-shadow: 0 0 20px rgba(251, 191, 36, 0.16);
+}
+
+.xmas-note-title {
+  font-size: 16px;
+  font-weight: 900;
+  color: #fef08a;
+  margin-bottom: 6px;
+}
+
+.xmas-note-body {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #e2e8f0;
+  margin-bottom: 8px;
+}
+
+.xmas-note-sign {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fca5a5;
+}
+
 .result-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

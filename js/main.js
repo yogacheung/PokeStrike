@@ -95,6 +95,10 @@ const dom = {
   giftConfetti: $('#gift-confetti'),
   giftToName: $('#gift-to-name'),
   giftHint: $('#gift-hint'),
+  xmasNoteCard: $('#xmas-note-card'),
+  xmasNoteTitle: $('#xmas-note-title'),
+  xmasNoteBody: $('#xmas-note-body'),
+  xmasNoteSign: $('#xmas-note-sign'),
 };
 
 function getReceiverName() {
@@ -677,14 +681,9 @@ function showResult(isVictory, summary) {
   hideBanner();
   clearTimeout(giftOpenTimer);
   dom.bossBar.classList.add('hidden');
-  dom.resultBadge.textContent = isVictory ? '🎄 CHRISTMAS CHAMPION' : 'ARENA DEFEAT';
-  dom.resultBadge.className = `result-badge ${isVictory ? 'win' : 'lose'}`;
-  dom.resultTitle.textContent = isVictory
-    ? `${summary.hero.name} Conquered Arceus!`
-    : 'All Pokémon Fainted!';
-  dom.resultDesc.textContent = isVictory
-    ? `All 19 waves cleared! Total PokePoints banked: ⭐ ${pokePoints.toLocaleString()} PTS.`
-    : `Your party fell on Wave ${summary.wave}. Spend your ⭐ ${pokePoints.toLocaleString()} PokePoints to unlock new Pokémon!`;
+
+  const receiver = getReceiverName();
+
   dom.resultStats.innerHTML = `
     <div><span>RUN POINTS</span><strong>+${summary.score.toLocaleString()}</strong></div>
     <div><span>DEFEATED</span><strong>${summary.kills}</strong></div>
@@ -692,15 +691,46 @@ function showResult(isVictory, summary) {
   `;
 
   if (isVictory) {
-    const receiver = getReceiverName();
+    // Condition 3: Won Final Boss -> Animated Gift Box open + popup Merry Christmas message
+    dom.resultBadge.textContent = '🎄 CHRISTMAS CHAMPION';
+    dom.resultBadge.className = 'result-badge win';
+    dom.resultTitle.textContent = `${summary.hero.name} Conquered Arceus!`;
+    dom.resultDesc.textContent = `All 19 waves cleared! Total PokePoints banked: ⭐ ${pokePoints.toLocaleString()} PTS.`;
+
+    dom.xmasNoteCard.classList.add('hidden');
     dom.giftToName.textContent = receiver;
     dom.giftStage.classList.remove('hidden', 'opened');
     dom.giftConfetti.innerHTML = '';
     dom.giftHint.textContent = '✨ Opening your Christmas gift… ✨';
     giftOpenTimer = setTimeout(() => triggerGiftOpen(), 900);
-  } else {
+  } else if (summary.wave >= 10) {
+    // Condition 2: Reached Level 10+ and lost -> Warm Level 10+ milestone Christmas message
+    dom.resultBadge.textContent = '🎄 LEVEL 10+ MILESTONE';
+    dom.resultBadge.className = 'result-badge milestone';
+    dom.resultTitle.textContent = `Reached Wave ${summary.wave}!`;
+    dom.resultDesc.textContent = `Total PokePoints banked: ⭐ ${pokePoints.toLocaleString()} PTS.`;
+
     dom.giftStage.classList.add('hidden');
     dom.giftStage.classList.remove('opened');
+    dom.xmasNoteCard.classList.remove('hidden', 'tier-simple');
+    dom.xmasNoteCard.classList.add('tier-level10');
+    dom.xmasNoteTitle.textContent = `🎄 Merry Christmas, ${receiver}! 🎄`;
+    dom.xmasNoteBody.textContent = `Awesome run reaching Level ${summary.wave}! Defeat the Final Boss on Level 19 to open your special Christmas Gift Box!`;
+    dom.xmasNoteSign.textContent = `To: ${receiver} · From: Jethro Cheung`;
+  } else {
+    // Condition 1: Lost before Level 10 -> Simple Christmas message
+    dom.resultBadge.textContent = '❄️ ARENA DEFEAT';
+    dom.resultBadge.className = 'result-badge lose';
+    dom.resultTitle.textContent = 'All Pokémon Fainted!';
+    dom.resultDesc.textContent = `Total PokePoints banked: ⭐ ${pokePoints.toLocaleString()} PTS.`;
+
+    dom.giftStage.classList.add('hidden');
+    dom.giftStage.classList.remove('opened');
+    dom.xmasNoteCard.classList.remove('hidden', 'tier-level10');
+    dom.xmasNoteCard.classList.add('tier-simple');
+    dom.xmasNoteTitle.textContent = `❄️ Merry Christmas, ${receiver}!`;
+    dom.xmasNoteBody.textContent = 'Wishing you a joyful holiday! Try again and reach Level 10+!';
+    dom.xmasNoteSign.textContent = `To: ${receiver} · From: Jethro Cheung`;
   }
 
   dom.btnEndless.classList.toggle('hidden', !isVictory);
