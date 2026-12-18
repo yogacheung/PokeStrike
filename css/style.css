@@ -1160,7 +1160,22 @@ kbd {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-left: auto;
+  width: 100%;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.builder-credit {
+  margin-right: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.builder-credit strong {
+  color: var(--gold);
+  font-weight: 800;
 }
 
 .roster-pill {

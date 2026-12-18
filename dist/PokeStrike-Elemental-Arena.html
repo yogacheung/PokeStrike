@@ -1170,7 +1170,22 @@ kbd {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-left: auto;
+  width: 100%;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.builder-credit {
+  margin-right: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.builder-credit strong {
+  color: var(--gold);
+  font-weight: 800;
 }
 
 .roster-pill {
@@ -1866,6 +1881,7 @@ body.touch-mode #btn-autofire {
             <span><kbd>F</kbd> Auto-Fire</span>
           </div>
           <div class="launch-group">
+            <span class="builder-credit">Built by <strong>Jethro Cheung</strong></span>
             <span id="roster-count" class="roster-pill">Loading PokéAPI Roster…</span>
             <button id="start-btn" type="button" class="primary-btn">ENTER ARENA</button>
           </div>
