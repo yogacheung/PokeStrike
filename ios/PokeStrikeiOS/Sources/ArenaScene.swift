@@ -162,11 +162,14 @@ final class ArenaScene: SKScene {
     weak var gameState: GameState?
 
     private var textures: [Int: SKTexture] = [:]
+    private var loadingTextureIds: Set<Int> = []
     private let worldNode = SKNode()
     private let bgNode = SKNode()
+    private let snowNode = SKNode()
     private let fxBackNode = SKNode()
     private let entityNode = SKNode()
     private let fxFrontNode = SKNode()
+    private var snowflakes: [(node: SKShapeNode, vx: CGFloat, vy: CGFloat, phase: Double)] = []
 
     // Player state
     private var playerNode = SKNode()
@@ -179,6 +182,18 @@ final class ArenaScene: SKScene {
     private var heroId: Int = 25
     private var heroEntry: PokemonEntry?
     private var kit: HeroKit = HeroKit.all[25]!
+    private var party: [(id: Int, hp: Double, maxHp: Double, ult: Double)] = []
+    private var activePartyIndex: Int = 0
+    private var faintedHeroIds: Set<Int> = []
+    private var secondSkill: SecondSkill? = nil
+    private var secondSkillCharge: Double = 0
+    private var allyNode: SKNode? = nil
+    private var allyId: Int = 0
+    private var allyLife: Double = 0
+    private var allyMaxLife: Double = 12.0
+    private var allyFireCooldown: Double = 0
+    private var allyOrbitAngle: CGFloat = 0
+    private var allyCooldown: Double = 0
     private var hp: Double = 115
     private var maxHp: Double = 115
     private var armor: Double = 0
@@ -246,25 +261,39 @@ final class ArenaScene: SKScene {
     ]
 
     private let bossConfigs: [Int: BossConfig] = [
-        3: BossConfig(id: 130, title: "RAGING SEA SERPENT",   hp: 950,  speed: 88, radius: 44, score: 1500, color: PokeTypes.uiColor(for: "water")),
-        6: BossConfig(id: 149, title: "SKY STORM JUGGERNAUT", hp: 1500, speed: 96, radius: 46, score: 2500, color: PokeTypes.uiColor(for: "fire")),
-        9: BossConfig(id: 150, title: "PSYCHIC SINGULARITY",  hp: 2300, speed: 92, radius: 48, score: 5000, color: PokeTypes.uiColor(for: "psychic")),
+        3:  BossConfig(id: 130, title: "RAGING SEA SERPENT",   hp: 950,  speed: 88, radius: 44, score: 1500, color: PokeTypes.uiColor(for: "water")),
+        6:  BossConfig(id: 149, title: "SKY STORM JUGGERNAUT", hp: 1500, speed: 96, radius: 46, score: 2500, color: PokeTypes.uiColor(for: "fire")),
+        9:  BossConfig(id: 150, title: "PSYCHIC SINGULARITY",  hp: 2200, speed: 92, radius: 48, score: 4000, color: PokeTypes.uiColor(for: "psychic")),
+        12: BossConfig(id: 248, title: "SANDSTORM TITAN",      hp: 2900, speed: 90, radius: 48, score: 5200, color: PokeTypes.uiColor(for: "rock")),
+        15: BossConfig(id: 384, title: "SKY HIGH EMPEROR",     hp: 3600, speed: 102, radius: 50, score: 6800, color: PokeTypes.uiColor(for: "grass")),
+        18: BossConfig(id: 487, title: "DISTORTION SOVEREIGN", hp: 4300, speed: 98, radius: 50, score: 8500, color: PokeTypes.uiColor(for: "ghost")),
+        19: BossConfig(id: 493, title: "ALPHA CREATOR",        hp: 5200, speed: 100, radius: 52, score: 12000, color: PokeTypes.uiColor(for: "electric")),
     ]
 
     private let waveSpawns: [Int: [Int]] = [
-        1: [41, 19, 92],
-        2: [41, 19, 81, 37, 60],
-        3: [60, 41, 81],
-        4: [37, 60, 1, 63, 74],
-        5: [81, 1, 63, 74, 67, 93],
-        6: [41, 123, 63],
-        7: [74, 67, 93, 123, 63],
-        8: [67, 93, 123, 81, 37, 63],
-        9: [93, 63, 123],
+        1:  [41, 19, 92],
+        2:  [41, 19, 81, 37, 60],
+        3:  [60, 41, 81],
+        4:  [37, 60, 1, 63, 74],
+        5:  [81, 1, 63, 74, 67, 93],
+        6:  [41, 123, 63],
+        7:  [74, 67, 93, 123, 63],
+        8:  [67, 93, 123, 81, 37, 63],
+        9:  [93, 63, 123],
+        10: [212, 197, 229, 214, 196],
+        11: [282, 306, 330, 359, 257],
+        12: [212, 229, 306],
+        13: [448, 445, 461, 475, 405],
+        14: [571, 609, 612, 635, 530],
+        15: [330, 445, 635],
+        16: [658, 681, 700, 715, 778],
+        17: [887, 823, 849, 937, 959],
+        18: [609, 778, 887],
+        19: [448, 658, 887, 937],
     ]
 
     override func didMove(to view: SKView) {
-        backgroundColor = UIColor(red: 0.04, green: 0.06, blue: 0.13, alpha: 1)
+        backgroundColor = UIColor(red: 0.03, green: 0.08, blue: 0.12, alpha: 1)
         scaleMode = .resizeFill
         view.isMultipleTouchEnabled = true
 
@@ -273,23 +302,56 @@ final class ArenaScene: SKScene {
         worldNode.addChild(fxBackNode)
         worldNode.addChild(entityNode)
         worldNode.addChild(fxFrontNode)
+        snowNode.zPosition = 40
+        addChild(snowNode)
 
         preloadTextures()
         setupJoystickNodes()
         drawArenaBackground()
+        setupSnow()
         wireCallbacks()
     }
 
     override func didChangeSize(_ oldSize: CGSize) {
         super.didChangeSize(oldSize)
         drawArenaBackground()
+        if snowflakes.isEmpty { setupSnow() }
     }
 
     private func preloadTextures() {
-        for p in PokemonRoster.shared.all {
+        for p in PokemonRoster.shared.starters {
             if let img = p.artworkUIImage {
                 textures[p.id] = SKTexture(image: img)
             }
+        }
+        for id in [41, 19, 92, 81, 37, 60, 1, 63, 74, 67, 93, 123, 130, 149, 150] {
+            if let img = PokemonRoster.shared.byId[id]?.artworkUIImage {
+                textures[id] = SKTexture(image: img)
+            }
+        }
+    }
+
+    private func loadTextureAsync(for id: Int, into sprite: SKSpriteNode) {
+        if let tex = textures[id] {
+            sprite.texture = tex
+            return
+        }
+        if let img = PokemonRoster.shared.byId[id]?.artworkUIImage {
+            let tex = SKTexture(image: img)
+            textures[id] = tex
+            sprite.texture = tex
+            return
+        }
+        guard !loadingTextureIds.contains(id), let url = PokemonRoster.shared.byId[id]?.artworkURL else { return }
+        loadingTextureIds.insert(id)
+        Task {
+            if let (data, _) = try? await URLSession.shared.data(from: url),
+               let img = UIImage(data: data) {
+                let tex = SKTexture(image: img)
+                self.textures[id] = tex
+                sprite.texture = tex
+            }
+            self.loadingTextureIds.remove(id)
         }
     }
 
@@ -297,10 +359,106 @@ final class ArenaScene: SKScene {
         gameState?.onStartRun = { [weak self] id in self?.startRun(heroId: id) }
         gameState?.onDash = { [weak self] in self?.triggerDash() }
         gameState?.onSkill = { [weak self] in self?.triggerSpecialSkill() }
+        gameState?.onSkill2 = { [weak self] in self?.triggerSecondSkill() }
+        gameState?.onSwitchPokemon = { [weak self] idx in self?.switchPokemon(to: idx) }
+        gameState?.onSummonAlly = { [weak self] in self?.triggerSummonAlly() }
         gameState?.onApplyUpgrade = { [weak self] upId in self?.applyUpgrade(id: upId) }
+        gameState?.onLearnSecondSkill = { [weak self] skId in self?.learnSecondSkill(id: skId) }
         gameState?.onSetPaused = { [weak self] paused in self?.setPaused(paused) }
         gameState?.onContinueEndless = { [weak self] in self?.continueEndless() }
         gameState?.onQuitToMenu = { [weak self] in self?.quitToMenu() }
+    }
+
+    private func setupSnow() {
+        snowNode.removeAllChildren()
+        snowflakes.removeAll()
+        guard size.width > 10, size.height > 10 else { return }
+        for _ in 0..<46 {
+            let r = CGFloat.random(in: 1.4...3.0)
+            let dot = SKShapeNode(circleOfRadius: r)
+            dot.fillColor = UIColor(red: 0.94, green: 0.98, blue: 1, alpha: CGFloat.random(in: 0.35...0.85))
+            dot.strokeColor = .clear
+            dot.position = CGPoint(x: CGFloat.random(in: 0...size.width), y: CGFloat.random(in: 0...size.height))
+            snowNode.addChild(dot)
+            snowflakes.append((dot, CGFloat.random(in: -10...14), CGFloat.random(in: -52 ... -24), Double.random(in: 0...6.28)))
+        }
+    }
+
+    private func makeSantaHatNode(yOffset: CGFloat) -> SKNode {
+        let hat = SKNode()
+        hat.position = CGPoint(x: 0, y: yOffset)
+        hat.zPosition = 5
+        let bodyPath = CGMutablePath()
+        bodyPath.move(to: CGPoint(x: -11, y: 0))
+        bodyPath.addQuadCurve(to: CGPoint(x: 12, y: 8), control: CGPoint(x: -2, y: 16))
+        bodyPath.addLine(to: CGPoint(x: 9, y: 0))
+        bodyPath.closeSubpath()
+        let body = SKShapeNode(path: bodyPath)
+        body.fillColor = UIColor(red: 0.86, green: 0.15, blue: 0.15, alpha: 1)
+        body.strokeColor = UIColor(red: 0.50, green: 0.11, blue: 0.11, alpha: 1)
+        body.lineWidth = 1.2
+        hat.addChild(body)
+
+        let brim = SKShapeNode(rectOf: CGSize(width: 24, height: 5), cornerRadius: 2.5)
+        brim.position = CGPoint(x: -1, y: 0)
+        brim.fillColor = .white
+        brim.strokeColor = .clear
+        hat.addChild(brim)
+
+        let pom = SKShapeNode(circleOfRadius: 3.8)
+        pom.position = CGPoint(x: 13, y: 7)
+        pom.fillColor = .white
+        pom.strokeColor = .clear
+        hat.addChild(pom)
+        return hat
+    }
+
+    private func makeChristmasTreeNode(at pos: CGPoint, scale: CGFloat) -> SKNode {
+        let tree = SKNode()
+        tree.position = pos
+        tree.setScale(scale)
+        let mound = SKShapeNode(ellipseOf: CGSize(width: 68, height: 18))
+        mound.position = CGPoint(x: 0, y: -28)
+        mound.fillColor = UIColor(red: 0.88, green: 0.95, blue: 1, alpha: 0.14)
+        mound.strokeColor = .clear
+        tree.addChild(mound)
+
+        let trunk = SKShapeNode(rectOf: CGSize(width: 10, height: 14))
+        trunk.position = CGPoint(x: 0, y: -20)
+        trunk.fillColor = UIColor(red: 0.36, green: 0.23, blue: 0.13, alpha: 1)
+        trunk.strokeColor = .clear
+        tree.addChild(trunk)
+
+        let tiers: [(CGFloat, CGFloat, CGFloat)] = [(36, 8, 18), (22, -6, 26), (6, -18, 34)]
+        for (yTop, yBot, w) in tiers {
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: 0, y: yTop))
+            p.addLine(to: CGPoint(x: -w, y: yBot))
+            p.addLine(to: CGPoint(x: w, y: yBot))
+            p.closeSubpath()
+            let t = SKShapeNode(path: p)
+            t.fillColor = UIColor(red: 0.08, green: 0.33, blue: 0.18, alpha: 0.92)
+            t.strokeColor = UIColor(red: 0.88, green: 0.95, blue: 1, alpha: 0.25)
+            t.lineWidth = 1.2
+            tree.addChild(t)
+        }
+
+        let star = SKShapeNode(circleOfRadius: 4.5)
+        star.position = CGPoint(x: 0, y: 39)
+        star.fillColor = UIColor(red: 0.99, green: 0.88, blue: 0.28, alpha: 1)
+        star.strokeColor = .clear
+        star.glowWidth = 5
+        tree.addChild(star)
+
+        let bulbs: [(CGFloat, CGFloat, UIColor)] = [(-8, 14, .systemRed), (8, 10, .systemYellow), (-14, -2, .cyan), (4, -4, .systemRed), (16, -12, .systemYellow), (-18, -13, .systemGreen)]
+        for (bx, by, col) in bulbs {
+            let b = SKShapeNode(circleOfRadius: 2.5)
+            b.position = CGPoint(x: bx, y: by)
+            b.fillColor = col
+            b.strokeColor = .clear
+            tree.addChild(b)
+        }
+        return tree
     }
 
     private func setupJoystickNodes() {
@@ -323,7 +481,14 @@ final class ArenaScene: SKScene {
         bgNode.removeAllChildren()
         guard size.width > 10, size.height > 10 else { return }
 
-        // Subtle tactical grid
+        // Soft Aurora Borealis winter band near top
+        let aurora = SKShapeNode(rectOf: CGSize(width: size.width, height: 90))
+        aurora.position = CGPoint(x: size.width / 2, y: size.height * 0.78)
+        aurora.fillColor = UIColor(red: 0.13, green: 0.77, blue: 0.37, alpha: 0.07)
+        aurora.strokeColor = .clear
+        bgNode.addChild(aurora)
+
+        // Subtle frosty grid
         let gridPath = CGMutablePath()
         let step: CGFloat = 48
         var x: CGFloat = 0
@@ -339,22 +504,63 @@ final class ArenaScene: SKScene {
             y += step
         }
         let grid = SKShapeNode(path: gridPath)
-        grid.strokeColor = UIColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 0.07)
+        grid.strokeColor = UIColor(red: 0.73, green: 0.90, blue: 0.99, alpha: 0.06)
         grid.lineWidth = 1
         bgNode.addChild(grid)
 
-        // Iconic Pokéball center-court emblem
+        // 4 decorated corner Christmas trees
+        bgNode.addChild(makeChristmasTreeNode(at: CGPoint(x: 42, y: size.height - 145), scale: 0.72))
+        bgNode.addChild(makeChristmasTreeNode(at: CGPoint(x: size.width - 42, y: size.height - 145), scale: 0.72))
+        bgNode.addChild(makeChristmasTreeNode(at: CGPoint(x: 44, y: 120), scale: 0.78))
+        bgNode.addChild(makeChristmasTreeNode(at: CGPoint(x: size.width - 44, y: 120), scale: 0.78))
+
+        // Festive Pokéball Christmas Wreath center-court emblem
         let cx = size.width / 2
         let cy = size.height / 2
         let r = min(size.width, size.height) * 0.28
-        let strokeCol = UIColor(red: 0.22, green: 0.74, blue: 0.97, alpha: 0.16)
+
+        let wreath = SKShapeNode(circleOfRadius: r)
+        wreath.position = CGPoint(x: cx, y: cy)
+        wreath.strokeColor = UIColor(red: 0.09, green: 0.64, blue: 0.29, alpha: 0.28)
+        wreath.lineWidth = 11
+        bgNode.addChild(wreath)
 
         let outer = SKShapeNode(circleOfRadius: r)
         outer.position = CGPoint(x: cx, y: cy)
-        outer.strokeColor = strokeCol
+        outer.strokeColor = UIColor(red: 0.98, green: 0.75, blue: 0.14, alpha: 0.35)
         outer.lineWidth = 2.5
         bgNode.addChild(outer)
 
+        let ornColors: [UIColor] = [.systemRed, .systemYellow, .cyan, .systemGreen]
+        for i in 0..<12 {
+            let ang = CGFloat(i) * (.pi * 2 / 12)
+            let orn = SKShapeNode(circleOfRadius: 3.5)
+            orn.position = CGPoint(x: cx + cos(ang) * r, y: cy + sin(ang) * r)
+            orn.fillColor = ornColors[i % ornColors.count].withAlphaComponent(0.85)
+            orn.strokeColor = .clear
+            bgNode.addChild(orn)
+        }
+
+        // Crimson ribbon bow at top of center wreath
+        let bowL = SKShapeNode(ellipseOf: CGSize(width: 18, height: 10))
+        bowL.position = CGPoint(x: cx - 9, y: cy + r)
+        bowL.zRotation = 0.3
+        bowL.fillColor = UIColor(red: 0.86, green: 0.15, blue: 0.15, alpha: 0.85)
+        bowL.strokeColor = .clear
+        bgNode.addChild(bowL)
+        let bowR = SKShapeNode(ellipseOf: CGSize(width: 18, height: 10))
+        bowR.position = CGPoint(x: cx + 9, y: cy + r)
+        bowR.zRotation = -0.3
+        bowR.fillColor = UIColor(red: 0.86, green: 0.15, blue: 0.15, alpha: 0.85)
+        bowR.strokeColor = .clear
+        bgNode.addChild(bowR)
+        let bowKnot = SKShapeNode(circleOfRadius: 4.5)
+        bowKnot.position = CGPoint(x: cx, y: cy + r)
+        bowKnot.fillColor = UIColor(red: 0.99, green: 0.88, blue: 0.28, alpha: 1)
+        bowKnot.strokeColor = .clear
+        bgNode.addChild(bowKnot)
+
+        let strokeCol = UIColor(red: 0.97, green: 0.98, blue: 0.99, alpha: 0.16)
         let bandPath = CGMutablePath()
         bandPath.move(to: CGPoint(x: cx - r, y: cy))
         bandPath.addLine(to: CGPoint(x: cx - r * 0.28, y: cy))
@@ -384,7 +590,17 @@ final class ArenaScene: SKScene {
         clearWorld()
         self.heroId = heroId
         self.heroEntry = PokemonRoster.shared.byId[heroId]
-        self.kit = HeroKit.all[heroId] ?? HeroKit.all[25]!
+        self.kit = HeroKit.forPokemon(self.heroEntry)
+
+        party = [(id: heroId, hp: kit.maxHp, maxHp: kit.maxHp, ult: 25)]
+        activePartyIndex = 0
+        faintedHeroIds.removeAll()
+        secondSkill = nil
+        secondSkillCharge = 0
+        allyNode?.removeFromParent()
+        allyNode = nil
+        allyLife = 0
+        allyCooldown = 0
 
         hp = kit.maxHp
         maxHp = kit.maxHp
@@ -550,14 +766,138 @@ final class ArenaScene: SKScene {
         readyAuraNode.addChild(auraMotesNode)
         playerNode.addChild(readyAuraNode)
 
-        // Hero official artwork sprite
+        // Hero official artwork sprite + Santa Hat
         if let tex = textures[heroId] {
             playerSprite = SKSpriteNode(texture: tex, size: CGSize(width: 58, height: 58))
         } else {
             playerSprite = SKSpriteNode(color: accent, size: CGSize(width: 44, height: 44))
+            loadTextureAsync(for: heroId, into: playerSprite)
         }
+        playerSprite.addChild(makeSantaHatNode(yOffset: 24))
         playerNode.addChild(playerSprite)
         entityNode.addChild(playerNode)
+    }
+
+    func switchPokemon(to index: Int?) {
+        guard isRunning, !isPausedGame, party.count > 1 else { return }
+        party[activePartyIndex] = (id: heroId, hp: hp, maxHp: maxHp, ult: skillCharge)
+        let nextIdx: Int
+        if let idx = index, idx >= 0, idx < party.count {
+            if idx == activePartyIndex { return }
+            nextIdx = idx
+        } else {
+            nextIdx = (activePartyIndex + 1) % party.count
+        }
+        activePartyIndex = nextIdx
+        let m = party[activePartyIndex]
+        let pos = playerNode.position
+        playerNode.removeFromParent()
+
+        heroId = m.id
+        heroEntry = PokemonRoster.shared.byId[heroId]
+        kit = HeroKit.forPokemon(heroEntry)
+        hp = m.hp
+        maxHp = m.maxHp
+        skillCharge = m.ult
+        invuln = max(invuln, 0.35)
+        if allyNode != nil && allyId == heroId {
+            allyNode?.removeFromParent()
+            allyNode = nil
+            allyLife = 0
+        }
+        buildPlayerNode()
+        playerNode.position = pos
+        let col = PokeTypes.uiColor(for: kit.attackType)
+        HapticsAndSound.shared.playDash()
+        spawnShockwave(at: pos, maxRadius: 95, color: col, duration: 0.26)
+        showFloatingText("GO, \(heroEntry?.name.uppercased() ?? "HERO")!", at: CGPoint(x: pos.x, y: pos.y + 38), color: col, size: 14)
+        syncHud()
+    }
+
+    func learnSecondSkill(id: String) {
+        if let sk = SecondSkill.pool.first(where: { $0.id == id }) {
+            secondSkill = sk
+            secondSkillCharge = 100
+            HapticsAndSound.shared.playWaveClear()
+        }
+        isPausedGame = false
+        lastUpdateTime = 0
+        startWave(wave + 1)
+        gameState?.screen = .playing
+        syncHud()
+    }
+
+    func triggerSecondSkill() {
+        guard isRunning, !isPausedGame, let sk = secondSkill, secondSkillCharge >= 100 else { return }
+        secondSkillCharge = 0
+        HapticsAndSound.shared.playSkill()
+        addShake(mag: 8, duration: 0.25)
+        let col = UIColor(sk.color)
+        spawnShockwave(at: playerNode.position, maxRadius: 145, color: col, duration: 0.36)
+        showFloatingText("\(sk.icon) \(sk.name.uppercased())!", at: CGPoint(x: playerNode.position.x, y: playerNode.position.y + 44), color: col, size: 14)
+        let baseDmg = calcBaseDamage()
+
+        if sk.id == "aegis_barrier" {
+            invuln = max(invuln, 3.0)
+            for b in enemyBullets { b.node.removeFromParent() }
+            enemyBullets.removeAll()
+            for e in enemies where e.hp > 0 {
+                if hypot(e.node.position.x - playerNode.position.x, e.node.position.y - playerNode.position.y) < 220 {
+                    damageEnemy(e, rawDmg: baseDmg * 2.2, attackType: "steel", kbX: 0, kbY: 0, fromSkill: true)
+                }
+            }
+        } else if sk.id == "blizzard_freeze" {
+            for e in enemies where e.hp > 0 {
+                e.paralyzeTimer = max(e.paralyzeTimer, 3.2)
+                damageEnemy(e, rawDmg: baseDmg * 2.0, attackType: "ice", kbX: 0, kbY: 0, fromSkill: true)
+            }
+        } else if sk.id == "recover_haste" {
+            hp = min(maxHp, hp + 60)
+            boostTimer = max(boostTimer, 5.0)
+            for i in 0..<party.count where i != activePartyIndex {
+                party[i].hp = min(party[i].maxHp, party[i].hp + 25)
+            }
+        } else {
+            // Draco Meteors / Hurricane Cyclone / Hyper Overdrive burst
+            for e in enemies where e.hp > 0 {
+                damageEnemy(e, rawDmg: baseDmg * 2.5, attackType: "dragon", kbX: 0, kbY: 0, fromSkill: true)
+            }
+            boostTimer = max(boostTimer, 4.0)
+        }
+        syncHud()
+    }
+
+    func triggerSummonAlly() {
+        guard isRunning, !isPausedGame, wave >= 10, allyNode == nil, allyCooldown <= 0, party.count > 1 else { return }
+        let benched = party.enumerated().filter { $0.offset != activePartyIndex }.map { $0.element }
+        guard let chosen = benched.randomElement(), let entry = PokemonRoster.shared.byId[chosen.id] else { return }
+        let aKit = HeroKit.forPokemon(entry)
+        let col = PokeTypes.uiColor(for: aKit.attackType)
+
+        let node = SKNode()
+        node.position = CGPoint(x: playerNode.position.x + 48, y: playerNode.position.y)
+        node.zPosition = 11
+        let halo = SKShapeNode(circleOfRadius: 26)
+        halo.strokeColor = .systemYellow
+        halo.fillColor = col.withAlphaComponent(0.15)
+        halo.lineWidth = 2
+        node.addChild(halo)
+
+        let spr = SKSpriteNode(texture: textures[entry.id], color: col, size: CGSize(width: 48, height: 48))
+        if textures[entry.id] == nil { loadTextureAsync(for: entry.id, into: spr) }
+        spr.addChild(makeSantaHatNode(yOffset: 20))
+        node.addChild(spr)
+        entityNode.addChild(node)
+
+        allyNode = node
+        allyId = entry.id
+        allyLife = 12.0
+        allyMaxLife = 12.0
+        allyFireCooldown = 0.25
+        HapticsAndSound.shared.playWaveClear()
+        spawnShockwave(at: node.position, maxRadius: 95, color: .systemYellow, duration: 0.3)
+        showFloatingText("🤝 ALLY \(entry.name.uppercased())!", at: CGPoint(x: node.position.x, y: node.position.y + 34), color: .systemYellow, size: 14)
+        syncHud()
     }
 
     // MARK: - Waves & Spawning
@@ -567,9 +907,9 @@ final class ArenaScene: SKScene {
         activeBoss = nil
         gameState?.boss = nil
 
-        let bossCfg = bossConfigs[num] ?? (num > 9 && num % 3 == 0 ? bossConfigs[9] : nil)
-        let pool = waveSpawns[num] ?? waveSpawns[8]!
-        let count = bossCfg != nil ? 5 + num / 2 : 8 + num * 2
+        let bossCfg = bossConfigs[num] ?? (num > 19 && num % 3 == 0 ? bossConfigs[19] : nil)
+        let pool = waveSpawns[num] ?? waveSpawns[17]!
+        let count = bossCfg != nil ? 5 + num / 3 : 8 + min(20, num * 2)
 
         spawnQueue = []
         for _ in 0..<count {
@@ -600,6 +940,7 @@ final class ArenaScene: SKScene {
             sprite = SKSpriteNode(texture: tex, size: CGSize(width: spriteSize, height: spriteSize))
         } else {
             sprite = SKSpriteNode(color: accent, size: CGSize(width: spriteSize * 0.7, height: spriteSize * 0.7))
+            loadTextureAsync(for: id, into: sprite)
         }
 
         let shadow = SKShapeNode(ellipseOf: CGSize(width: spriteSize * 0.72, height: spriteSize * 0.24))
@@ -703,13 +1044,14 @@ final class ArenaScene: SKScene {
         enemyBullets.removeAll()
 
         let baseDmg = calcBaseDamage()
+        let arch = kit.skillArchetype
 
-        if heroId == 25 {
+        if arch == "thunder_storm" {
             // PIKACHU: Thunderbolt Storm (8 staggered sky lightning strikes + Paralysis)
             let fxNode = SKNode()
             fxFrontNode.addChild(fxNode)
             skillEffects.append(SkillEffectEntity(kind: "thunder_storm", node: fxNode, life: 1.5, tickTimer: 0, strikesLeft: 8, damage: baseDmg * 2.4))
-        } else if heroId == 6 {
+        } else if arch == "fire_zone" {
             // CHARIZARD: Blast Burn Inferno (3 fireball rings + 5 burning lava zones)
             let spawnRing: (CGFloat, CGFloat) -> Void = { [weak self] offset, spd in
                 guard let self, self.isRunning else { return }
@@ -734,7 +1076,7 @@ final class ArenaScene: SKScene {
                 fxBackNode.addChild(zone)
                 skillEffects.append(SkillEffectEntity(kind: "fire_zone", node: zone, x: zx, y: zy, life: 4.2, tickTimer: 0.1, damage: baseDmg * 0.7))
             }
-        } else if heroId == 9 {
+        } else if arch == "hydro_vortex" {
             // BLASTOISE: Hydro Vortex Beam (360° rotating twin beams + Water Shell shield)
             let vortexNode = SKNode()
             vortexNode.zPosition = 20
@@ -756,7 +1098,7 @@ final class ArenaScene: SKScene {
             }
             fxFrontNode.addChild(vortexNode)
             skillEffects.append(SkillEffectEntity(kind: "hydro_vortex", node: vortexNode, life: 2.2, tickTimer: 0, damage: baseDmg * 1.1))
-        } else if heroId == 3 {
+        } else if arch == "solar_beam" {
             // VENUSAUR: Solar Beam Bloom (aimed piercing Solar Beam + +35 HP Synthesis heal)
             hp = min(maxHp, hp + 35)
             showFloatingText("+35 HP SYNTHESIS", at: CGPoint(x: playerNode.position.x, y: playerNode.position.y + 26), color: .systemGreen, size: 14)
@@ -778,7 +1120,7 @@ final class ArenaScene: SKScene {
             fxFrontNode.addChild(beamNode)
             let aim = nearestEnemyAngle() ?? .pi / 2
             skillEffects.append(SkillEffectEntity(kind: "solar_beam", node: beamNode, angle: aim, life: 1.65, tickTimer: 0, damage: baseDmg * 1.3))
-        } else if heroId == 94 {
+        } else {
             // GENGAR: Nightmare Black Hole (pulls enemies, drains HP, detonates!)
             let targetPos = nearestEnemy()?.node.position ?? CGPoint(x: size.width / 2, y: size.height * 0.62)
             let holeNode = SKNode()
@@ -857,8 +1199,10 @@ final class ArenaScene: SKScene {
         lastUpdateTime = currentTime
         elapsed += dt
 
+        updateSnow(dt)
         updateCameraShake(dt)
         updatePlayer(dt)
+        updateAlly(dt)
         updateSpawner(dt)
         updateProjectiles(dt)
         updateSkillEffects(dt)
@@ -876,7 +1220,10 @@ final class ArenaScene: SKScene {
             joyVector = .zero
             joyBaseNode.isHidden = true
             joyKnobNode.isHidden = true
-            if wave == 9 && !endless {
+            if wave == 10 && secondSkill == nil {
+                gameState?.secondSkillChoices = Array(SecondSkill.pool.shuffled().prefix(3))
+                gameState?.screen = .learnSkill2
+            } else if wave == 19 && !endless {
                 gameState?.screen = .victory
             } else {
                 gameState?.upgradeChoices = Array(PokeUpgrade.pool.shuffled().prefix(3))
@@ -890,6 +1237,58 @@ final class ArenaScene: SKScene {
         if hudSyncTimer <= 0 {
             hudSyncTimer = 0.08
             syncHud()
+        }
+    }
+
+    private func updateSnow(_ dt: Double) {
+        for sf in snowflakes {
+            sf.node.position.y += sf.vy * CGFloat(dt)
+            sf.node.position.x += (sf.vx + CGFloat(sin(elapsed * 1.4 + sf.phase) * 12)) * CGFloat(dt)
+            if sf.node.position.y < -10 {
+                sf.node.position.y = size.height + 10
+                sf.node.position.x = CGFloat.random(in: 0...max(10, size.width))
+            }
+            if sf.node.position.x < -10 { sf.node.position.x = size.width + 10 }
+            if sf.node.position.x > size.width + 10 { sf.node.position.x = -10 }
+        }
+    }
+
+    private func updateAlly(_ dt: Double) {
+        if allyCooldown > 0 { allyCooldown = max(0, allyCooldown - dt) }
+        guard let node = allyNode else { return }
+        allyLife -= dt
+        if allyLife <= 0 {
+            node.removeFromParent()
+            allyNode = nil
+            allyCooldown = 18.0
+            syncHud()
+            return
+        }
+        allyOrbitAngle += CGFloat(dt) * 1.5
+        let tx = max(32, min(size.width - 32, playerNode.position.x + cos(allyOrbitAngle) * 62))
+        let ty = max(95, min(size.height - 110, playerNode.position.y + sin(allyOrbitAngle) * 62))
+        node.position.x += (tx - node.position.x) * min(1, CGFloat(dt) * 6)
+        node.position.y += (ty - node.position.y) * min(1, CGFloat(dt) * 6)
+
+        allyFireCooldown -= dt
+        if allyFireCooldown <= 0, let target = nearestEnemy() {
+            let aEntry = PokemonRoster.shared.byId[allyId]
+            let aKit = HeroKit.forPokemon(aEntry)
+            allyFireCooldown = 1.0 / max(2.2, aKit.fireRate * 0.9)
+            let ang = atan2(target.node.position.y - node.position.y, target.node.position.x - node.position.x)
+            let col = PokeTypes.uiColor(for: aKit.attackType)
+            let prNode = SKShapeNode(circleOfRadius: 6)
+            prNode.position = node.position
+            prNode.fillColor = col
+            prNode.strokeColor = .white
+            prNode.lineWidth = 1.2
+            fxFrontNode.addChild(prNode)
+            projectiles.append(ProjectileEntity(
+                node: prNode, vx: cos(ang) * aKit.projectileSpeed, vy: sin(ang) * aKit.projectileSpeed,
+                radius: 6, type: aKit.attackType, damage: calcBaseDamage() * 0.75,
+                pierce: aKit.pierce, chain: aKit.chain, homing: aKit.homing,
+                knockback: 45, life: 1.3, fromSkill: false
+            ))
         }
     }
 
@@ -919,8 +1318,13 @@ final class ArenaScene: SKScene {
         }
 
         // Passive charge trickle in active combat
-        if !enemies.isEmpty && skillEffects.isEmpty && skillCharge < 100 {
-            skillCharge = min(100, skillCharge + 1.8 * skillChargeMult * dt)
+        if !enemies.isEmpty && skillEffects.isEmpty {
+            if skillCharge < 100 {
+                skillCharge = min(100, skillCharge + 1.8 * skillChargeMult * dt)
+            }
+            if secondSkill != nil && secondSkillCharge < 100 {
+                secondSkillCharge = min(100, secondSkillCharge + 1.8 * skillChargeMult * dt)
+            }
         }
 
         // Animate Ready Aura
@@ -1264,6 +1668,9 @@ final class ArenaScene: SKScene {
 
         if !fromSkill {
             skillCharge = min(100, skillCharge + (e.isBoss ? 1.5 : 2.4) * skillChargeMult)
+            if secondSkill != nil {
+                secondSkillCharge = min(100, secondSkillCharge + (e.isBoss ? 1.5 : 2.2) * skillChargeMult)
+            }
         }
 
         if e.hp <= 0 {
@@ -1274,17 +1681,32 @@ final class ArenaScene: SKScene {
             kills += 1
             combo += 1
             comboTimer = 3.2
-            score += Int((Double(e.score) * min(2.5, 1.0 + Double(combo) * 0.05)).rounded())
+            let earned = Int((Double(e.score) * min(2.5, 1.0 + Double(combo) * 0.05)).rounded())
+            score += earned
+            gameState?.addPoints(earned)
             if !fromSkill {
                 skillCharge = min(100, skillCharge + (e.isBoss ? 35 : 7) * skillChargeMult)
+                if secondSkill != nil {
+                    secondSkillCharge = min(100, secondSkillCharge + (e.isBoss ? 30 : 6) * skillChargeMult)
+                }
             }
             spawnParticles(at: e.node.position, color: PokeTypes.uiColor(for: e.entry.types.first ?? "normal"), count: e.isBoss ? 32 : 12)
             if e.isBoss {
                 addShake(mag: 12, duration: 0.35)
                 activeBoss = nil
                 gameState?.boss = nil
-                spawnPickup(at: e.node.position, kind: "heal")
+                // Boss-only Summon Pokéball drop (with chance) + HP/MP/Candy drops
+                if Double.random(in: 0...1) < 0.70 { spawnPickup(at: CGPoint(x: e.node.position.x - 20, y: e.node.position.y), kind: "heal") }
+                if Double.random(in: 0...1) < 0.65 { spawnPickup(at: CGPoint(x: e.node.position.x + 20, y: e.node.position.y), kind: "ult") }
+                if Double.random(in: 0...1) < 0.60 { spawnPickup(at: CGPoint(x: e.node.position.x, y: e.node.position.y + 20), kind: "candy") }
+                let owned = Set(party.map { $0.id })
+                let unlocked = Array(gameState?.unlockedIds ?? Set(PokemonRoster.starterIds)).filter { !owned.contains($0) }
+                let chance = faintedHeroIds.isEmpty ? 0.65 : 0.80
+                if !unlocked.isEmpty && Double.random(in: 0...1) < chance {
+                    spawnPickup(at: CGPoint(x: e.node.position.x, y: e.node.position.y - 20), kind: "summon:\(unlocked.randomElement()!)")
+                }
             } else {
+                // Small enemies never drop Summon Pokéballs — only HP/MP/Candy
                 let r = Double.random(in: 0...1)
                 if r < 0.13 { spawnPickup(at: e.node.position, kind: "heal") }
                 else if r < 0.22 { spawnPickup(at: e.node.position, kind: "ult") }
@@ -1443,6 +1865,29 @@ final class ArenaScene: SKScene {
         syncHud()
 
         if hp <= 0 {
+            faintedHeroIds.insert(heroId)
+            party.remove(at: activePartyIndex)
+            if !party.isEmpty {
+                activePartyIndex = activePartyIndex % party.count
+                let nextM = party[activePartyIndex]
+                let pos = playerNode.position
+                playerNode.removeFromParent()
+                heroId = nextM.id
+                heroEntry = PokemonRoster.shared.byId[heroId]
+                kit = HeroKit.forPokemon(heroEntry)
+                hp = nextM.hp
+                maxHp = nextM.maxHp
+                skillCharge = nextM.ult
+                invuln = 1.25
+                for b in enemyBullets { b.node.removeFromParent() }
+                enemyBullets.removeAll()
+                buildPlayerNode()
+                playerNode.position = pos
+                showFloatingText("GO, \(heroEntry?.name.uppercased() ?? "HERO")!", at: CGPoint(x: pos.x, y: pos.y + 38), color: .systemYellow, size: 15)
+                syncHud()
+                return
+            }
+
             isRunning = false
             isPausedGame = true
             moveTouch = nil
@@ -1455,16 +1900,25 @@ final class ArenaScene: SKScene {
     }
 
     private func spawnPickup(at pos: CGPoint, kind: String) {
-        let col: UIColor = kind == "heal" ? .systemGreen : (kind == "ult" ? .systemPink : .cyan)
-        let ball = SKShapeNode(circleOfRadius: 9)
+        let isSummon = kind.hasPrefix("summon:")
+        let col: UIColor = isSummon ? .systemRed : (kind == "heal" ? .systemGreen : (kind == "ult" ? .systemPink : .cyan))
+        let ball = SKShapeNode(circleOfRadius: isSummon ? 12 : 9)
         ball.position = pos
         ball.fillColor = col
-        ball.strokeColor = .white
-        ball.lineWidth = 1.6
-        ball.glowWidth = 5
+        ball.strokeColor = isSummon ? .systemYellow : .white
+        ball.lineWidth = isSummon ? 2.4 : 1.6
+        ball.glowWidth = isSummon ? 8 : 5
         ball.zPosition = 9
         entityNode.addChild(ball)
         pickups.append(PickupEntity(node: ball, kind: kind))
+    }
+
+    private func extendAllyIfActive() {
+        guard let aNode = allyNode else { return }
+        allyLife = min(24.0, allyLife + 3.5)
+        allyMaxLife = max(allyMaxLife, allyLife)
+        spawnShockwave(at: aNode.position, maxRadius: 55, color: .systemYellow, duration: 0.25)
+        showFloatingText("+3.5s ALLY!", at: CGPoint(x: aNode.position.x, y: aNode.position.y + 30), color: .systemYellow, size: 12)
     }
 
     private func updatePickups(_ dt: Double) {
@@ -1478,22 +1932,36 @@ final class ArenaScene: SKScene {
                 continue
             }
             let d = hypot(pPos.x - pk.node.position.x, pPos.y - pk.node.position.y)
+            let dAlly: CGFloat = allyNode.map { hypot($0.position.x - pk.node.position.x, $0.position.y - pk.node.position.y) } ?? .greatestFiniteMagnitude
             if d < 95 && d > 1 {
                 pk.node.position.x += ((pPos.x - pk.node.position.x) / d) * 200 * CGFloat(dt)
                 pk.node.position.y += ((pPos.y - pk.node.position.y) / d) * 200 * CGFloat(dt)
             }
-            if d < 32 {
+            let caught = d < 32 || (allyNode != nil && !pk.kind.hasPrefix("summon:") && dAlly < 32)
+            if caught {
                 HapticsAndSound.shared.playPickup()
-                if pk.kind == "heal" {
+                if pk.kind.hasPrefix("summon:"), let sid = Int(pk.kind.replacingOccurrences(of: "summon:", with: "")), let entry = PokemonRoster.shared.byId[sid] {
+                    if !party.contains(where: { $0.id == sid }) {
+                        let mKit = HeroKit.forPokemon(entry)
+                        faintedHeroIds.remove(sid)
+                        party.append((id: sid, hp: mKit.maxHp, maxHp: mKit.maxHp, ult: 35))
+                        showFloatingText("CAPTURED \(entry.name.uppercased())!", at: pPos, color: .systemYellow, size: 14)
+                    }
+                } else if pk.kind == "heal" {
                     hp = min(maxHp, hp + 24)
                     showFloatingText("+24 HP", at: pPos, color: .systemGreen, size: 13)
+                    extendAllyIfActive()
                 } else if pk.kind == "ult" {
                     skillCharge = min(100, skillCharge + 24)
-                    showFloatingText("+24% SKILL", at: pPos, color: .systemPink, size: 13)
+                    if secondSkill != nil { secondSkillCharge = min(100, secondSkillCharge + 24) }
+                    showFloatingText("+24% MP", at: pPos, color: .systemPink, size: 13)
+                    extendAllyIfActive()
                 } else {
                     score += 150
+                    gameState?.addPoints(150)
                     boostTimer = 5.0
                     showFloatingText("RARE CANDY!", at: pPos, color: .cyan, size: 13)
+                    extendAllyIfActive()
                 }
                 pk.node.removeFromParent()
                 pickups.remove(at: i)
@@ -1544,15 +2012,31 @@ final class ArenaScene: SKScene {
 
     private func syncHud() {
         guard let gs = gameState else { return }
+        if activePartyIndex < party.count {
+            party[activePartyIndex] = (id: heroId, hp: hp, maxHp: maxHp, ult: skillCharge)
+        }
+        gs.activeHeroId = heroId
         gs.hp = Int(ceil(hp))
         gs.maxHp = Int(maxHp)
         gs.skillCharge = Int(skillCharge)
+        gs.secondSkill = secondSkill
+        gs.secondSkillCharge = Int(secondSkillCharge)
         gs.dashRatio = 1.0 - min(1.0, dashTimer / max(0.1, dashCooldown))
         gs.wave = wave
+        gs.maxWaves = 19
         gs.remaining = enemies.count + spawnQueue.count
         gs.score = score
         gs.kills = kills
         gs.combo = combo
+        gs.allyUnlocked = wave >= 10 && party.count > 1
+        gs.allyActiveRemaining = allyNode != nil ? Int(ceil(allyLife)) : 0
+        gs.allyCooldown = Int(ceil(allyCooldown))
+        gs.allyReady = wave >= 10 && party.count > 1 && allyNode == nil && allyCooldown <= 0
+        gs.party = party.enumerated().map { idx, m in
+            let entry = PokemonRoster.shared.byId[m.id]
+            let mKit = HeroKit.forPokemon(entry)
+            return PartyHudMember(id: m.id, name: entry?.name ?? "Pokémon", hp: Int(ceil(m.hp)), maxHp: Int(m.maxHp), color: PokeTypes.color(for: mKit.attackType), active: idx == activePartyIndex)
+        }
         if let b = activeBoss {
             gs.boss = BossHudInfo(name: b.entry.name.uppercased(), title: b.bossTitle, hp: max(0, Int(ceil(b.hp))), maxHp: Int(b.maxHp), color: Color(uiColor: b.bossColor))
         } else {

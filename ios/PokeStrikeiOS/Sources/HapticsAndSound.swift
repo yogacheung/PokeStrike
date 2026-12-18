@@ -112,4 +112,19 @@ final class HapticsAndSound {
         playTone(startFreq: 523, endFreq: 1046, duration: 0.24, gain: 0.22)
         if hapticsEnabled { notifFeedback.notificationOccurred(.success) }
     }
+
+    func playGiftFanfare() {
+        // Festive Jingle Bells chime melody
+        let melody: [(Double, Double)] = [
+            (659.25, 0.00), (659.25, 0.16), (659.25, 0.32),
+            (659.25, 0.56), (659.25, 0.72), (659.25, 0.88),
+            (659.25, 1.12), (783.99, 1.28), (523.25, 1.44), (587.33, 1.62), (659.25, 1.80),
+        ]
+        for (freq, delay) in melody {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.playTone(startFreq: freq, endFreq: freq, duration: 0.16, gain: 0.22)
+            }
+        }
+        if hapticsEnabled { notifFeedback.notificationOccurred(.success) }
+    }
 }
