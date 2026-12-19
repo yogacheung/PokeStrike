@@ -913,6 +913,78 @@ export class PokeStrikeEngine {
         life: 1.65,
         maxLife: 1.65,
       });
+    } else if (arch === 'frost_nova') {
+      // GLACIAL FROST NOVA: Deep-freezes all enemies + 14 piercing ice lances
+      this._addShockwave(p.x, p.y, 340, '#67e8f9', 0.55, 7);
+      for (const e of [...this.enemies]) {
+        if (e.hp <= 0) continue;
+        e.paralyzeTimer = Math.max(e.paralyzeTimer || 0, 3.0);
+        this._damageEnemy(e, baseDmg * 1.8, 'ice', 0, 0, true);
+      }
+      for (let i = 0; i < 14; i++) {
+        const ang = (Math.PI * 2 * i) / 14;
+        this.projectiles.push({
+          x: p.x,
+          y: p.y,
+          vx: Math.cos(ang) * 580,
+          vy: Math.sin(ang) * 580,
+          radius: 11,
+          type: 'ice',
+          pattern: 'frost_chill',
+          damage: baseDmg * 1.6,
+          pierce: 3,
+          chain: 0,
+          homing: 0,
+          knockback: 140,
+          life: 1.4,
+          age: 0,
+          hitIds: new Set(),
+          isUlt: true,
+        });
+      }
+    } else if (arch === 'starlight_barrage') {
+      // STARLIGHT BARRAGE: 16 aggressive homing starlight/psionic missiles
+      for (let i = 0; i < 16; i++) {
+        const ang = (Math.PI * 2 * i) / 16;
+        this.projectiles.push({
+          x: p.x,
+          y: p.y,
+          vx: Math.cos(ang) * 440,
+          vy: Math.sin(ang) * 440,
+          radius: 10,
+          type: p.kit.attackType,
+          pattern: 'explosive',
+          damage: baseDmg * 1.75,
+          pierce: 0,
+          chain: 0,
+          homing: 6.0,
+          knockback: 110,
+          life: 2.0,
+          age: 0,
+          hitIds: new Set(),
+          isUlt: true,
+        });
+      }
+    } else if (arch === 'draco_tempest') {
+      // DRACO TEMPEST: 7 cosmic meteors + 3 orbiting wind cyclones
+      this.skillEffects.push({
+        kind: 'draco_meteors',
+        strikesLeft: 7,
+        timer: 0,
+        interval: 0.16,
+        damage: baseDmg * 2.1,
+        impacts: [],
+        life: 1.9,
+      });
+      this.skillEffects.push({
+        kind: 'hurricane_cyclone',
+        angle: 0,
+        radius: 120,
+        damage: baseDmg * 1.1,
+        tickTimer: 0,
+        life: 3.5,
+        maxLife: 3.5,
+      });
     } else {
       // Gravity Black Hole at cursor that pulls, drains, & detonates
       const bx = Math.max(80, Math.min(this.width - 80, this.mouse.x));
@@ -1033,6 +1105,7 @@ export class PokeStrikeEngine {
     const dmg = this._calcBaseDamage();
     const pierce = kit.pierce + p.bonusPierce;
 
+    const pattern = kit.firePattern || 'standard';
     for (let i = 0; i < count; i++) {
       const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread * Math.min(count - 1, 3);
       const ang = aimAngle + offset;
@@ -1041,14 +1114,19 @@ export class PokeStrikeEngine {
         y: p.y + Math.sin(ang) * 20,
         vx: Math.cos(ang) * speed,
         vy: Math.sin(ang) * speed,
-        radius: kit.attackType === 'fire' ? 10 : 8,
+        baseAngle: ang,
+        waveSign: i % 2 === 0 ? 1 : -1,
+        pattern,
+        age: 0,
+        returned: false,
+        radius: pattern === 'explosive' || kit.attackType === 'fire' ? 10 : 8,
         type: kit.attackType,
         damage: dmg,
         pierce,
         chain: kit.chain,
         homing: kit.homing,
         knockback: kit.knockback,
-        life: 1.4,
+        life: pattern === 'boomerang' ? 1.55 : 1.4,
         hitIds: new Set(),
         isUlt: false,
       });
@@ -1391,8 +1469,39 @@ export class PokeStrikeEngine {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.life -= dt;
+      pr.age = (pr.age || 0) + dt;
 
-      // Homing behavior (e.g., Venusaur Razor Leaf)
+      // Boomerang pattern: decelerate out, then curve back toward player (hitting enemies twice!)
+      if (pr.pattern === 'boomerang' && this.player) {
+        if (pr.age < 0.48) {
+          pr.vx *= Math.pow(0.28, dt);
+          pr.vy *= Math.pow(0.28, dt);
+        } else {
+          if (!pr.returned) {
+            pr.returned = true;
+            pr.hitIds.clear(); // Can hit enemies again on return arc!
+          }
+          const dx = this.player.x - pr.x;
+          const dy = this.player.y - pr.y;
+          const d = Math.hypot(dx, dy) || 1;
+          pr.vx += (dx / d) * 1650 * dt;
+          pr.vy += (dy / d) * 1650 * dt;
+          if (d < 26 && pr.age > 0.65) {
+            this.projectiles.splice(i, 1);
+            continue;
+          }
+        }
+      }
+
+      // Sine-wave helix pattern: weave perpendicular to flight direction
+      if (pr.pattern === 'wave_sine' && pr.baseAngle !== undefined) {
+        const perp = pr.baseAngle + Math.PI / 2;
+        const osc = Math.cos(pr.age * 16) * 240 * (pr.waveSign || 1);
+        pr.x += Math.cos(perp) * osc * dt;
+        pr.y += Math.sin(perp) * osc * dt;
+      }
+
+      // Homing behavior (e.g., Venusaur Razor Leaf, Fairy Moonblast, Starlight Barrage)
       if (pr.homing > 0 && this.enemies.length > 0) {
         let nearest = null;
         let minDist = 340;
@@ -1445,6 +1554,24 @@ export class PokeStrikeEngine {
             (pr.vy / norm) * pr.knockback,
             pr.isUlt
           );
+
+          // Frost chill pattern slows enemies on hit
+          if (pr.pattern === 'frost_chill') {
+            e.paralyzeTimer = Math.max(e.paralyzeTimer || 0, 1.1);
+          }
+
+          // Explosive shell pattern deals AoE splash damage on impact
+          if (pr.pattern === 'explosive') {
+            const splashCol = getTypeColor(pr.type).main;
+            this._addShockwave(pr.x, pr.y, 72, splashCol, 0.22, 3);
+            this._burstParticles(pr.x, pr.y, splashCol, 8, 160);
+            for (const other of [...this.enemies]) {
+              if (!other || other === e || other.hp <= 0) continue;
+              if (Math.hypot(other.x - pr.x, other.y - pr.y) <= 72 + other.radius) {
+                this._damageEnemy(other, pr.damage * 0.55, pr.type, 0, 0, pr.isUlt);
+              }
+            }
+          }
 
           // Pikachu chain lightning!
           if (pr.chain > 0) {

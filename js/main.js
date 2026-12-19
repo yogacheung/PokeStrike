@@ -8,6 +8,7 @@ const $ = (sel) => document.querySelector(sel);
 
 const STORAGE_POINTS_KEY = 'pokestrike_points_v1';
 const STORAGE_UNLOCKED_KEY = 'pokestrike_unlocked_v1';
+const STORAGE_NAME_KEY = 'pokestrike_player_name_v1';
 
 const dom = {
   canvas: $('#game-canvas'),
@@ -99,17 +100,54 @@ const dom = {
   xmasNoteTitle: $('#xmas-note-title'),
   xmasNoteBody: $('#xmas-note-body'),
   xmasNoteSign: $('#xmas-note-sign'),
+  nameModal: $('#name-modal'),
+  nameForm: $('#name-form'),
+  playerNameInput: $('#player-name-input'),
+  btnNameSkip: $('#btn-name-skip'),
 };
 
-function getReceiverName() {
+let savedPlayerName = '';
+
+function getUrlReceiverName() {
   try {
     const params = new URLSearchParams(window.location.search);
     const raw = params.get('to') || params.get('name') || params.get('receiver') || '';
-    const cleaned = raw.trim().slice(0, 60);
-    return cleaned || 'Friend';
+    return raw.trim().slice(0, 40);
   } catch {
-    return 'Friend';
+    return '';
   }
+}
+
+function getReceiverName() {
+  return getUrlReceiverName() || savedPlayerName || 'Friend';
+}
+
+function updateGiftForPill() {
+  if (!dom.giftForPill) return;
+  const activeName = getUrlReceiverName() || savedPlayerName;
+  if (activeName) {
+    dom.giftForPill.textContent = `🎁 Christmas Gift for ${activeName}`;
+    dom.giftForPill.title = getUrlReceiverName()
+      ? `Personalized for ${activeName}`
+      : 'Click to change your name';
+    dom.giftForPill.classList.remove('hidden');
+  } else {
+    dom.giftForPill.classList.add('hidden');
+  }
+}
+
+function setSavedPlayerName(name) {
+  savedPlayerName = (name || '').trim().slice(0, 40);
+  try {
+    if (savedPlayerName) {
+      localStorage.setItem(STORAGE_NAME_KEY, savedPlayerName);
+    } else {
+      localStorage.removeItem(STORAGE_NAME_KEY);
+    }
+  } catch {
+    // Ignore storage restriction
+  }
+  updateGiftForPill();
 }
 
 let giftOpenTimer = null;
@@ -299,46 +337,6 @@ function unlockPokemon(poke, cost) {
   sound.playCry(poke.assets.cry, 0.45);
   syncProgressUI();
   renderHeroCards();
-  hydrateProgressFromIDB();
-
-  // Show personalized receiver badge on title screen when ?to= is provided
-  const receiver = getReceiverName();
-  const hasExplicitParam = new URLSearchParams(window.location.search).has('to') ||
-    new URLSearchParams(window.location.search).has('name') ||
-    new URLSearchParams(window.location.search).has('receiver');
-  if (hasExplicitParam && dom.giftForPill) {
-    dom.giftForPill.textContent = `🎁 Christmas Gift for ${receiver}`;
-    dom.giftForPill.classList.remove('hidden');
-  }
-
-  dom.giftStage.addEventListener('click', () => triggerGiftOpen());
-
-  // Manual Save Code Export / Import for cross-browser / cross-device backup
-  dom.btnSaveIO.addEventListener('click', () => {
-    const code = btoa(JSON.stringify({ p: pokePoints, u: Array.from(unlockedIds) }));
-    const input = window.prompt(
-      'Your PokéStrike Save Code (copy to back up, or paste another Save Code below and click OK to restore):',
-      code
-    );
-    if (!input || input.trim() === code) return;
-    try {
-      const parsed = JSON.parse(atob(input.trim()));
-      if (Number.isFinite(parsed.p) && parsed.p >= 0) {
-        pokePoints = Math.floor(parsed.p);
-      }
-      if (Array.isArray(parsed.u)) {
-        for (const id of parsed.u) {
-          if (Number.isInteger(id)) unlockedIds.add(id);
-        }
-      }
-      saveProgress();
-      syncProgressUI();
-      renderHeroCards();
-      window.alert(`Save restored! ⭐ ${pokePoints.toLocaleString()} PTS · ${unlockedIds.size} Pokémon unlocked.`);
-    } catch {
-      window.alert('Invalid save code. Please paste a valid PokéStrike save code.');
-    }
-  });
   return true;
 }
 
@@ -823,14 +821,42 @@ async function init() {
   renderHeroCards();
   hydrateProgressFromIDB();
 
-  // Show personalized receiver badge on title screen when ?to= is provided
-  const receiver = getReceiverName();
-  const hasExplicitParam = new URLSearchParams(window.location.search).has('to') ||
-    new URLSearchParams(window.location.search).has('name') ||
-    new URLSearchParams(window.location.search).has('receiver');
-  if (hasExplicitParam && dom.giftForPill) {
-    dom.giftForPill.textContent = `🎁 Christmas Gift for ${receiver}`;
-    dom.giftForPill.classList.remove('hidden');
+  // Load saved player name; skip startup name prompt if URL ?to=/?name=/?receiver= is present
+  try {
+    savedPlayerName = (localStorage.getItem(STORAGE_NAME_KEY) || '').trim().slice(0, 40);
+  } catch {
+    savedPlayerName = '';
+  }
+  const urlReceiver = getUrlReceiverName();
+  updateGiftForPill();
+
+  const closeNameModal = () => {
+    if (dom.nameModal) dom.nameModal.classList.add('hidden');
+  };
+
+  if (dom.nameForm && dom.playerNameInput) {
+    dom.nameForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      setSavedPlayerName(dom.playerNameInput.value);
+      closeNameModal();
+    });
+    dom.btnNameSkip?.addEventListener('click', () => {
+      closeNameModal();
+    });
+  }
+
+  if (dom.giftForPill) {
+    dom.giftForPill.addEventListener('click', () => {
+      if (getUrlReceiverName() || !dom.nameModal) return;
+      dom.playerNameInput.value = savedPlayerName;
+      dom.nameModal.classList.remove('hidden');
+      dom.playerNameInput.focus();
+    });
+  }
+
+  if (!urlReceiver && !savedPlayerName && dom.nameModal) {
+    dom.nameModal.classList.remove('hidden');
+    setTimeout(() => dom.playerNameInput?.focus(), 60);
   }
 
   dom.giftStage.addEventListener('click', () => triggerGiftOpen());
@@ -968,6 +994,7 @@ async function init() {
     getPoints: () => pokePoints,
     addPoints: (n) => addPokePoints(n),
     getUnlocked: () => Array.from(unlockedIds),
+    getReceiverName,
   };
 
   dom.startBtn.addEventListener('click', startGame);

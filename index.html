@@ -268,6 +268,24 @@
         </div>
       </div>
     </section>
+
+    <!-- Startup Player Name Prompt (skipped when ?to= / ?name= / ?receiver= is in URL) -->
+    <section id="name-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
+      <div class="modal-panel compact-modal name-modal-panel">
+        <div class="eyebrow">❄️ CHRISTMAS SPECIAL EDITION</div>
+        <h2 id="name-modal-title">🎄 What's Your Name, Trainer?</h2>
+        <p class="subtitle">
+          Enter your name to personalize your Christmas greeting &amp; victory gift box!
+        </p>
+        <form id="name-form" class="name-form" autocomplete="off">
+          <input id="player-name-input" type="text" class="name-input" maxlength="40" placeholder="Enter your name (e.g. Alex)…" />
+          <div class="modal-actions">
+            <button id="btn-name-continue" type="submit" class="primary-btn">CONTINUE</button>
+            <button id="btn-name-skip" type="button" class="ghost-btn">SKIP</button>
+          </div>
+        </form>
+      </div>
+    </section>
   </main>
 
   <script type="module" src="js/main.js"></script>

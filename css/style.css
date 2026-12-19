@@ -1742,3 +1742,42 @@ body.touch-mode #btn-autofire {
     display: inline-flex;
   }
 }
+
+/* ===== Startup Name Prompt Modal ===== */
+#name-modal {
+  z-index: 40;
+}
+
+.name-modal-panel {
+  text-align: center;
+}
+
+.name-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.name-input {
+  width: 100%;
+  background: rgba(2, 6, 23, 0.88);
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  border-radius: 12px;
+  padding: 13px 16px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.name-input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.22);
+}
+
+.gift-for-pill {
+  cursor: pointer;
+}
