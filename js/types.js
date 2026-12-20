@@ -414,11 +414,11 @@ export const UPGRADE_POOL = [
     name: 'Power Herb',
     badge: 'SKILL',
     color: '#ec4899',
-    maxStacks: 4,
-    desc: '+35% Skill Charge Rate & +30% instant charge.',
+    maxStacks: 3,
+    desc: '+20% Skill Charge Rate & +20% instant charge.',
     apply: (p) => {
-      p.ultChargeMult *= 1.35;
-      p.ult = Math.min(100, p.ult + 30);
+      p.ultChargeMult *= 1.20;
+      p.ult = Math.min(100, p.ult + 20);
     },
   },
   {

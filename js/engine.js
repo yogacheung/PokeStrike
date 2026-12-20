@@ -538,6 +538,7 @@ export class PokeStrikeEngine {
     this.score = 0;
     this.pointsEarned = 0;
     this.upgradeStacks = {};
+    this.skillChargeCd = 0;
     this.kills = 0;
     this.combo = 0;
     this.comboTimer = 0;
@@ -1411,12 +1412,13 @@ export class PokeStrikeEngine {
     }
 
     // Gentle passive skill charge trickle during active combat when not currently casting
+    this.skillChargeCd = Math.max(0, (this.skillChargeCd || 0) - dt);
     if (this.enemies.length > 0 && this.skillEffects.length === 0) {
       if (p.ult < 100) {
-        p.ult = Math.min(100, p.ult + 1.6 * p.ultChargeMult * dt);
+        p.ult = Math.min(100, p.ult + 0.65 * p.ultChargeMult * dt);
       }
       if (this.secondSkill && this.secondSkillCharge < 100) {
-        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 1.8 * p.ultChargeMult * dt);
+        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 0.70 * p.ultChargeMult * dt);
       }
     }
 
@@ -1759,10 +1761,12 @@ export class PokeStrikeEngine {
       this._addFloatingText(enemy.x, enemy.y - enemy.radius, `${dmg}`, '#f8fafc', 13);
     }
 
-    if (this.player && !fromSkill) {
-      this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 1.4 : 2.2) * this.player.ultChargeMult);
+    if (this.player && !fromSkill && (this.skillChargeCd || 0) <= 0) {
+      // Throttled per-hit charge so multi-shot/pierce volleys can't insta-refill skills
+      this.skillChargeCd = 0.14;
+      this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 0.55 : 0.75) * this.player.ultChargeMult);
       if (this.secondSkill) {
-        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + (enemy.isBoss ? 1.5 : 2.2) * this.player.ultChargeMult);
+        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + (enemy.isBoss ? 0.50 : 0.70) * this.player.ultChargeMult);
       }
     }
 
@@ -1782,9 +1786,9 @@ export class PokeStrikeEngine {
       this.callbacks.onPointsEarned?.(pts);
 
       if (this.player && !fromSkill) {
-        this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 35 : 7) * this.player.ultChargeMult);
+        this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 18 : 3.0) * this.player.ultChargeMult);
         if (this.secondSkill) {
-          this.secondSkillCharge = Math.min(100, this.secondSkillCharge + (enemy.isBoss ? 30 : 6) * this.player.ultChargeMult);
+          this.secondSkillCharge = Math.min(100, this.secondSkillCharge + (enemy.isBoss ? 15 : 2.5) * this.player.ultChargeMult);
         }
       }
 
@@ -2491,11 +2495,11 @@ export class PokeStrikeEngine {
           this._addFloatingText(p.x, p.y - 26, '+24 HP BERRY', '#22c55e', 14);
           this._extendAllyDuration(3.5);
         } else if (pk.kind === 'ult') {
-          p.ult = Math.min(100, p.ult + 22);
+          p.ult = Math.min(100, p.ult + 14);
           if (this.secondSkill) {
-            this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 22);
+            this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 14);
           }
-          this._addFloatingText(p.x, p.y - 26, '+22% MP/SKILL', '#ec4899', 14);
+          this._addFloatingText(p.x, p.y - 26, '+14% MP/SKILL', '#ec4899', 14);
           this._extendAllyDuration(3.5);
         } else {
           this.score += 150;
