@@ -173,7 +173,20 @@ export class PokeStrikeEngine {
   }
 
   _bindEvents() {
-    window.addEventListener('resize', () => this.resize());
+    const handleViewportChange = () => {
+      this._clearInputs();
+      this.resize();
+    };
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('orientationchange', () => {
+      handleViewportChange();
+      // iOS Safari finishes updating visualViewport/safe-areas ~120ms after orientationchange
+      setTimeout(() => this.resize(), 120);
+      setTimeout(() => this.resize(), 320);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => this.resize());
+    }
 
     window.addEventListener('keydown', (e) => {
       const code = e.code;
@@ -344,13 +357,46 @@ export class PokeStrikeEngine {
     const parent = this.canvas.parentElement;
     if (!parent) return;
     const rect = parent.getBoundingClientRect();
+    const prevW = this.width;
+    const prevH = this.height;
     this.width = Math.max(320, Math.floor(rect.width));
-    this.height = Math.max(320, Math.floor(rect.height));
+    this.height = Math.max(260, Math.floor(rect.height));
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    if (this.snowflakes && this.snowflakes.length === 0) {
+
+    // Clamp active arena entities cleanly when rotating between portrait & landscape
+    const pad = 30;
+    const clampX = (x) => Math.max(pad, Math.min(this.width - pad, x));
+    const clampY = (y) => Math.max(pad, Math.min(this.height - pad, y));
+    if (this.player) {
+      this.player.x = clampX(this.player.x);
+      this.player.y = clampY(this.player.y);
+    }
+    if (this.ally) {
+      this.ally.x = clampX(this.ally.x);
+      this.ally.y = clampY(this.ally.y);
+    }
+    if (this.enemies) {
+      for (const e of this.enemies) {
+        e.x = clampX(e.x);
+        e.y = clampY(e.y);
+      }
+    }
+    if (this.pickups) {
+      for (const pk of this.pickups) {
+        pk.x = clampX(pk.x);
+        pk.y = clampY(pk.y);
+      }
+    }
+    if (this.bossHazards) {
+      for (const hz of this.bossHazards) {
+        hz.x = clampX(hz.x);
+        hz.y = clampY(hz.y);
+      }
+    }
+    if (!this.snowflakes || this.snowflakes.length === 0 || Math.abs(this.width - prevW) > 80 || Math.abs(this.height - prevH) > 80) {
       this._initSnow();
     }
   }

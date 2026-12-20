@@ -44,7 +44,8 @@ html, body {
 
 .stage {
   position: relative;
-  width: 100vw;
+  width: 100%;
+  width: 100dvw;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
@@ -1955,6 +1956,86 @@ kbd {
 
 /* Landscape Phone / Short Viewport Layout (e.g. iPhone 844x390) */
 @media (max-height: 520px) {
+  .overlay {
+    align-items: flex-start;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  .menu-panel {
+    padding: 12px 16px;
+  }
+  .brand-header {
+    margin-bottom: 6px;
+    gap: 10px;
+  }
+  .pokeball-emblem {
+    width: 30px;
+    height: 30px;
+  }
+  .brand-header h1 {
+    font-size: 18px;
+  }
+  .subtitle {
+    font-size: 11.5px;
+    margin-bottom: 8px;
+  }
+  .bible-link,
+  .controls-strip,
+  .roster-pill {
+    display: none;
+  }
+  .pokedex-toolbar {
+    padding: 6px 10px;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .hero-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .hero-art-wrap {
+    height: 68px;
+  }
+  .hero-art {
+    width: 60px;
+    height: 60px;
+  }
+  .menu-footer {
+    position: sticky;
+    bottom: 0;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(10, 16, 30, 0.98));
+    margin: 8px -16px -12px;
+    padding: 8px 16px max(8px, env(safe-area-inset-bottom));
+    border-radius: 0 0 18px 18px;
+    z-index: 5;
+  }
+  .modal-panel {
+    padding: 14px 18px;
+  }
+  .modal-panel h2 {
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
+  .settings-list {
+    gap: 6px;
+    margin: 10px 0 12px;
+  }
+  .setting-row {
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+  .upgrade-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .upgrade-card {
+    padding: 10px;
+  }
+  .upgrade-card h3 {
+    font-size: 13px;
+  }
+  .upgrade-card p {
+    font-size: 11px;
+  }
   .hud {
     top: max(6px, env(safe-area-inset-top));
     left: max(10px, env(safe-area-inset-left));
@@ -2344,7 +2425,7 @@ body.touch-mode .hud-vitals .sub-meters {
         <div class="modal-actions">
           <button id="btn-resume" type="button" class="primary-btn">RESUME</button>
           <button id="btn-restart" type="button" class="secondary-btn">RESTART</button>
-          <button id="btn-quit" type="button" class="ghost-btn">CHANGE POKÉMON</button>
+          <button id="btn-quit" type="button" class="ghost-btn">EXIT</button>
         </div>
       </div>
     </section>
@@ -3422,7 +3503,20 @@ class PokeStrikeEngine {
   }
 
   _bindEvents() {
-    window.addEventListener('resize', () => this.resize());
+    const handleViewportChange = () => {
+      this._clearInputs();
+      this.resize();
+    };
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('orientationchange', () => {
+      handleViewportChange();
+      // iOS Safari finishes updating visualViewport/safe-areas ~120ms after orientationchange
+      setTimeout(() => this.resize(), 120);
+      setTimeout(() => this.resize(), 320);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => this.resize());
+    }
 
     window.addEventListener('keydown', (e) => {
       const code = e.code;
@@ -3593,13 +3687,46 @@ class PokeStrikeEngine {
     const parent = this.canvas.parentElement;
     if (!parent) return;
     const rect = parent.getBoundingClientRect();
+    const prevW = this.width;
+    const prevH = this.height;
     this.width = Math.max(320, Math.floor(rect.width));
-    this.height = Math.max(320, Math.floor(rect.height));
+    this.height = Math.max(260, Math.floor(rect.height));
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    if (this.snowflakes && this.snowflakes.length === 0) {
+
+    // Clamp active arena entities cleanly when rotating between portrait & landscape
+    const pad = 30;
+    const clampX = (x) => Math.max(pad, Math.min(this.width - pad, x));
+    const clampY = (y) => Math.max(pad, Math.min(this.height - pad, y));
+    if (this.player) {
+      this.player.x = clampX(this.player.x);
+      this.player.y = clampY(this.player.y);
+    }
+    if (this.ally) {
+      this.ally.x = clampX(this.ally.x);
+      this.ally.y = clampY(this.ally.y);
+    }
+    if (this.enemies) {
+      for (const e of this.enemies) {
+        e.x = clampX(e.x);
+        e.y = clampY(e.y);
+      }
+    }
+    if (this.pickups) {
+      for (const pk of this.pickups) {
+        pk.x = clampX(pk.x);
+        pk.y = clampY(pk.y);
+      }
+    }
+    if (this.bossHazards) {
+      for (const hz of this.bossHazards) {
+        hz.x = clampX(hz.x);
+        hz.y = clampY(hz.y);
+      }
+    }
+    if (!this.snowflakes || this.snowflakes.length === 0 || Math.abs(this.width - prevW) > 80 || Math.abs(this.height - prevH) > 80) {
       this._initSnow();
     }
   }
