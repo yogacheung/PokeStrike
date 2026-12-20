@@ -1804,34 +1804,57 @@ kbd {
     font-size: 13px;
   }
 
-  /* Compact Phone Portrait Combat HUD */
+  /* Ultra-Slim Phone Portrait Combat HUD (Max Arena Space) */
   .hud {
     flex-wrap: wrap;
-    top: max(6px, env(safe-area-inset-top));
+    top: max(4px, env(safe-area-inset-top));
     left: 8px;
     right: 8px;
-    gap: 6px;
+    gap: 4px;
+  }
+  .hud-cluster {
+    background: rgba(10, 16, 30, 0.74);
+    border-radius: 11px;
   }
   .hud-vitals {
     min-width: 0;
     max-width: none;
     width: 100%;
-    padding: 7px 10px;
-    gap: 9px;
+    padding: 5px 9px;
+    gap: 8px;
   }
   .hud-avatar-wrap {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-  }
-  .hud-avatar {
     width: 34px;
     height: 34px;
+    border-radius: 9px;
+  }
+  .hud-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .vitals-bars {
+    gap: 3px;
+  }
+  .trainer-tag {
+    font-size: 8px;
+    padding: 0px 5px;
+  }
+  .trainer-name {
+    font-size: 10px;
+  }
+  .vitals-top {
+    font-size: 11.5px;
+  }
+  .hud-mono {
+    font-size: 10.5px;
+  }
+  .hp-meter {
+    height: 6px;
   }
   .hud-wave, .hud-controls {
     flex: 1;
     min-width: 0;
-    padding: 5px 8px;
+    padding: 4px 8px;
   }
   .hud-wave {
     display: flex;
@@ -1840,19 +1863,19 @@ kbd {
     gap: 6px;
   }
   .wave-top {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
     margin-bottom: 0;
   }
   .wave-badge {
-    font-size: 10.5px;
+    font-size: 10px;
   }
   .hud-muted {
-    font-size: 9.5px;
+    font-size: 9px;
   }
   .score-val {
-    font-size: 15px;
+    font-size: 13.5px;
   }
   .hud-controls {
     display: flex;
@@ -1860,46 +1883,54 @@ kbd {
     gap: 5px;
   }
   .hud-btn {
-    padding: 5px 8px;
-    font-size: 10px;
+    padding: 4px 7px;
+    font-size: 9.5px;
   }
   .boss-bar {
     bottom: auto;
-    top: calc(max(6px, env(safe-area-inset-top)) + 124px);
+    top: calc(max(4px, env(safe-area-inset-top)) + 90px);
     width: calc(100vw - 16px);
-    padding: 6px 10px;
+    padding: 4px 10px;
+    background: rgba(10, 16, 30, 0.78);
+  }
+  .boss-header {
+    margin-bottom: 3px;
   }
   .boss-name {
-    font-size: 12px;
-  }
-  .boss-title {
-    font-size: 9.5px;
-  }
-  .wave-banner {
-    top: calc(max(6px, env(safe-area-inset-top)) + 186px);
-    padding: 7px 16px;
-  }
-  .banner-top {
-    font-size: 16px;
-  }
-  .banner-sub {
     font-size: 11px;
   }
+  .boss-title {
+    font-size: 9px;
+  }
+  .boss-track {
+    height: 7px;
+  }
+  .wave-banner {
+    top: calc(max(4px, env(safe-area-inset-top)) + 138px);
+    padding: 6px 14px;
+  }
+  .banner-top {
+    font-size: 15px;
+  }
+  .banner-sub {
+    font-size: 10.5px;
+  }
 
-  /* Bottom Docks — Guaranteed Zero Overlap on Portrait Phone */
+  /* Bottom Docks — Translucent, Compact, Zero Overlap on Portrait Phone */
   .action-dock {
     right: max(8px, env(safe-area-inset-right));
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: max(8px, env(safe-area-inset-bottom));
     flex-direction: column;
     align-items: flex-end;
-    gap: 7px;
+    gap: 6px;
   }
   .party-dock {
     left: max(8px, env(safe-area-inset-left));
-    bottom: max(10px, env(safe-area-inset-bottom));
-    padding: 5px 7px;
-    gap: 5px;
-    max-width: calc(100vw - 156px);
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 4px 6px;
+    gap: 4px;
+    background: rgba(10, 16, 30, 0.74);
+    max-width: calc(100vw - 144px);
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -1907,8 +1938,8 @@ kbd {
     display: none;
   }
   .party-key-hint {
-    padding: 5px 7px;
-    font-size: 9px;
+    padding: 4px 6px;
+    font-size: 8.5px;
   }
   .party-key-hint kbd,
   .ally-btn kbd,
@@ -1916,8 +1947,8 @@ kbd {
     display: none;
   }
   .party-slot {
-    width: 34px;
-    min-height: 36px;
+    width: 32px;
+    min-height: 34px;
     flex-shrink: 0;
   }
   .party-slot img {
@@ -1925,23 +1956,24 @@ kbd {
     height: 24px;
   }
   .ally-btn {
-    padding: 5px 7px;
-    font-size: 9.5px;
+    padding: 4px 6px;
+    font-size: 9px;
     white-space: nowrap;
     flex-shrink: 0;
   }
   .skill-dock {
-    min-width: 126px;
-    max-width: 138px;
-    padding: 7px 9px;
+    min-width: 116px;
+    max-width: 130px;
+    padding: 6px 8px;
     gap: 0;
+    background: rgba(10, 16, 30, 0.78);
   }
   .skill-dock-info {
     min-width: 0;
     width: 100%;
   }
   .skill-dock-top {
-    font-size: 9px;
+    font-size: 8.5px;
     gap: 4px;
   }
   .skill-dock-top span:first-child {
@@ -1950,9 +1982,9 @@ kbd {
     text-overflow: ellipsis;
   }
   .touch-dash-btn {
-    width: 52px;
-    height: 52px;
-    font-size: 9.5px;
+    width: 46px;
+    height: 46px;
+    font-size: 9px;
   }
 }
 
@@ -2039,85 +2071,143 @@ kbd {
     font-size: 11px;
   }
   .hud {
-    top: max(6px, env(safe-area-inset-top));
-    left: max(10px, env(safe-area-inset-left));
-    right: max(10px, env(safe-area-inset-right));
-    gap: 8px;
+    top: max(4px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 6px;
   }
   .hud-cluster {
-    padding: 6px 10px;
+    padding: 4px 8px;
+    background: rgba(10, 16, 30, 0.72);
+    border-radius: 10px;
   }
   .hud-vitals {
-    min-width: 210px;
-    max-width: 255px;
-    gap: 8px;
+    min-width: 175px;
+    max-width: 225px;
+    gap: 7px;
   }
   .hud-avatar-wrap {
-    width: 38px;
-    height: 38px;
-    border-radius: 9px;
-  }
-  .hud-avatar {
     width: 32px;
     height: 32px;
+    border-radius: 8px;
+  }
+  .hud-avatar {
+    width: 26px;
+    height: 26px;
+  }
+  .vitals-bars {
+    gap: 2px;
+  }
+  .trainer-tag {
+    font-size: 7.5px;
+    padding: 0px 4px;
+  }
+  .trainer-name {
+    font-size: 9.5px;
+  }
+  .vitals-top {
+    font-size: 10.5px;
+  }
+  .hud-mono {
+    font-size: 9.5px;
+  }
+  .hp-meter {
+    height: 6px;
   }
   .hud-wave {
-    min-width: 130px;
+    min-width: 112px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wave-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    margin-bottom: 0;
+  }
+  .wave-badge {
+    font-size: 9.5px;
+  }
+  .hud-muted {
+    font-size: 8.5px;
   }
   .score-val {
-    font-size: 16px;
+    font-size: 13.5px;
+  }
+  .hud-btn {
+    padding: 4px 7px;
+    font-size: 9.5px;
   }
   .boss-bar {
     bottom: auto;
-    top: calc(max(6px, env(safe-area-inset-top)) + 74px);
-    width: min(340px, 46vw);
-    padding: 5px 10px;
+    top: calc(max(4px, env(safe-area-inset-top)) + 50px);
+    width: min(290px, 40vw);
+    padding: 3px 9px;
+    background: rgba(10, 16, 30, 0.76);
+  }
+  .boss-header {
+    margin-bottom: 2px;
   }
   .boss-name {
-    font-size: 12px;
+    font-size: 10.5px;
   }
   .boss-title {
     display: none;
   }
+  .boss-track {
+    height: 6px;
+  }
   .wave-banner {
-    top: calc(max(6px, env(safe-area-inset-top)) + 128px);
-    padding: 6px 16px;
+    top: calc(max(4px, env(safe-area-inset-top)) + 88px);
+    padding: 5px 14px;
   }
   .party-dock {
-    left: max(10px, env(safe-area-inset-left));
-    bottom: max(8px, env(safe-area-inset-bottom));
-    padding: 5px 7px;
-    gap: 5px;
-    max-width: calc(100vw - 290px);
+    left: max(8px, env(safe-area-inset-left));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    padding: 4px 6px;
+    gap: 4px;
+    background: rgba(10, 16, 30, 0.72);
+    max-width: calc(100vw - 260px);
     overflow-x: auto;
   }
+  .party-key-hint {
+    padding: 4px 6px;
+    font-size: 8.5px;
+  }
   .party-slot {
-    width: 36px;
-    min-height: 38px;
+    width: 30px;
+    min-height: 32px;
     flex-shrink: 0;
   }
   .party-slot img {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
+  }
+  .ally-btn {
+    padding: 4px 6px;
+    font-size: 9px;
   }
   .action-dock {
-    right: max(10px, env(safe-area-inset-right));
-    bottom: max(8px, env(safe-area-inset-bottom));
-    gap: 6px;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    flex-direction: row;
+    gap: 5px;
     align-items: flex-end;
   }
   .skill-dock {
-    min-width: 118px;
-    max-width: 134px;
-    padding: 6px 8px;
+    min-width: 104px;
+    max-width: 120px;
+    padding: 5px 7px;
+    background: rgba(10, 16, 30, 0.76);
   }
   .skill-dock-info {
     min-width: 0;
     width: 100%;
   }
   .skill-dock-top {
-    font-size: 9px;
-    gap: 4px;
+    font-size: 8.5px;
+    gap: 3px;
   }
   .skill-dock-top span:first-child {
     white-space: nowrap;
@@ -2125,9 +2215,9 @@ kbd {
     text-overflow: ellipsis;
   }
   .touch-dash-btn {
-    width: 48px;
-    height: 48px;
-    font-size: 9.5px;
+    width: 42px;
+    height: 42px;
+    font-size: 8.5px;
   }
 }
 

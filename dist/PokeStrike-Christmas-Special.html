@@ -1814,34 +1814,57 @@ kbd {
     font-size: 13px;
   }
 
-  /* Compact Phone Portrait Combat HUD */
+  /* Ultra-Slim Phone Portrait Combat HUD (Max Arena Space) */
   .hud {
     flex-wrap: wrap;
-    top: max(6px, env(safe-area-inset-top));
+    top: max(4px, env(safe-area-inset-top));
     left: 8px;
     right: 8px;
-    gap: 6px;
+    gap: 4px;
+  }
+  .hud-cluster {
+    background: rgba(10, 16, 30, 0.74);
+    border-radius: 11px;
   }
   .hud-vitals {
     min-width: 0;
     max-width: none;
     width: 100%;
-    padding: 7px 10px;
-    gap: 9px;
+    padding: 5px 9px;
+    gap: 8px;
   }
   .hud-avatar-wrap {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-  }
-  .hud-avatar {
     width: 34px;
     height: 34px;
+    border-radius: 9px;
+  }
+  .hud-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .vitals-bars {
+    gap: 3px;
+  }
+  .trainer-tag {
+    font-size: 8px;
+    padding: 0px 5px;
+  }
+  .trainer-name {
+    font-size: 10px;
+  }
+  .vitals-top {
+    font-size: 11.5px;
+  }
+  .hud-mono {
+    font-size: 10.5px;
+  }
+  .hp-meter {
+    height: 6px;
   }
   .hud-wave, .hud-controls {
     flex: 1;
     min-width: 0;
-    padding: 5px 8px;
+    padding: 4px 8px;
   }
   .hud-wave {
     display: flex;
@@ -1850,19 +1873,19 @@ kbd {
     gap: 6px;
   }
   .wave-top {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
     margin-bottom: 0;
   }
   .wave-badge {
-    font-size: 10.5px;
+    font-size: 10px;
   }
   .hud-muted {
-    font-size: 9.5px;
+    font-size: 9px;
   }
   .score-val {
-    font-size: 15px;
+    font-size: 13.5px;
   }
   .hud-controls {
     display: flex;
@@ -1870,46 +1893,54 @@ kbd {
     gap: 5px;
   }
   .hud-btn {
-    padding: 5px 8px;
-    font-size: 10px;
+    padding: 4px 7px;
+    font-size: 9.5px;
   }
   .boss-bar {
     bottom: auto;
-    top: calc(max(6px, env(safe-area-inset-top)) + 124px);
+    top: calc(max(4px, env(safe-area-inset-top)) + 90px);
     width: calc(100vw - 16px);
-    padding: 6px 10px;
+    padding: 4px 10px;
+    background: rgba(10, 16, 30, 0.78);
+  }
+  .boss-header {
+    margin-bottom: 3px;
   }
   .boss-name {
-    font-size: 12px;
-  }
-  .boss-title {
-    font-size: 9.5px;
-  }
-  .wave-banner {
-    top: calc(max(6px, env(safe-area-inset-top)) + 186px);
-    padding: 7px 16px;
-  }
-  .banner-top {
-    font-size: 16px;
-  }
-  .banner-sub {
     font-size: 11px;
   }
+  .boss-title {
+    font-size: 9px;
+  }
+  .boss-track {
+    height: 7px;
+  }
+  .wave-banner {
+    top: calc(max(4px, env(safe-area-inset-top)) + 138px);
+    padding: 6px 14px;
+  }
+  .banner-top {
+    font-size: 15px;
+  }
+  .banner-sub {
+    font-size: 10.5px;
+  }
 
-  /* Bottom Docks — Guaranteed Zero Overlap on Portrait Phone */
+  /* Bottom Docks — Translucent, Compact, Zero Overlap on Portrait Phone */
   .action-dock {
     right: max(8px, env(safe-area-inset-right));
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: max(8px, env(safe-area-inset-bottom));
     flex-direction: column;
     align-items: flex-end;
-    gap: 7px;
+    gap: 6px;
   }
   .party-dock {
     left: max(8px, env(safe-area-inset-left));
-    bottom: max(10px, env(safe-area-inset-bottom));
-    padding: 5px 7px;
-    gap: 5px;
-    max-width: calc(100vw - 156px);
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 4px 6px;
+    gap: 4px;
+    background: rgba(10, 16, 30, 0.74);
+    max-width: calc(100vw - 144px);
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -1917,8 +1948,8 @@ kbd {
     display: none;
   }
   .party-key-hint {
-    padding: 5px 7px;
-    font-size: 9px;
+    padding: 4px 6px;
+    font-size: 8.5px;
   }
   .party-key-hint kbd,
   .ally-btn kbd,
@@ -1926,8 +1957,8 @@ kbd {
     display: none;
   }
   .party-slot {
-    width: 34px;
-    min-height: 36px;
+    width: 32px;
+    min-height: 34px;
     flex-shrink: 0;
   }
   .party-slot img {
@@ -1935,23 +1966,24 @@ kbd {
     height: 24px;
   }
   .ally-btn {
-    padding: 5px 7px;
-    font-size: 9.5px;
+    padding: 4px 6px;
+    font-size: 9px;
     white-space: nowrap;
     flex-shrink: 0;
   }
   .skill-dock {
-    min-width: 126px;
-    max-width: 138px;
-    padding: 7px 9px;
+    min-width: 116px;
+    max-width: 130px;
+    padding: 6px 8px;
     gap: 0;
+    background: rgba(10, 16, 30, 0.78);
   }
   .skill-dock-info {
     min-width: 0;
     width: 100%;
   }
   .skill-dock-top {
-    font-size: 9px;
+    font-size: 8.5px;
     gap: 4px;
   }
   .skill-dock-top span:first-child {
@@ -1960,9 +1992,9 @@ kbd {
     text-overflow: ellipsis;
   }
   .touch-dash-btn {
-    width: 52px;
-    height: 52px;
-    font-size: 9.5px;
+    width: 46px;
+    height: 46px;
+    font-size: 9px;
   }
 }
 
@@ -2049,85 +2081,143 @@ kbd {
     font-size: 11px;
   }
   .hud {
-    top: max(6px, env(safe-area-inset-top));
-    left: max(10px, env(safe-area-inset-left));
-    right: max(10px, env(safe-area-inset-right));
-    gap: 8px;
+    top: max(4px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 6px;
   }
   .hud-cluster {
-    padding: 6px 10px;
+    padding: 4px 8px;
+    background: rgba(10, 16, 30, 0.72);
+    border-radius: 10px;
   }
   .hud-vitals {
-    min-width: 210px;
-    max-width: 255px;
-    gap: 8px;
+    min-width: 175px;
+    max-width: 225px;
+    gap: 7px;
   }
   .hud-avatar-wrap {
-    width: 38px;
-    height: 38px;
-    border-radius: 9px;
-  }
-  .hud-avatar {
     width: 32px;
     height: 32px;
+    border-radius: 8px;
+  }
+  .hud-avatar {
+    width: 26px;
+    height: 26px;
+  }
+  .vitals-bars {
+    gap: 2px;
+  }
+  .trainer-tag {
+    font-size: 7.5px;
+    padding: 0px 4px;
+  }
+  .trainer-name {
+    font-size: 9.5px;
+  }
+  .vitals-top {
+    font-size: 10.5px;
+  }
+  .hud-mono {
+    font-size: 9.5px;
+  }
+  .hp-meter {
+    height: 6px;
   }
   .hud-wave {
-    min-width: 130px;
+    min-width: 112px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wave-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    margin-bottom: 0;
+  }
+  .wave-badge {
+    font-size: 9.5px;
+  }
+  .hud-muted {
+    font-size: 8.5px;
   }
   .score-val {
-    font-size: 16px;
+    font-size: 13.5px;
+  }
+  .hud-btn {
+    padding: 4px 7px;
+    font-size: 9.5px;
   }
   .boss-bar {
     bottom: auto;
-    top: calc(max(6px, env(safe-area-inset-top)) + 74px);
-    width: min(340px, 46vw);
-    padding: 5px 10px;
+    top: calc(max(4px, env(safe-area-inset-top)) + 50px);
+    width: min(290px, 40vw);
+    padding: 3px 9px;
+    background: rgba(10, 16, 30, 0.76);
+  }
+  .boss-header {
+    margin-bottom: 2px;
   }
   .boss-name {
-    font-size: 12px;
+    font-size: 10.5px;
   }
   .boss-title {
     display: none;
   }
+  .boss-track {
+    height: 6px;
+  }
   .wave-banner {
-    top: calc(max(6px, env(safe-area-inset-top)) + 128px);
-    padding: 6px 16px;
+    top: calc(max(4px, env(safe-area-inset-top)) + 88px);
+    padding: 5px 14px;
   }
   .party-dock {
-    left: max(10px, env(safe-area-inset-left));
-    bottom: max(8px, env(safe-area-inset-bottom));
-    padding: 5px 7px;
-    gap: 5px;
-    max-width: calc(100vw - 290px);
+    left: max(8px, env(safe-area-inset-left));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    padding: 4px 6px;
+    gap: 4px;
+    background: rgba(10, 16, 30, 0.72);
+    max-width: calc(100vw - 260px);
     overflow-x: auto;
   }
+  .party-key-hint {
+    padding: 4px 6px;
+    font-size: 8.5px;
+  }
   .party-slot {
-    width: 36px;
-    min-height: 38px;
+    width: 30px;
+    min-height: 32px;
     flex-shrink: 0;
   }
   .party-slot img {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
+  }
+  .ally-btn {
+    padding: 4px 6px;
+    font-size: 9px;
   }
   .action-dock {
-    right: max(10px, env(safe-area-inset-right));
-    bottom: max(8px, env(safe-area-inset-bottom));
-    gap: 6px;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    flex-direction: row;
+    gap: 5px;
     align-items: flex-end;
   }
   .skill-dock {
-    min-width: 118px;
-    max-width: 134px;
-    padding: 6px 8px;
+    min-width: 104px;
+    max-width: 120px;
+    padding: 5px 7px;
+    background: rgba(10, 16, 30, 0.76);
   }
   .skill-dock-info {
     min-width: 0;
     width: 100%;
   }
   .skill-dock-top {
-    font-size: 9px;
-    gap: 4px;
+    font-size: 8.5px;
+    gap: 3px;
   }
   .skill-dock-top span:first-child {
     white-space: nowrap;
@@ -2135,9 +2225,9 @@ kbd {
     text-overflow: ellipsis;
   }
   .touch-dash-btn {
-    width: 48px;
-    height: 48px;
-    font-size: 9.5px;
+    width: 42px;
+    height: 42px;
+    font-size: 8.5px;
   }
 }
 
@@ -3415,6 +3505,9 @@ class PokeStrikeEngine {
     this.state = 'menu'; // menu | playing | paused | upgrade | gameover | victory
     this.width = 1280;
     this.height = 720;
+    this.worldScale = 1.0;
+    this.safeTop = 36;
+    this.safeBottom = 36;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     this.settings = {
@@ -3581,8 +3674,8 @@ class PokeStrikeEngine {
 
     this.canvas.addEventListener('mousemove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      this.mouse.x = e.clientX - rect.left;
-      this.mouse.y = e.clientY - rect.top;
+      this.mouse.x = (e.clientX - rect.left) / this.worldScale;
+      this.mouse.y = (e.clientY - rect.top) / this.worldScale;
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
@@ -3611,8 +3704,8 @@ class PokeStrikeEngine {
       if (this.state !== 'playing') return;
       const rect = this.canvas.getBoundingClientRect();
       for (const t of Array.from(e.changedTouches)) {
-        const tx = t.clientX - rect.left;
-        const ty = t.clientY - rect.top;
+        const tx = (t.clientX - rect.left) / this.worldScale;
+        const ty = (t.clientY - rect.top) / this.worldScale;
         if (!this.joy.active) {
           this.joy.active = true;
           this.joy.touchId = t.identifier;
@@ -3635,8 +3728,8 @@ class PokeStrikeEngine {
       if (this.state !== 'playing') return;
       const rect = this.canvas.getBoundingClientRect();
       for (const t of Array.from(e.changedTouches)) {
-        const tx = t.clientX - rect.left;
-        const ty = t.clientY - rect.top;
+        const tx = (t.clientX - rect.left) / this.worldScale;
+        const ty = (t.clientY - rect.top) / this.worldScale;
         if (this.joy.active && t.identifier === this.joy.touchId) {
           const dx = tx - this.joy.originX;
           const dy = ty - this.joy.originY;
@@ -3701,17 +3794,31 @@ class PokeStrikeEngine {
     const rect = parent.getBoundingClientRect();
     const prevW = this.width;
     const prevH = this.height;
-    this.width = Math.max(320, Math.floor(rect.width));
-    this.height = Math.max(260, Math.floor(rect.height));
+    const cssW = Math.max(320, Math.floor(rect.width));
+    const cssH = Math.max(240, Math.floor(rect.height));
+    const shortSide = Math.min(cssW, cssH);
+
+    // Zoom out camera on phones (portrait & landscape) for 2x+ more playable arena space
+    this.worldScale = shortSide < 560
+      ? Math.max(0.56, Math.min(0.74, shortSide / 580))
+      : 1.0;
+
+    this.width = Math.max(460, Math.round(cssW / this.worldScale));
+    this.height = Math.max(380, Math.round(cssH / this.worldScale));
+    this.safeTop = this.worldScale < 1 ? Math.round(86 / this.worldScale) : 34;
+    this.safeBottom = this.worldScale < 1 ? Math.round(62 / this.worldScale) : 34;
+    this.joy.maxRadius = this.worldScale < 1 ? Math.round(52 / this.worldScale) : 56;
+
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.floor(this.width * this.dpr);
-    this.canvas.height = Math.floor(this.height * this.dpr);
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.canvas.width = Math.floor(cssW * this.dpr);
+    this.canvas.height = Math.floor(cssH * this.dpr);
+    const s = this.dpr * this.worldScale;
+    this.ctx.setTransform(s, 0, 0, s, 0, 0);
 
     // Clamp active arena entities cleanly when rotating between portrait & landscape
     const pad = 30;
     const clampX = (x) => Math.max(pad, Math.min(this.width - pad, x));
-    const clampY = (y) => Math.max(pad, Math.min(this.height - pad, y));
+    const clampY = (y) => Math.max(this.safeTop * 0.6, Math.min(this.height - this.safeBottom * 0.5, y));
     if (this.player) {
       this.player.x = clampX(this.player.x);
       this.player.y = clampY(this.player.y);
@@ -4595,18 +4702,20 @@ class PokeStrikeEngine {
   }
 
   _addFloatingText(x, y, text, color, size = 14) {
-    if (this.floatingTexts.length >= 45) {
+    if (this.floatingTexts.length >= 28) {
       this.floatingTexts.shift();
     }
+    const jx = (Math.random() - 0.5) * 28;
+    const jy = (Math.random() - 0.5) * 12;
     this.floatingTexts.push({
-      x,
-      y,
+      x: x + jx,
+      y: y + jy,
       text,
       color,
       size,
-      vy: -52,
-      life: 0.85,
-      maxLife: 0.85,
+      vy: -60,
+      life: 0.68,
+      maxLife: 0.68,
     });
   }
 
@@ -5471,8 +5580,10 @@ class PokeStrikeEngine {
         }
       }
 
-      e.x = Math.max(24, Math.min(this.width - 24, e.x));
-      e.y = Math.max(24, Math.min(this.height - 24, e.y));
+      const minY = e.isBoss ? Math.max(this.safeTop, 90) : 28;
+      const maxY = e.isBoss ? this.height - Math.max(this.safeBottom + 24, 70) : this.height - 28;
+      e.x = Math.max(28, Math.min(this.width - 28, e.x));
+      e.y = Math.max(minY, Math.min(maxY, e.y));
 
       // Contact damage to player
       const playerDist = Math.hypot(p.x - e.x, p.y - e.y);
@@ -7589,6 +7700,9 @@ function renderPartyDock(party) {
     dom.partySlots.innerHTML = '';
     lastPartySignature = '';
     return;
+  }
+  if (dom.btnPartySwitch) {
+    dom.btnPartySwitch.classList.toggle('hidden', party.length <= 1);
   }
   const sig = party.map((m) => `${m.id}:${m.active ? 1 : 0}:${m.hp}/${m.maxHp}`).join('|');
   if (sig === lastPartySignature) return;

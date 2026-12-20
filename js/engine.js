@@ -73,6 +73,9 @@ export class PokeStrikeEngine {
     this.state = 'menu'; // menu | playing | paused | upgrade | gameover | victory
     this.width = 1280;
     this.height = 720;
+    this.worldScale = 1.0;
+    this.safeTop = 36;
+    this.safeBottom = 36;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     this.settings = {
@@ -239,8 +242,8 @@ export class PokeStrikeEngine {
 
     this.canvas.addEventListener('mousemove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      this.mouse.x = e.clientX - rect.left;
-      this.mouse.y = e.clientY - rect.top;
+      this.mouse.x = (e.clientX - rect.left) / this.worldScale;
+      this.mouse.y = (e.clientY - rect.top) / this.worldScale;
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
@@ -269,8 +272,8 @@ export class PokeStrikeEngine {
       if (this.state !== 'playing') return;
       const rect = this.canvas.getBoundingClientRect();
       for (const t of Array.from(e.changedTouches)) {
-        const tx = t.clientX - rect.left;
-        const ty = t.clientY - rect.top;
+        const tx = (t.clientX - rect.left) / this.worldScale;
+        const ty = (t.clientY - rect.top) / this.worldScale;
         if (!this.joy.active) {
           this.joy.active = true;
           this.joy.touchId = t.identifier;
@@ -293,8 +296,8 @@ export class PokeStrikeEngine {
       if (this.state !== 'playing') return;
       const rect = this.canvas.getBoundingClientRect();
       for (const t of Array.from(e.changedTouches)) {
-        const tx = t.clientX - rect.left;
-        const ty = t.clientY - rect.top;
+        const tx = (t.clientX - rect.left) / this.worldScale;
+        const ty = (t.clientY - rect.top) / this.worldScale;
         if (this.joy.active && t.identifier === this.joy.touchId) {
           const dx = tx - this.joy.originX;
           const dy = ty - this.joy.originY;
@@ -359,17 +362,31 @@ export class PokeStrikeEngine {
     const rect = parent.getBoundingClientRect();
     const prevW = this.width;
     const prevH = this.height;
-    this.width = Math.max(320, Math.floor(rect.width));
-    this.height = Math.max(260, Math.floor(rect.height));
+    const cssW = Math.max(320, Math.floor(rect.width));
+    const cssH = Math.max(240, Math.floor(rect.height));
+    const shortSide = Math.min(cssW, cssH);
+
+    // Zoom out camera on phones (portrait & landscape) for 2x+ more playable arena space
+    this.worldScale = shortSide < 560
+      ? Math.max(0.56, Math.min(0.74, shortSide / 580))
+      : 1.0;
+
+    this.width = Math.max(460, Math.round(cssW / this.worldScale));
+    this.height = Math.max(380, Math.round(cssH / this.worldScale));
+    this.safeTop = this.worldScale < 1 ? Math.round(86 / this.worldScale) : 34;
+    this.safeBottom = this.worldScale < 1 ? Math.round(62 / this.worldScale) : 34;
+    this.joy.maxRadius = this.worldScale < 1 ? Math.round(52 / this.worldScale) : 56;
+
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.floor(this.width * this.dpr);
-    this.canvas.height = Math.floor(this.height * this.dpr);
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.canvas.width = Math.floor(cssW * this.dpr);
+    this.canvas.height = Math.floor(cssH * this.dpr);
+    const s = this.dpr * this.worldScale;
+    this.ctx.setTransform(s, 0, 0, s, 0, 0);
 
     // Clamp active arena entities cleanly when rotating between portrait & landscape
     const pad = 30;
     const clampX = (x) => Math.max(pad, Math.min(this.width - pad, x));
-    const clampY = (y) => Math.max(pad, Math.min(this.height - pad, y));
+    const clampY = (y) => Math.max(this.safeTop * 0.6, Math.min(this.height - this.safeBottom * 0.5, y));
     if (this.player) {
       this.player.x = clampX(this.player.x);
       this.player.y = clampY(this.player.y);
@@ -1253,18 +1270,20 @@ export class PokeStrikeEngine {
   }
 
   _addFloatingText(x, y, text, color, size = 14) {
-    if (this.floatingTexts.length >= 45) {
+    if (this.floatingTexts.length >= 28) {
       this.floatingTexts.shift();
     }
+    const jx = (Math.random() - 0.5) * 28;
+    const jy = (Math.random() - 0.5) * 12;
     this.floatingTexts.push({
-      x,
-      y,
+      x: x + jx,
+      y: y + jy,
       text,
       color,
       size,
-      vy: -52,
-      life: 0.85,
-      maxLife: 0.85,
+      vy: -60,
+      life: 0.68,
+      maxLife: 0.68,
     });
   }
 
@@ -2129,8 +2148,10 @@ export class PokeStrikeEngine {
         }
       }
 
-      e.x = Math.max(24, Math.min(this.width - 24, e.x));
-      e.y = Math.max(24, Math.min(this.height - 24, e.y));
+      const minY = e.isBoss ? Math.max(this.safeTop, 90) : 28;
+      const maxY = e.isBoss ? this.height - Math.max(this.safeBottom + 24, 70) : this.height - 28;
+      e.x = Math.max(28, Math.min(this.width - 28, e.x));
+      e.y = Math.max(minY, Math.min(maxY, e.y));
 
       // Contact damage to player
       const playerDist = Math.hypot(p.x - e.x, p.y - e.y);

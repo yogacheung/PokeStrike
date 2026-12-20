@@ -534,6 +534,9 @@ function renderPartyDock(party) {
     lastPartySignature = '';
     return;
   }
+  if (dom.btnPartySwitch) {
+    dom.btnPartySwitch.classList.toggle('hidden', party.length <= 1);
+  }
   const sig = party.map((m) => `${m.id}:${m.active ? 1 : 0}:${m.hp}/${m.maxHp}`).join('|');
   if (sig === lastPartySignature) return;
   lastPartySignature = sig;
