@@ -1722,17 +1722,89 @@ kbd {
 @media (max-width: 640px) {
   .overlay {
     align-items: flex-start;
-    padding: max(10px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
+    padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
   }
   .menu-panel {
-    padding: 16px;
+    padding: 14px 12px 12px;
+  }
+  .brand-header {
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .pokeball-emblem {
+    width: 34px;
+    height: 34px;
+  }
+  .brand-header h1 {
+    font-size: 18px;
+  }
+  .eyebrow {
+    font-size: 9.5px;
+  }
+  .subtitle {
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+  .bible-link {
+    display: none;
+  }
+  .pokedex-toolbar {
+    padding: 8px 10px;
+    gap: 7px;
+    margin-bottom: 10px;
   }
   .hero-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
+  .hero-card {
+    padding: 9px;
+    gap: 4px;
+  }
+  .hero-art-wrap {
+    height: 76px;
+  }
+  .hero-art {
+    width: 68px;
+    height: 68px;
+  }
+  .hero-name {
+    font-size: 14px;
+  }
+  .hero-weapon,
+  .hero-skill {
+    font-size: 9.5px;
+    min-height: 0;
+  }
+  .menu-footer {
+    position: sticky;
+    bottom: 0;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(10, 16, 30, 0.98));
+    margin: 10px -12px -12px;
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+    border-radius: 0 0 18px 18px;
+    z-index: 5;
+  }
+  .controls-strip {
+    display: none;
+  }
+  .launch-group {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .roster-pill {
+    display: none;
+  }
+  .primary-btn {
+    padding: 10px 18px;
+    font-size: 13px;
+  }
+
+  /* Compact Phone Portrait Combat HUD */
   .hud {
     flex-wrap: wrap;
-    top: max(8px, env(safe-area-inset-top));
+    top: max(6px, env(safe-area-inset-top));
     left: 8px;
     right: 8px;
     gap: 6px;
@@ -1741,69 +1813,247 @@ kbd {
     min-width: 0;
     max-width: none;
     width: 100%;
-    padding: 8px 10px;
+    padding: 7px 10px;
+    gap: 9px;
+  }
+  .hud-avatar-wrap {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+  .hud-avatar {
+    width: 34px;
+    height: 34px;
   }
   .hud-wave, .hud-controls {
     flex: 1;
     min-width: 0;
-    padding: 6px 8px;
+    padding: 5px 8px;
+  }
+  .hud-wave {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .wave-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    margin-bottom: 0;
+  }
+  .wave-badge {
+    font-size: 10.5px;
+  }
+  .hud-muted {
+    font-size: 9.5px;
+  }
+  .score-val {
+    font-size: 15px;
+  }
+  .hud-controls {
+    display: flex;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  .hud-btn {
+    padding: 5px 8px;
+    font-size: 10px;
   }
   .boss-bar {
     bottom: auto;
-    top: calc(max(8px, env(safe-area-inset-top)) + 136px);
+    top: calc(max(6px, env(safe-area-inset-top)) + 124px);
+    width: calc(100vw - 16px);
+    padding: 6px 10px;
+  }
+  .boss-name {
+    font-size: 12px;
+  }
+  .boss-title {
+    font-size: 9.5px;
   }
   .wave-banner {
-    top: calc(max(8px, env(safe-area-inset-top)) + 150px);
-    padding: 8px 18px;
+    top: calc(max(6px, env(safe-area-inset-top)) + 186px);
+    padding: 7px 16px;
   }
+  .banner-top {
+    font-size: 16px;
+  }
+  .banner-sub {
+    font-size: 11px;
+  }
+
+  /* Bottom Docks — Guaranteed Zero Overlap on Portrait Phone */
   .action-dock {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
     flex-direction: column;
     align-items: flex-end;
-    gap: 10px;
+    gap: 7px;
   }
   .party-dock {
-    padding: 6px 8px;
-    gap: 6px;
-    max-width: calc(100vw - 178px);
+    left: max(8px, env(safe-area-inset-left));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 5px 7px;
+    gap: 5px;
+    max-width: calc(100vw - 156px);
     overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .party-dock::-webkit-scrollbar {
+    display: none;
+  }
+  .party-key-hint {
+    padding: 5px 7px;
+    font-size: 9px;
   }
   .party-key-hint kbd,
+  .ally-btn kbd,
   .skill-keycap {
     display: none;
   }
   .party-slot {
-    width: 38px;
-    min-height: 40px;
+    width: 34px;
+    min-height: 36px;
     flex-shrink: 0;
   }
   .party-slot img {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
+  }
+  .ally-btn {
+    padding: 5px 7px;
+    font-size: 9.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .skill-dock {
-    min-width: 132px;
-    max-width: 156px;
-    padding: 9px 10px;
+    min-width: 126px;
+    max-width: 138px;
+    padding: 7px 9px;
+    gap: 0;
+  }
+  .skill-dock-info {
+    min-width: 0;
+    width: 100%;
   }
   .skill-dock-top {
-    font-size: 9.5px;
+    font-size: 9px;
+    gap: 4px;
+  }
+  .skill-dock-top span:first-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .touch-dash-btn {
-    width: 56px;
-    height: 56px;
-    font-size: 10px;
-  }
-  .launch-group {
-    width: 100%;
-    justify-content: space-between;
+    width: 52px;
+    height: 52px;
+    font-size: 9.5px;
   }
 }
 
-/* Hide keyboard-only keycaps and redundant Auto-Fire toggle when actively in touch mode */
+/* Landscape Phone / Short Viewport Layout (e.g. iPhone 844x390) */
+@media (max-height: 520px) {
+  .hud {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 8px;
+  }
+  .hud-cluster {
+    padding: 6px 10px;
+  }
+  .hud-vitals {
+    min-width: 210px;
+    max-width: 255px;
+    gap: 8px;
+  }
+  .hud-avatar-wrap {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+  }
+  .hud-avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .hud-wave {
+    min-width: 130px;
+  }
+  .score-val {
+    font-size: 16px;
+  }
+  .boss-bar {
+    bottom: auto;
+    top: calc(max(6px, env(safe-area-inset-top)) + 58px);
+    width: min(340px, 46vw);
+    padding: 5px 10px;
+  }
+  .boss-name {
+    font-size: 12px;
+  }
+  .boss-title {
+    display: none;
+  }
+  .wave-banner {
+    top: calc(max(6px, env(safe-area-inset-top)) + 106px);
+    padding: 6px 16px;
+  }
+  .party-dock {
+    left: max(10px, env(safe-area-inset-left));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 5px 7px;
+    gap: 5px;
+    max-width: calc(100vw - 290px);
+    overflow-x: auto;
+  }
+  .party-slot {
+    width: 36px;
+    min-height: 38px;
+    flex-shrink: 0;
+  }
+  .party-slot img {
+    width: 26px;
+    height: 26px;
+  }
+  .action-dock {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    gap: 6px;
+    align-items: flex-end;
+  }
+  .skill-dock {
+    min-width: 118px;
+    max-width: 134px;
+    padding: 6px 8px;
+  }
+  .skill-dock-info {
+    min-width: 0;
+    width: 100%;
+  }
+  .skill-dock-top {
+    font-size: 9px;
+    gap: 4px;
+  }
+  .skill-dock-top span:first-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .touch-dash-btn {
+    width: 48px;
+    height: 48px;
+    font-size: 9.5px;
+  }
+}
+
+/* Hide keyboard-only keycaps, redundant sub-meters & Auto-Fire toggle when actively in touch mode */
 body.touch-mode .party-key-hint kbd,
 body.touch-mode .ally-btn kbd,
 body.touch-mode .skill-keycap,
-body.touch-mode #btn-autofire {
+body.touch-mode #btn-autofire,
+body.touch-mode .hud-vitals .sub-meters {
   display: none;
 }
 
@@ -2704,13 +2954,13 @@ const ENEMY_BEHAVIOR = {
 };
 
 const BOSS_CONFIG = {
-  3:  { id: 130, title: 'RAGING SEA SERPENT',    hp: 1050, speed: 118, radius: 52, score: 1500, accent: '#38bdf8' }, // Gyarados
-  6:  { id: 149, title: 'SKY STORM JUGGERNAUT',  hp: 1650, speed: 130, radius: 54, score: 2500, accent: '#f59e0b' }, // Dragonite
-  9:  { id: 150, title: 'PSYCHIC SINGULARITY',   hp: 2400, speed: 125, radius: 56, score: 4000, accent: '#ec4899' }, // Mewtwo
-  12: { id: 248, title: 'SANDSTORM TITAN',       hp: 3100, speed: 120, radius: 56, score: 5200, accent: '#ca8a04' }, // Tyranitar
-  15: { id: 384, title: 'SKY HIGH EMPEROR',      hp: 3900, speed: 140, radius: 58, score: 6800, accent: '#22c55e' }, // Rayquaza
-  18: { id: 487, title: 'DISTORTION SOVEREIGN',  hp: 4700, speed: 132, radius: 58, score: 8500, accent: '#a855f7' }, // Giratina
-  19: { id: 493, title: 'ALPHA CREATOR',         hp: 5800, speed: 138, radius: 60, score: 12000, accent: '#fbbf24' }, // Arceus
+  3:  { id: 130, title: 'RAGING SEA SERPENT',    hp: 2200,  speed: 130, radius: 52, score: 1800,  accent: '#38bdf8' }, // Gyarados
+  6:  { id: 149, title: 'SKY STORM JUGGERNAUT',  hp: 3800,  speed: 144, radius: 54, score: 3000,  accent: '#f59e0b' }, // Dragonite
+  9:  { id: 150, title: 'PSYCHIC SINGULARITY',   hp: 5800,  speed: 138, radius: 56, score: 4800,  accent: '#ec4899' }, // Mewtwo
+  12: { id: 248, title: 'SANDSTORM TITAN',       hp: 8200,  speed: 134, radius: 56, score: 6500,  accent: '#ca8a04' }, // Tyranitar
+  15: { id: 384, title: 'SKY HIGH EMPEROR',      hp: 11000, speed: 154, radius: 58, score: 8500,  accent: '#22c55e' }, // Rayquaza
+  18: { id: 487, title: 'DISTORTION SOVEREIGN',  hp: 14500, speed: 146, radius: 58, score: 11000, accent: '#a855f7' }, // Giratina
+  19: { id: 493, title: 'ALPHA CREATOR',         hp: 19000, speed: 152, radius: 60, score: 15000, accent: '#fbbf24' }, // Arceus
 };
 
 const WAVE_SPAWNS = {
@@ -3375,7 +3625,9 @@ class PokeStrikeEngine {
 
     if (entry.isBoss) {
       const b = entry.bossInfo;
-      const bossHp = Math.round(b.hp * (this.wave > 9 ? 1 + (this.wave - 9) * 0.25 : 1));
+      const bossHp = this.wave > this.maxWaves
+        ? Math.round(b.hp * (1 + (this.wave - this.maxWaves) * 0.30))
+        : b.hp;
       const boss = {
         id: poke.id,
         poke,
@@ -3392,15 +3644,18 @@ class PokeStrikeEngine {
         maxHp: bossHp,
         speed: b.speed,
         score: b.score,
-        contactDmg: 22,
+        contactDmg: 22 + Math.floor(this.wave * 0.9),
         facing: -1,
         hitFlash: 0,
-        attackTimer: 1.5,
+        attackTimer: 1.2,
         patternIndex: 0,
         spiralAngle: 0,
         chargeTimer: 0,
         chargeVx: 0,
         chargeVy: 0,
+        lungeTrailTimer: 0,
+        phase2: false,
+        bossWave: this.wave,
       };
       this.enemies.push(boss);
       this.activeBoss = boss;
@@ -4295,7 +4550,13 @@ class PokeStrikeEngine {
 
   _damageEnemy(enemy, rawDmg, attackType, kbX, kbY, fromSkill = false) {
     const mult = getTypeEffectiveness(attackType, enemy.poke.types);
-    const dmg = Math.max(1, Math.round(rawDmg * mult));
+    let dmg = Math.max(1, Math.round(rawDmg * mult));
+    if (enemy.isBoss) {
+      // Boss armor against skill bursts + per-hit cap so bosses can't be insta-melted
+      if (fromSkill) dmg = Math.max(1, Math.round(dmg * 0.78));
+      const hitCap = Math.max(45, Math.round(enemy.maxHp * 0.08));
+      dmg = Math.min(dmg, hitCap);
+    }
     enemy.hp -= dmg;
     enemy.hitFlash = 0.1;
 
@@ -4615,8 +4876,9 @@ class PokeStrikeEngine {
     const p = this.player;
     for (const e of this.enemies) {
       e.hitFlash = Math.max(0, e.hitFlash - dt);
-      e.paralyzeTimer = Math.max(0, (e.paralyzeTimer || 0) - dt);
-      const moveDt = e.paralyzeTimer > 0 ? dt * 0.3 : dt;
+      const ccDecay = e.isBoss ? dt * 2.2 : dt;
+      e.paralyzeTimer = Math.max(0, (e.paralyzeTimer || 0) - ccDecay);
+      const moveDt = e.paralyzeTimer > 0 ? dt * (e.isBoss ? 0.68 : 0.3) : dt;
       const dx = p.x - e.x;
       const dy = p.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
@@ -4715,65 +4977,116 @@ class PokeStrikeEngine {
   _updateBossAI(b, dx, dy, dist, dt) {
     // Enter arena smoothly
     if (b.y < 110) {
-      b.y += 140 * dt;
+      b.y += 155 * dt;
       return;
     }
+
+    // Phase 2 Enrage at <= 55% HP: shockwave roar + escort minions + faster attacks
+    if (!b.phase2 && b.hp <= b.maxHp * 0.55) {
+      b.phase2 = true;
+      b.speed *= 1.22;
+      this.sound.playBossWarning();
+      this._addShake(11, 0.38);
+      this._addShockwave(b.x, b.y, 260, b.bossAccent || '#ef4444', 0.5, 6);
+      this._burstParticles(b.x, b.y, b.bossAccent || '#ef4444', 36, 260);
+      this._addFloatingText(b.x, b.y - b.radius - 16, '🔥 PHASE 2 ENRAGED!', '#fbbf24', 18);
+
+      // Summon 2-3 escort minions from current wave pool
+      const pool = WAVE_SPAWNS[b.bossWave || this.wave] || WAVE_SPAWNS[17];
+      const escortCount = (b.bossWave || this.wave) >= 12 ? 3 : 2;
+      for (let i = 0; i < escortCount; i++) {
+        const eid = pool[Math.floor(Math.random() * pool.length)];
+        this._spawnEnemy({ id: eid, isBoss: false });
+      }
+      b.attackTimer = 0.65;
+    }
+
+    const type = b.poke.types[0];
+    const shotDmg = 15 + Math.floor((b.bossWave || this.wave) * 0.45);
+    const cdScale = b.phase2 ? 0.72 : 1.0;
 
     if (b.chargeTimer > 0) {
       b.chargeTimer -= dt;
       b.x += b.chargeVx * dt;
       b.y += b.chargeVy * dt;
+      b.lungeTrailTimer -= dt;
+      if (b.lungeTrailTimer <= 0) {
+        b.lungeTrailTimer = b.phase2 ? 0.11 : 0.16;
+        const backAng = Math.atan2(-b.chargeVy, -b.chargeVx);
+        this._spawnEnemyShot(b.x, b.y, backAng + 0.55, 250, type, shotDmg);
+        this._spawnEnemyShot(b.x, b.y, backAng - 0.55, 250, type, shotDmg);
+      }
       return;
     }
 
     // Orbit/pursue player
-    if (dist > 220) {
+    if (dist > 210) {
       b.x += (dx / dist) * b.speed * dt;
       b.y += (dy / dist) * b.speed * dt;
     } else {
-      b.x += (-dy / dist) * b.speed * 0.7 * dt;
-      b.y += (dx / dist) * b.speed * 0.7 * dt;
+      b.x += (-dy / dist) * b.speed * 0.78 * dt;
+      b.y += (dx / dist) * b.speed * 0.78 * dt;
     }
 
     b.attackTimer -= dt;
     if (b.attackTimer <= 0) {
-      const pattern = b.patternIndex % 3;
+      const pattern = b.patternIndex % 4;
       b.patternIndex += 1;
       const aim = Math.atan2(dy, dx);
-      const type = b.poke.types[0];
+      const isTeleporter = b.id === 150 || b.id === 487 || b.id === 493;
 
       if (pattern === 0) {
-        // Radial Nova Ring
-        const count = b.id === 150 ? 16 : 12;
-        b.spiralAngle += 0.35;
+        // Staggered Spiral Nova Ring (double counter-ring in Phase 2)
+        const count = b.phase2 ? (isTeleporter ? 18 : 16) : (isTeleporter ? 14 : 12);
+        b.spiralAngle += 0.42;
         for (let i = 0; i < count; i++) {
           const ang = b.spiralAngle + (Math.PI * 2 * i) / count;
-          this._spawnEnemyShot(b.x, b.y, ang, 260, type, 14);
-        }
-        b.attackTimer = 1.6;
-      } else if (pattern === 1) {
-        // Aimed 5-way Elemental Spread
-        for (let k = -2; k <= 2; k++) {
-          this._spawnEnemyShot(b.x, b.y, aim + k * 0.18, 330, type, 15);
-        }
-        b.attackTimer = 1.35;
-      } else {
-        // Mewtwo teleports + ring; Gyarados/Dragonite lunge charge
-        if (b.id === 150) {
-          this._burstParticles(b.x, b.y, '#ec4899', 24, 220);
-          b.x = 120 + Math.random() * (this.width - 240);
-          b.y = 100 + Math.random() * (this.height - 200);
-          this._burstParticles(b.x, b.y, '#ec4899', 24, 220);
-          for (let i = 0; i < 10; i++) {
-            this._spawnEnemyShot(b.x, b.y, (Math.PI * 2 * i) / 10, 295, 'psychic', 15);
+          this._spawnEnemyShot(b.x, b.y, ang, b.phase2 ? 315 : 275, type, shotDmg);
+          if (b.phase2 && i % 2 === 0) {
+            this._spawnEnemyShot(b.x, b.y, ang + Math.PI / count, 235, type, shotDmg);
           }
-          b.attackTimer = 1.7;
-        } else {
-          b.chargeTimer = 0.52;
-          b.chargeVx = Math.cos(aim) * 430;
-          b.chargeVy = Math.sin(aim) * 430;
-          b.attackTimer = 1.85;
         }
+        b.attackTimer = 1.45 * cdScale;
+      } else if (pattern === 1) {
+        // Aimed Elemental Spread (5-way P1 -> 7-way faster P2)
+        const half = b.phase2 ? 3 : 2;
+        const step = b.phase2 ? 0.14 : 0.17;
+        const spd = b.phase2 ? 405 : 345;
+        for (let k = -half; k <= half; k++) {
+          this._spawnEnemyShot(b.x, b.y, aim + k * step, spd, type, shotDmg);
+        }
+        b.attackTimer = 1.2 * cdScale;
+      } else if (pattern === 2) {
+        // Signature Special: Teleport ambush (Mewtwo/Giratina/Arceus) or Trail-Dropping Lunge
+        if (isTeleporter) {
+          this._burstParticles(b.x, b.y, b.bossAccent || '#ec4899', 26, 220);
+          b.x = 110 + Math.random() * (this.width - 220);
+          b.y = 95 + Math.random() * (this.height - 190);
+          this._burstParticles(b.x, b.y, b.bossAccent || '#ec4899', 26, 220);
+          const ringN = b.phase2 ? 14 : 10;
+          const postAim = Math.atan2(this.player.y - b.y, this.player.x - b.x);
+          for (let i = 0; i < ringN; i++) {
+            this._spawnEnemyShot(b.x, b.y, postAim + (Math.PI * 2 * i) / ringN, b.phase2 ? 335 : 300, type, shotDmg);
+          }
+          b.attackTimer = 1.45 * cdScale;
+        } else {
+          b.chargeTimer = b.phase2 ? 0.56 : 0.50;
+          b.lungeTrailTimer = 0.08;
+          const lungeSpd = b.phase2 ? 535 : 465;
+          b.chargeVx = Math.cos(aim) * lungeSpd;
+          b.chargeVy = Math.sin(aim) * lungeSpd;
+          b.attackTimer = 1.5 * cdScale;
+        }
+      } else {
+        // Crossfire / Rotating Star Curtain (forces dash or weaving)
+        const arms = b.phase2 ? 8 : 6;
+        b.spiralAngle += 0.28;
+        for (let a = 0; a < arms; a++) {
+          const baseAng = b.spiralAngle + (Math.PI * 2 * a) / arms;
+          this._spawnEnemyShot(b.x, b.y, baseAng, 340, type, shotDmg);
+          this._spawnEnemyShot(b.x, b.y, baseAng + 0.08, 265, type, shotDmg);
+        }
+        b.attackTimer = 1.35 * cdScale;
       }
     }
   }

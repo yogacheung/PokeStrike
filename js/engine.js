@@ -26,13 +26,13 @@ const ENEMY_BEHAVIOR = {
 };
 
 const BOSS_CONFIG = {
-  3:  { id: 130, title: 'RAGING SEA SERPENT',    hp: 1050, speed: 118, radius: 52, score: 1500, accent: '#38bdf8' }, // Gyarados
-  6:  { id: 149, title: 'SKY STORM JUGGERNAUT',  hp: 1650, speed: 130, radius: 54, score: 2500, accent: '#f59e0b' }, // Dragonite
-  9:  { id: 150, title: 'PSYCHIC SINGULARITY',   hp: 2400, speed: 125, radius: 56, score: 4000, accent: '#ec4899' }, // Mewtwo
-  12: { id: 248, title: 'SANDSTORM TITAN',       hp: 3100, speed: 120, radius: 56, score: 5200, accent: '#ca8a04' }, // Tyranitar
-  15: { id: 384, title: 'SKY HIGH EMPEROR',      hp: 3900, speed: 140, radius: 58, score: 6800, accent: '#22c55e' }, // Rayquaza
-  18: { id: 487, title: 'DISTORTION SOVEREIGN',  hp: 4700, speed: 132, radius: 58, score: 8500, accent: '#a855f7' }, // Giratina
-  19: { id: 493, title: 'ALPHA CREATOR',         hp: 5800, speed: 138, radius: 60, score: 12000, accent: '#fbbf24' }, // Arceus
+  3:  { id: 130, title: 'RAGING SEA SERPENT',    hp: 2200,  speed: 130, radius: 52, score: 1800,  accent: '#38bdf8' }, // Gyarados
+  6:  { id: 149, title: 'SKY STORM JUGGERNAUT',  hp: 3800,  speed: 144, radius: 54, score: 3000,  accent: '#f59e0b' }, // Dragonite
+  9:  { id: 150, title: 'PSYCHIC SINGULARITY',   hp: 5800,  speed: 138, radius: 56, score: 4800,  accent: '#ec4899' }, // Mewtwo
+  12: { id: 248, title: 'SANDSTORM TITAN',       hp: 8200,  speed: 134, radius: 56, score: 6500,  accent: '#ca8a04' }, // Tyranitar
+  15: { id: 384, title: 'SKY HIGH EMPEROR',      hp: 11000, speed: 154, radius: 58, score: 8500,  accent: '#22c55e' }, // Rayquaza
+  18: { id: 487, title: 'DISTORTION SOVEREIGN',  hp: 14500, speed: 146, radius: 58, score: 11000, accent: '#a855f7' }, // Giratina
+  19: { id: 493, title: 'ALPHA CREATOR',         hp: 19000, speed: 152, radius: 60, score: 15000, accent: '#fbbf24' }, // Arceus
 };
 
 const WAVE_SPAWNS = {
@@ -698,7 +698,9 @@ export class PokeStrikeEngine {
 
     if (entry.isBoss) {
       const b = entry.bossInfo;
-      const bossHp = Math.round(b.hp * (this.wave > 9 ? 1 + (this.wave - 9) * 0.25 : 1));
+      const bossHp = this.wave > this.maxWaves
+        ? Math.round(b.hp * (1 + (this.wave - this.maxWaves) * 0.30))
+        : b.hp;
       const boss = {
         id: poke.id,
         poke,
@@ -715,15 +717,18 @@ export class PokeStrikeEngine {
         maxHp: bossHp,
         speed: b.speed,
         score: b.score,
-        contactDmg: 22,
+        contactDmg: 22 + Math.floor(this.wave * 0.9),
         facing: -1,
         hitFlash: 0,
-        attackTimer: 1.5,
+        attackTimer: 1.2,
         patternIndex: 0,
         spiralAngle: 0,
         chargeTimer: 0,
         chargeVx: 0,
         chargeVy: 0,
+        lungeTrailTimer: 0,
+        phase2: false,
+        bossWave: this.wave,
       };
       this.enemies.push(boss);
       this.activeBoss = boss;
@@ -1618,7 +1623,13 @@ export class PokeStrikeEngine {
 
   _damageEnemy(enemy, rawDmg, attackType, kbX, kbY, fromSkill = false) {
     const mult = getTypeEffectiveness(attackType, enemy.poke.types);
-    const dmg = Math.max(1, Math.round(rawDmg * mult));
+    let dmg = Math.max(1, Math.round(rawDmg * mult));
+    if (enemy.isBoss) {
+      // Boss armor against skill bursts + per-hit cap so bosses can't be insta-melted
+      if (fromSkill) dmg = Math.max(1, Math.round(dmg * 0.78));
+      const hitCap = Math.max(45, Math.round(enemy.maxHp * 0.08));
+      dmg = Math.min(dmg, hitCap);
+    }
     enemy.hp -= dmg;
     enemy.hitFlash = 0.1;
 
@@ -1938,8 +1949,9 @@ export class PokeStrikeEngine {
     const p = this.player;
     for (const e of this.enemies) {
       e.hitFlash = Math.max(0, e.hitFlash - dt);
-      e.paralyzeTimer = Math.max(0, (e.paralyzeTimer || 0) - dt);
-      const moveDt = e.paralyzeTimer > 0 ? dt * 0.3 : dt;
+      const ccDecay = e.isBoss ? dt * 2.2 : dt;
+      e.paralyzeTimer = Math.max(0, (e.paralyzeTimer || 0) - ccDecay);
+      const moveDt = e.paralyzeTimer > 0 ? dt * (e.isBoss ? 0.68 : 0.3) : dt;
       const dx = p.x - e.x;
       const dy = p.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
@@ -2038,65 +2050,116 @@ export class PokeStrikeEngine {
   _updateBossAI(b, dx, dy, dist, dt) {
     // Enter arena smoothly
     if (b.y < 110) {
-      b.y += 140 * dt;
+      b.y += 155 * dt;
       return;
     }
+
+    // Phase 2 Enrage at <= 55% HP: shockwave roar + escort minions + faster attacks
+    if (!b.phase2 && b.hp <= b.maxHp * 0.55) {
+      b.phase2 = true;
+      b.speed *= 1.22;
+      this.sound.playBossWarning();
+      this._addShake(11, 0.38);
+      this._addShockwave(b.x, b.y, 260, b.bossAccent || '#ef4444', 0.5, 6);
+      this._burstParticles(b.x, b.y, b.bossAccent || '#ef4444', 36, 260);
+      this._addFloatingText(b.x, b.y - b.radius - 16, '🔥 PHASE 2 ENRAGED!', '#fbbf24', 18);
+
+      // Summon 2-3 escort minions from current wave pool
+      const pool = WAVE_SPAWNS[b.bossWave || this.wave] || WAVE_SPAWNS[17];
+      const escortCount = (b.bossWave || this.wave) >= 12 ? 3 : 2;
+      for (let i = 0; i < escortCount; i++) {
+        const eid = pool[Math.floor(Math.random() * pool.length)];
+        this._spawnEnemy({ id: eid, isBoss: false });
+      }
+      b.attackTimer = 0.65;
+    }
+
+    const type = b.poke.types[0];
+    const shotDmg = 15 + Math.floor((b.bossWave || this.wave) * 0.45);
+    const cdScale = b.phase2 ? 0.72 : 1.0;
 
     if (b.chargeTimer > 0) {
       b.chargeTimer -= dt;
       b.x += b.chargeVx * dt;
       b.y += b.chargeVy * dt;
+      b.lungeTrailTimer -= dt;
+      if (b.lungeTrailTimer <= 0) {
+        b.lungeTrailTimer = b.phase2 ? 0.11 : 0.16;
+        const backAng = Math.atan2(-b.chargeVy, -b.chargeVx);
+        this._spawnEnemyShot(b.x, b.y, backAng + 0.55, 250, type, shotDmg);
+        this._spawnEnemyShot(b.x, b.y, backAng - 0.55, 250, type, shotDmg);
+      }
       return;
     }
 
     // Orbit/pursue player
-    if (dist > 220) {
+    if (dist > 210) {
       b.x += (dx / dist) * b.speed * dt;
       b.y += (dy / dist) * b.speed * dt;
     } else {
-      b.x += (-dy / dist) * b.speed * 0.7 * dt;
-      b.y += (dx / dist) * b.speed * 0.7 * dt;
+      b.x += (-dy / dist) * b.speed * 0.78 * dt;
+      b.y += (dx / dist) * b.speed * 0.78 * dt;
     }
 
     b.attackTimer -= dt;
     if (b.attackTimer <= 0) {
-      const pattern = b.patternIndex % 3;
+      const pattern = b.patternIndex % 4;
       b.patternIndex += 1;
       const aim = Math.atan2(dy, dx);
-      const type = b.poke.types[0];
+      const isTeleporter = b.id === 150 || b.id === 487 || b.id === 493;
 
       if (pattern === 0) {
-        // Radial Nova Ring
-        const count = b.id === 150 ? 16 : 12;
-        b.spiralAngle += 0.35;
+        // Staggered Spiral Nova Ring (double counter-ring in Phase 2)
+        const count = b.phase2 ? (isTeleporter ? 18 : 16) : (isTeleporter ? 14 : 12);
+        b.spiralAngle += 0.42;
         for (let i = 0; i < count; i++) {
           const ang = b.spiralAngle + (Math.PI * 2 * i) / count;
-          this._spawnEnemyShot(b.x, b.y, ang, 260, type, 14);
-        }
-        b.attackTimer = 1.6;
-      } else if (pattern === 1) {
-        // Aimed 5-way Elemental Spread
-        for (let k = -2; k <= 2; k++) {
-          this._spawnEnemyShot(b.x, b.y, aim + k * 0.18, 330, type, 15);
-        }
-        b.attackTimer = 1.35;
-      } else {
-        // Mewtwo teleports + ring; Gyarados/Dragonite lunge charge
-        if (b.id === 150) {
-          this._burstParticles(b.x, b.y, '#ec4899', 24, 220);
-          b.x = 120 + Math.random() * (this.width - 240);
-          b.y = 100 + Math.random() * (this.height - 200);
-          this._burstParticles(b.x, b.y, '#ec4899', 24, 220);
-          for (let i = 0; i < 10; i++) {
-            this._spawnEnemyShot(b.x, b.y, (Math.PI * 2 * i) / 10, 295, 'psychic', 15);
+          this._spawnEnemyShot(b.x, b.y, ang, b.phase2 ? 315 : 275, type, shotDmg);
+          if (b.phase2 && i % 2 === 0) {
+            this._spawnEnemyShot(b.x, b.y, ang + Math.PI / count, 235, type, shotDmg);
           }
-          b.attackTimer = 1.7;
-        } else {
-          b.chargeTimer = 0.52;
-          b.chargeVx = Math.cos(aim) * 430;
-          b.chargeVy = Math.sin(aim) * 430;
-          b.attackTimer = 1.85;
         }
+        b.attackTimer = 1.45 * cdScale;
+      } else if (pattern === 1) {
+        // Aimed Elemental Spread (5-way P1 -> 7-way faster P2)
+        const half = b.phase2 ? 3 : 2;
+        const step = b.phase2 ? 0.14 : 0.17;
+        const spd = b.phase2 ? 405 : 345;
+        for (let k = -half; k <= half; k++) {
+          this._spawnEnemyShot(b.x, b.y, aim + k * step, spd, type, shotDmg);
+        }
+        b.attackTimer = 1.2 * cdScale;
+      } else if (pattern === 2) {
+        // Signature Special: Teleport ambush (Mewtwo/Giratina/Arceus) or Trail-Dropping Lunge
+        if (isTeleporter) {
+          this._burstParticles(b.x, b.y, b.bossAccent || '#ec4899', 26, 220);
+          b.x = 110 + Math.random() * (this.width - 220);
+          b.y = 95 + Math.random() * (this.height - 190);
+          this._burstParticles(b.x, b.y, b.bossAccent || '#ec4899', 26, 220);
+          const ringN = b.phase2 ? 14 : 10;
+          const postAim = Math.atan2(this.player.y - b.y, this.player.x - b.x);
+          for (let i = 0; i < ringN; i++) {
+            this._spawnEnemyShot(b.x, b.y, postAim + (Math.PI * 2 * i) / ringN, b.phase2 ? 335 : 300, type, shotDmg);
+          }
+          b.attackTimer = 1.45 * cdScale;
+        } else {
+          b.chargeTimer = b.phase2 ? 0.56 : 0.50;
+          b.lungeTrailTimer = 0.08;
+          const lungeSpd = b.phase2 ? 535 : 465;
+          b.chargeVx = Math.cos(aim) * lungeSpd;
+          b.chargeVy = Math.sin(aim) * lungeSpd;
+          b.attackTimer = 1.5 * cdScale;
+        }
+      } else {
+        // Crossfire / Rotating Star Curtain (forces dash or weaving)
+        const arms = b.phase2 ? 8 : 6;
+        b.spiralAngle += 0.28;
+        for (let a = 0; a < arms; a++) {
+          const baseAng = b.spiralAngle + (Math.PI * 2 * a) / arms;
+          this._spawnEnemyShot(b.x, b.y, baseAng, 340, type, shotDmg);
+          this._spawnEnemyShot(b.x, b.y, baseAng + 0.08, 265, type, shotDmg);
+        }
+        b.attackTimer = 1.35 * cdScale;
       }
     }
   }
