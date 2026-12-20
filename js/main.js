@@ -78,6 +78,7 @@ const dom = {
   pauseModal: $('#pause-modal'),
   toggleShake: $('#toggle-shake'),
   toggleAutofireModal: $('#toggle-autofire-modal'),
+  toggleBgmModal: $('#toggle-bgm-modal'),
   toggleMuteModal: $('#toggle-mute-modal'),
   btnResume: $('#btn-resume'),
   btnRestart: $('#btn-restart'),
@@ -707,6 +708,7 @@ function openLearnSecondSkillModal(choices) {
 
 function showResult(isVictory, summary) {
   saveProgress(true);
+  sound.setBgmMode('menu');
   hideBanner();
   clearTimeout(giftOpenTimer);
   dom.bossBar.classList.add('hidden');
@@ -793,6 +795,8 @@ function startGame() {
 
   engine.setUnlockedHeroIds(Array.from(unlockedIds));
   engine.resize();
+  sound.unlock();
+  sound.setBgmMode('combat');
   engine.startRun(selectedHeroId);
 }
 
@@ -800,6 +804,9 @@ function syncAudioUI() {
   dom.btnMute.textContent = sound.muted ? 'MUTED' : 'SFX ON';
   dom.btnMute.classList.toggle('active', !sound.muted);
   dom.toggleMuteModal.checked = sound.muted;
+  if (dom.toggleBgmModal) {
+    dom.toggleBgmModal.checked = sound.bgmEnabled;
+  }
 }
 
 function syncAutoFireUI() {
@@ -813,12 +820,25 @@ async function init() {
   sound = new SoundEngine();
   loadProgressSync();
 
-  // Flush save right before page close/tab hide so points are never lost
+  // Flush save & pause/resume Christmas BGM cleanly on tab hide/show
   window.addEventListener('pagehide', () => saveProgress(true));
   window.addEventListener('beforeunload', () => saveProgress(true));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) saveProgress(true);
+    if (document.hidden) {
+      saveProgress(true);
+      sound.stopBgm();
+    } else if (!sound.muted && sound.bgmEnabled && sound.ctx) {
+      sound.unlock();
+      sound.startBgm();
+    }
   });
+
+  // Auto-start festive Christmas BGM on first user interaction (respecting browser autoplay rules)
+  const startMusicOnGesture = () => {
+    sound.unlock();
+  };
+  window.addEventListener('pointerdown', startMusicOnGesture, { once: true });
+  window.addEventListener('keydown', startMusicOnGesture, { once: true });
 
   const resp = await fetch('data/pokemon_data.json');
   const data = await resp.json();
@@ -1057,6 +1077,7 @@ async function init() {
 
   dom.btnQuit.addEventListener('click', () => {
     hideBanner();
+    sound.setBgmMode('menu');
     engine.returnToMenu();
     dom.pauseModal.classList.add('hidden');
     dom.hud.classList.add('hidden');
@@ -1075,6 +1096,12 @@ async function init() {
   dom.toggleAutofireModal.addEventListener('change', (e) => {
     engine.settings.autoFire = e.target.checked;
     syncAutoFireUI();
+  });
+
+  dom.toggleBgmModal?.addEventListener('change', (e) => {
+    sound.unlock();
+    sound.setBgmEnabled(e.target.checked);
+    syncAudioUI();
   });
 
   dom.toggleMuteModal.addEventListener('change', (e) => {

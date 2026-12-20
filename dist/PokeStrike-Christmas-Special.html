@@ -2333,6 +2333,10 @@ body.touch-mode .hud-vitals .sub-meters {
             <input id="toggle-autofire-modal" type="checkbox" checked />
           </label>
           <label class="setting-row">
+            <span>🎄 Christmas Music (BGM)</span>
+            <input id="toggle-bgm-modal" type="checkbox" checked />
+          </label>
+          <label class="setting-row">
             <span>Mute All Audio</span>
             <input id="toggle-mute-modal" type="checkbox" />
           </label>
@@ -2864,11 +2868,62 @@ const FALLBACK_UPGRADE = {
   },
 };
 
-// Web Audio API Synthesizer + Real Pokémon Cry Player
+// Web Audio API Synthesizer + Christmas BGM Sequencer + Real Pokémon Cry Player
+
+// Note frequency table (Hz)
+const NOTE = {
+  R: 0,
+  C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77,
+  C6: 1046.50,
+};
+
+// Festive Christmas Medley: Jingle Bells + We Wish You a Merry Christmas
+// Each step: [melodyNote, bassNote, beats]
+const CHRISTMAS_MEDLEY = [
+  // --- Jingle Bells (Part 1) ---
+  ['E5', 'C3', 1], ['E5', 'G3', 1], ['E5', 'C3', 2],
+  ['E5', 'C3', 1], ['E5', 'G3', 1], ['E5', 'C3', 2],
+  ['E5', 'C3', 1], ['G5', 'G3', 1], ['C5', 'C3', 1.5], ['D5', 'G3', 0.5],
+  ['E5', 'C3', 3], ['R',  'G3', 1],
+
+  ['F5', 'F3', 1], ['F5', 'C3', 1], ['F5', 'F3', 1.5], ['F5', 'C3', 0.5],
+  ['F5', 'C3', 1], ['E5', 'G3', 1], ['E5', 'C3', 1],   ['E5', 'G3', 0.5], ['E5', 'G3', 0.5],
+  ['E5', 'D3', 1], ['D5', 'A3', 1], ['D5', 'D3', 1],   ['E5', 'A3', 1],
+  ['D5', 'G3', 2], ['G5', 'G3', 2],
+
+  // --- Jingle Bells (Part 2) ---
+  ['E5', 'C3', 1], ['E5', 'G3', 1], ['E5', 'C3', 2],
+  ['E5', 'C3', 1], ['E5', 'G3', 1], ['E5', 'C3', 2],
+  ['E5', 'C3', 1], ['G5', 'G3', 1], ['C5', 'C3', 1.5], ['D5', 'G3', 0.5],
+  ['E5', 'C3', 3], ['R',  'G3', 1],
+
+  ['F5', 'F3', 1], ['F5', 'C3', 1], ['F5', 'F3', 1.5], ['F5', 'C3', 0.5],
+  ['F5', 'C3', 1], ['E5', 'G3', 1], ['E5', 'C3', 1],   ['E5', 'G3', 0.5], ['E5', 'G3', 0.5],
+  ['G5', 'G3', 1], ['G5', 'D3', 1], ['F5', 'G3', 1],   ['D5', 'B3', 1],
+  ['C5', 'C3', 3], ['R',  'G3', 1],
+
+  // --- We Wish You a Merry Christmas ---
+  ['G4', 'C3', 1], ['C5', 'C3', 1], ['C5', 'G3', 0.5], ['D5', 'G3', 0.5], ['C5', 'C3', 0.5], ['B4', 'C3', 0.5],
+  ['A4', 'F3', 1], ['A4', 'C3', 1], ['A4', 'F3', 1],   ['D5', 'D3', 1],
+  ['D5', 'G3', 0.5], ['E5', 'G3', 0.5], ['D5', 'D3', 0.5], ['C5', 'D3', 0.5], ['B4', 'G3', 1], ['G4', 'G3', 1],
+  ['G4', 'E3', 1], ['E5', 'E3', 1], ['E5', 'B3', 0.5], ['F5', 'B3', 0.5], ['E5', 'E3', 0.5], ['D5', 'E3', 0.5],
+  ['C5', 'A3', 1], ['A4', 'E3', 1], ['G4', 'G3', 0.5], ['G4', 'G3', 0.5],
+  ['A4', 'F3', 1], ['D5', 'G3', 1], ['B4', 'G3', 1], ['C5', 'C3', 3], ['R', 'G3', 1],
+];
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.bgmEnabled = true;
+    this.bgmPlaying = false;
+    this.bgmTimer = null;
+    this.bgmStep = 0;
+    this.bgmNextTime = 0;
+    this.bgmGain = null;
+    this.bgmMode = 'menu'; // 'menu' | 'combat'
+    this.sleighNoiseBuffer = null;
     this.cryCache = new Map();
     this.lastShootTime = 0;
     this.lastHitTime = 0;
@@ -2879,15 +2934,188 @@ class SoundEngine {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        this.bgmGain = this.ctx.createGain();
+        this.bgmGain.gain.setValueAtTime(this._targetBgmVolume(), this.ctx.currentTime);
+        this.bgmGain.connect(this.ctx.destination);
+        this._buildSleighNoiseBuffer();
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (this.bgmEnabled && !this.muted && !this.bgmPlaying) {
+      this.startBgm();
+    }
+  }
+
+  _buildSleighNoiseBuffer() {
+    if (!this.ctx) return;
+    const sampleRate = this.ctx.sampleRate;
+    const len = Math.floor(sampleRate * 0.06);
+    const buf = this.ctx.createBuffer(1, len, sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, 2.2);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    this.sleighNoiseBuffer = buf;
+  }
+
+  _targetBgmVolume() {
+    if (this.muted || !this.bgmEnabled) return 0.0001;
+    return this.bgmMode === 'combat' ? 0.55 : 0.42;
+  }
+
+  _syncBgmGain() {
+    if (!this.ctx || !this.bgmGain) return;
+    try {
+      const now = this.ctx.currentTime;
+      this.bgmGain.gain.cancelScheduledValues(now);
+      this.bgmGain.gain.setTargetAtTime(this._targetBgmVolume(), now, 0.08);
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  setBgmMode(mode) {
+    this.bgmMode = mode === 'combat' ? 'combat' : 'menu';
+    this._syncBgmGain();
+  }
+
+  setBgmEnabled(enabled) {
+    this.bgmEnabled = !!enabled;
+    this._syncBgmGain();
+    if (this.bgmEnabled && !this.muted && this.ctx && !this.bgmPlaying) {
+      this.startBgm();
+    } else if (!this.bgmEnabled) {
+      this.stopBgm();
+    }
+  }
+
+  startBgm() {
+    if (!this.ctx || this.bgmPlaying || !this.bgmEnabled) return;
+    this.bgmPlaying = true;
+    this.bgmNextTime = this.ctx.currentTime + 0.06;
+    this._syncBgmGain();
+    this._scheduleBgmLoop();
+  }
+
+  stopBgm() {
+    this.bgmPlaying = false;
+    if (this.bgmTimer) {
+      clearTimeout(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+
+  _scheduleBgmLoop() {
+    if (!this.bgmPlaying || !this.ctx) return;
+    const beatSec = this.bgmMode === 'combat' ? 0.24 : 0.28; // Upbeat festive tempo in combat, cozy in menu
+    const lookAhead = 0.22;
+
+    while (this.bgmNextTime < this.ctx.currentTime + lookAhead) {
+      const [melKey, bassKey, beats] = CHRISTMAS_MEDLEY[this.bgmStep];
+      const dur = beats * beatSec;
+      const t = this.bgmNextTime;
+
+      if (!this.muted && this.bgmEnabled && this.ctx.state === 'running') {
+        const melFreq = NOTE[melKey] || 0;
+        const bassFreq = NOTE[bassKey] || 0;
+        if (melFreq > 0) this._scheduleBellLead(melFreq, t, dur);
+        if (bassFreq > 0) this._scheduleWarmBass(bassFreq, t, dur);
+        // Light festive sleigh-bell jingle on downbeats
+        if (beats >= 1) this._scheduleSleighBell(t);
+      }
+
+      this.bgmNextTime += dur;
+      this.bgmStep = (this.bgmStep + 1) % CHRISTMAS_MEDLEY.length;
+    }
+
+    this.bgmTimer = setTimeout(() => this._scheduleBgmLoop(), 75);
+  }
+
+  _scheduleBellLead(freq, startTime, dur) {
+    try {
+      // Sparkling Christmas celesta / glockenspiel lead (fundamental + soft octave shimmer)
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc1.type = 'triangle';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, startTime);
+      osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+      const g2 = this.ctx.createGain();
+      g2.gain.setValueAtTime(0.22, startTime);
+
+      g.gain.setValueAtTime(0.001, startTime);
+      g.gain.linearRampToValueAtTime(0.095, startTime + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.001, startTime + Math.min(dur * 0.96, 0.52));
+
+      osc1.connect(g);
+      osc2.connect(g2);
+      g2.connect(g);
+      g.connect(this.bgmGain);
+
+      const stopAt = startTime + Math.min(dur, 0.56);
+      osc1.start(startTime);
+      osc2.start(startTime);
+      osc1.stop(stopAt);
+      osc2.stop(stopAt);
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  _scheduleWarmBass(freq, startTime, dur) {
+    try {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      g.gain.setValueAtTime(0.001, startTime);
+      g.gain.linearRampToValueAtTime(0.08, startTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, startTime + Math.min(dur * 0.92, 0.48));
+
+      osc.connect(g);
+      g.connect(this.bgmGain);
+      osc.start(startTime);
+      osc.stop(startTime + Math.min(dur, 0.5));
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  _scheduleSleighBell(startTime) {
+    if (!this.sleighNoiseBuffer) return;
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.sleighNoiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(6800, startTime);
+      bp.Q.setValueAtTime(3.2, startTime);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.045, startTime);
+      g.gain.exponentialRampToValueAtTime(0.001, startTime + 0.055);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.bgmGain);
+      src.start(startTime);
+      src.stop(startTime + 0.06);
+    } catch {
+      // Safe fallback
+    }
   }
 
   setMuted(muted) {
     this.muted = !!muted;
+    this._syncBgmGain();
+    if (!this.muted && this.bgmEnabled && this.ctx && !this.bgmPlaying) {
+      this.startBgm();
+    }
   }
 
   playCry(cryUrl, volume = 0.42) {
@@ -6767,6 +6995,7 @@ const dom = {
   pauseModal: $('#pause-modal'),
   toggleShake: $('#toggle-shake'),
   toggleAutofireModal: $('#toggle-autofire-modal'),
+  toggleBgmModal: $('#toggle-bgm-modal'),
   toggleMuteModal: $('#toggle-mute-modal'),
   btnResume: $('#btn-resume'),
   btnRestart: $('#btn-restart'),
@@ -7396,6 +7625,7 @@ function openLearnSecondSkillModal(choices) {
 
 function showResult(isVictory, summary) {
   saveProgress(true);
+  sound.setBgmMode('menu');
   hideBanner();
   clearTimeout(giftOpenTimer);
   dom.bossBar.classList.add('hidden');
@@ -7482,6 +7712,8 @@ function startGame() {
 
   engine.setUnlockedHeroIds(Array.from(unlockedIds));
   engine.resize();
+  sound.unlock();
+  sound.setBgmMode('combat');
   engine.startRun(selectedHeroId);
 }
 
@@ -7489,6 +7721,9 @@ function syncAudioUI() {
   dom.btnMute.textContent = sound.muted ? 'MUTED' : 'SFX ON';
   dom.btnMute.classList.toggle('active', !sound.muted);
   dom.toggleMuteModal.checked = sound.muted;
+  if (dom.toggleBgmModal) {
+    dom.toggleBgmModal.checked = sound.bgmEnabled;
+  }
 }
 
 function syncAutoFireUI() {
@@ -7502,12 +7737,25 @@ async function init() {
   sound = new SoundEngine();
   loadProgressSync();
 
-  // Flush save right before page close/tab hide so points are never lost
+  // Flush save & pause/resume Christmas BGM cleanly on tab hide/show
   window.addEventListener('pagehide', () => saveProgress(true));
   window.addEventListener('beforeunload', () => saveProgress(true));
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) saveProgress(true);
+    if (document.hidden) {
+      saveProgress(true);
+      sound.stopBgm();
+    } else if (!sound.muted && sound.bgmEnabled && sound.ctx) {
+      sound.unlock();
+      sound.startBgm();
+    }
   });
+
+  // Auto-start festive Christmas BGM on first user interaction (respecting browser autoplay rules)
+  const startMusicOnGesture = () => {
+    sound.unlock();
+  };
+  window.addEventListener('pointerdown', startMusicOnGesture, { once: true });
+  window.addEventListener('keydown', startMusicOnGesture, { once: true });
 
   const data = window.__EMBEDDED_POKEMON_DATA__;
 
@@ -7745,6 +7993,7 @@ async function init() {
 
   dom.btnQuit.addEventListener('click', () => {
     hideBanner();
+    sound.setBgmMode('menu');
     engine.returnToMenu();
     dom.pauseModal.classList.add('hidden');
     dom.hud.classList.add('hidden');
@@ -7763,6 +8012,12 @@ async function init() {
   dom.toggleAutofireModal.addEventListener('change', (e) => {
     engine.settings.autoFire = e.target.checked;
     syncAutoFireUI();
+  });
+
+  dom.toggleBgmModal?.addEventListener('change', (e) => {
+    sound.unlock();
+    sound.setBgmEnabled(e.target.checked);
+    syncAudioUI();
   });
 
   dom.toggleMuteModal.addEventListener('change', (e) => {
