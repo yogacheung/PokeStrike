@@ -1708,6 +1708,18 @@ kbd {
   .upgrade-cards {
     grid-template-columns: 1fr;
   }
+  .action-dock {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .boss-bar {
+    bottom: auto;
+    top: calc(max(12px, env(safe-area-inset-top)) + 98px);
+  }
+  .wave-banner {
+    top: calc(max(12px, env(safe-area-inset-top)) + 168px);
+  }
 }
 
 @media (max-width: 640px) {
@@ -2057,7 +2069,7 @@ kbd {
   }
   .boss-bar {
     bottom: auto;
-    top: calc(max(6px, env(safe-area-inset-top)) + 58px);
+    top: calc(max(6px, env(safe-area-inset-top)) + 74px);
     width: min(340px, 46vw);
     padding: 5px 10px;
   }
@@ -2068,7 +2080,7 @@ kbd {
     display: none;
   }
   .wave-banner {
-    top: calc(max(6px, env(safe-area-inset-top)) + 106px);
+    top: calc(max(6px, env(safe-area-inset-top)) + 128px);
     padding: 6px 16px;
   }
   .party-dock {
