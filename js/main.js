@@ -32,6 +32,8 @@ const dom = {
   startBtn: $('#start-btn'),
   hud: $('#hud'),
   hudHeroImg: $('#hud-hero-img'),
+  hudTrainerRow: $('#hud-trainer-row'),
+  hudTrainerName: $('#hud-trainer-name'),
   hudHeroName: $('#hud-hero-name'),
   hudHpFill: $('#hud-hp-fill'),
   hudHpText: $('#hud-hp-text'),
@@ -123,16 +125,26 @@ function getReceiverName() {
 }
 
 function updateGiftForPill() {
-  if (!dom.giftForPill) return;
   const activeName = getUrlReceiverName() || savedPlayerName;
-  if (activeName) {
-    dom.giftForPill.textContent = `🎁 Christmas Gift for ${activeName}`;
-    dom.giftForPill.title = getUrlReceiverName()
-      ? `Personalized for ${activeName}`
-      : 'Click to change your name';
-    dom.giftForPill.classList.remove('hidden');
-  } else {
-    dom.giftForPill.classList.add('hidden');
+  if (dom.giftForPill) {
+    if (activeName) {
+      dom.giftForPill.textContent = `🎁 Christmas Gift for ${activeName}`;
+      dom.giftForPill.title = getUrlReceiverName()
+        ? `Personalized for ${activeName}`
+        : 'Click to change your name';
+      dom.giftForPill.classList.remove('hidden');
+    } else {
+      dom.giftForPill.classList.add('hidden');
+    }
+  }
+  if (dom.hudTrainerRow && dom.hudTrainerName) {
+    if (activeName) {
+      dom.hudTrainerName.textContent = activeName;
+      dom.hudTrainerRow.classList.remove('hidden');
+    } else {
+      dom.hudTrainerName.textContent = '';
+      dom.hudTrainerRow.classList.add('hidden');
+    }
   }
 }
 
@@ -558,10 +570,11 @@ function updateHud(data) {
   dom.hudHpText.textContent = `${data.hp} / ${data.maxHp}`;
 
   dom.hudUltFill.style.width = `${data.ult}%`;
-  const skillLabel = data.skillName ? `${data.skillIcon || '★'} ${data.skillName.toUpperCase()}` : 'SPECIAL';
+  const skillIcon = data.skillIcon || '★';
+  const skillLabel = data.skillName ? `${skillIcon} ${data.skillName.toUpperCase()}` : 'SPECIAL';
   dom.hudUltText.textContent = data.ult >= 100
-    ? `${skillLabel} READY [Q]`
-    : `${skillLabel} ${data.ult}%`;
+    ? `${skillIcon} SPECIAL READY [Q]`
+    : `${skillIcon} SPECIAL ${data.ult}%`;
   dom.hudUltFill.parentElement.classList.toggle('ult-ready', data.ult >= 100);
 
   // Sync Skill 1 Dock [Q]

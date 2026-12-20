@@ -15,19 +15,25 @@
 
     <!-- Active Combat HUD (<= 4 glanceable clusters) -->
     <header id="hud" class="hud hidden">
-      <!-- Cluster 1: Hero Vitals, Ult & Dash -->
+      <!-- Cluster 1: Hero Vitals, Trainer Name, Ult & Dash -->
       <section class="hud-cluster hud-vitals">
-        <img id="hud-hero-img" class="hud-avatar" alt="Active Pokémon" />
+        <div class="hud-avatar-wrap">
+          <img id="hud-hero-img" class="hud-avatar" alt="Active Pokémon" />
+        </div>
         <div class="vitals-bars">
+          <div id="hud-trainer-row" class="hud-trainer-row hidden">
+            <span class="trainer-tag">🎄 TRAINER</span>
+            <span id="hud-trainer-name" class="trainer-name"></span>
+          </div>
           <div class="vitals-top">
             <span id="hud-hero-name" class="hud-name">PIKACHU</span>
             <span id="hud-hp-text" class="hud-mono">115 / 115</span>
           </div>
           <div class="meter hp-meter"><div id="hud-hp-fill" class="meter-fill"></div></div>
           <div class="sub-meters">
-            <div class="meter ult-meter" title="Ultimate [Q or Right-Click]">
+            <div class="meter ult-meter" title="Special Skill [Q or Right-Click]">
               <div id="hud-ult-fill" class="meter-fill"></div>
-              <span id="hud-ult-text" class="meter-label">25%</span>
+              <span id="hud-ult-text" class="meter-label">⚡ SPECIAL 25%</span>
             </div>
             <div class="meter dash-meter" title="Dash [Space or Shift]">
               <div id="hud-dash-fill" class="meter-fill"></div>
