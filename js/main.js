@@ -2,7 +2,7 @@
 
 import { SoundEngine } from './audio.js';
 import { PokeStrikeEngine } from './engine.js';
-import { STARTER_IDS, getHeroKit, getTypeColor, getUnlockCost } from './types.js';
+import { STARTER_IDS, bindImageFallback, getHeroKit, getTypeColor, getUnlockCost } from './types.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -460,7 +460,7 @@ function renderHeroCards() {
         <div class="type-row">${createTypePills(poke.types)}</div>
       </div>
       <div class="hero-art-wrap">
-        <img src="${poke.assets.artwork}" alt="${poke.name}" loading="lazy" class="hero-art" />
+        <img alt="${poke.name}" loading="lazy" class="hero-art" />
         ${isUnlocked ? '' : '<span class="lock-badge">🔒 LOCKED</span>'}
       </div>
       <div class="hero-name">${poke.name}</div>
@@ -484,6 +484,9 @@ function renderHeroCards() {
           : `<button type="button" class="unlock-card-btn" ${pokePoints < cost ? 'disabled' : ''}>UNLOCK · ⭐ ${cost} PTS</button>`
       }
     `;
+
+    const artImg = card.querySelector('.hero-art');
+    if (artImg) bindImageFallback(artImg, poke);
 
     if (isUnlocked) {
       card.addEventListener('click', () => {
@@ -543,9 +546,12 @@ function renderPartyDock(party) {
     btn.title = `${m.name} (${m.hp}/${m.maxHp} HP) — Click or press R to switch`;
     const hpPct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
     btn.innerHTML = `
-      <img src="${m.artwork}" alt="${m.name}" />
+      <img alt="${m.name}" />
       <div class="party-hp"><div style="width:${hpPct}%"></div></div>
     `;
+    const slotImg = btn.querySelector('img');
+    const slotPoke = pokemonMap.get(m.id);
+    if (slotImg && slotPoke) bindImageFallback(slotImg, slotPoke);
     btn.addEventListener('click', (e) => {
       e.currentTarget.blur();
       engine.switchPokemon(idx);
@@ -558,8 +564,10 @@ function updateHud(data) {
   if (data.heroName) {
     dom.hudHeroName.textContent = data.heroName.toUpperCase();
   }
-  if (data.heroArtwork && dom.hudHeroImg.getAttribute('src') !== data.heroArtwork) {
-    dom.hudHeroImg.src = data.heroArtwork;
+  if (data.heroId && dom.hudHeroImg.dataset.heroId !== String(data.heroId)) {
+    dom.hudHeroImg.dataset.heroId = String(data.heroId);
+    const activePoke = pokemonMap.get(data.heroId);
+    if (activePoke) bindImageFallback(dom.hudHeroImg, activePoke);
   }
   if (data.heroColor) {
     dom.btnSkill.style.setProperty('--skill-color', data.heroColor);
@@ -625,7 +633,11 @@ function updateHud(data) {
   dom.hudWave.textContent = data.wave > data.maxWaves ? `ENDLESS ${data.wave}` : `WAVE ${data.wave}/${data.maxWaves}`;
   dom.hudRemaining.textContent = `${data.remaining} LEFT`;
   dom.hudScore.textContent = data.score.toLocaleString();
-  dom.hudCombo.textContent = data.combo >= 3 ? `${data.combo}x COMBO` : '';
+  if (data.boostTimer > 0) {
+    dom.hudCombo.textContent = `⚡ OVERDRIVE ${data.boostTimer}s`;
+  } else {
+    dom.hudCombo.textContent = data.combo >= 3 ? `${data.combo}x COMBO` : '';
+  }
 
   if (data.boss) {
     dom.bossBar.classList.remove('hidden');
@@ -649,8 +661,14 @@ function openUpgradeModal(clearedWave, choices) {
     btn.type = 'button';
     btn.className = 'upgrade-card';
     btn.style.setProperty('--up-color', up.color);
+    const levelLabel = up.maxStacks
+      ? `LV ${(up.currentStacks || 0) + 1}/${up.maxStacks}`
+      : (up.temporary ? 'TEMP BUFF' : 'BONUS');
     btn.innerHTML = `
-      <span class="up-badge" style="background:${up.color}">${up.badge}</span>
+      <div class="up-badge-row">
+        <span class="up-badge" style="background:${up.color}">${up.badge}</span>
+        <span class="up-level">${levelLabel}</span>
+      </div>
       <h3>${up.name}</h3>
       <p>${up.desc}</p>
     `;
@@ -695,9 +713,10 @@ function showResult(isVictory, summary) {
 
   const receiver = getReceiverName();
 
+  const ptsEarned = summary.pointsEarned ?? Math.max(1, Math.round((summary.score || 0) * 0.06));
   dom.resultStats.innerHTML = `
-    <div><span>RUN POINTS</span><strong>+${summary.score.toLocaleString()}</strong></div>
-    <div><span>DEFEATED</span><strong>${summary.kills}</strong></div>
+    <div><span>SCORE</span><strong>${summary.score.toLocaleString()}</strong></div>
+    <div><span>⭐ PTS EARNED</span><strong>+${ptsEarned.toLocaleString()}</strong></div>
     <div><span>WAVE</span><strong>${summary.wave}</strong></div>
   `;
 
@@ -768,7 +787,8 @@ function startGame() {
 
   const kit = getHeroKit(hero);
   dom.btnSkill.style.setProperty('--skill-color', getTypeColor(kit.attackType).main);
-  dom.hudHeroImg.src = hero.assets.artwork;
+  dom.hudHeroImg.dataset.heroId = String(hero.id);
+  bindImageFallback(dom.hudHeroImg, hero);
   dom.hudHeroName.textContent = hero.name.toUpperCase();
 
   engine.setUnlockedHeroIds(Array.from(unlockedIds));

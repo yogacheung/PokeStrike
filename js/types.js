@@ -301,28 +301,74 @@ export const SECOND_SKILL_POOL = [
   },
 ];
 
+export function getPokemonImageUrls(poke) {
+  if (!poke) return [];
+  const id = poke.id;
+  const raw = [
+    poke.assets?.artwork,
+    `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${id}.png`,
+    `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${id}.png`,
+    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`,
+    poke.assets?.sprite,
+    `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${id}.png`,
+    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`,
+  ];
+  const seen = new Set();
+  const out = [];
+  for (const url of raw) {
+    if (url && !seen.has(url)) {
+      seen.add(url);
+      out.push(url);
+    }
+  }
+  return out;
+}
+
+export function bindImageFallback(imgEl, poke) {
+  if (!imgEl || !poke) return imgEl;
+  const urls = getPokemonImageUrls(poke);
+  if (urls.length === 0) return imgEl;
+  let idx = 0;
+  imgEl.referrerPolicy = 'no-referrer';
+  imgEl.onerror = () => {
+    idx += 1;
+    if (idx < urls.length) {
+      imgEl.src = urls[idx];
+    } else {
+      imgEl.onerror = null;
+    }
+  };
+  if (imgEl.getAttribute('src') !== urls[0]) {
+    imgEl.src = urls[0];
+  }
+  return imgEl;
+}
+
 export const UPGRADE_POOL = [
   {
     id: 'choice-specs',
     name: 'Choice Specs',
     badge: 'OFFENSE',
     color: '#f97316',
-    desc: '+28% Attack Damage on all elemental shots.',
-    apply: (p) => { p.damageBonus += 0.28; },
+    maxStacks: 5,
+    desc: '+24% Attack Damage on all elemental shots.',
+    apply: (p) => { p.damageBonus += 0.24; },
   },
   {
     id: 'quick-claw',
     name: 'Quick Claw',
     badge: 'SPEED',
     color: '#facc15',
-    desc: '+22% Fire Rate for faster elemental volleys.',
-    apply: (p) => { p.fireRateMult *= 1.22; },
+    maxStacks: 4,
+    desc: '+18% Fire Rate for faster elemental volleys.',
+    apply: (p) => { p.fireRateMult *= 1.18; },
   },
   {
     id: 'scope-lens',
     name: 'Scope Lens',
     badge: 'MULTISHOT',
     color: '#38bdf8',
+    maxStacks: 3,
     desc: '+1 Extra Projectile per shot & tighter focus.',
     apply: (p) => { p.extraProjectiles += 1; },
   },
@@ -331,10 +377,11 @@ export const UPGRADE_POOL = [
     name: 'Choice Scarf',
     badge: 'MOBILITY',
     color: '#a855f7',
-    desc: '+14% Move Speed & -18% Dash Cooldown.',
+    maxStacks: 4,
+    desc: '+12% Move Speed & -15% Dash Cooldown.',
     apply: (p) => {
-      p.moveSpeed *= 1.14;
-      p.dashCooldown *= 0.82;
+      p.moveSpeed *= 1.12;
+      p.dashCooldown = Math.max(0.65, p.dashCooldown * 0.85);
     },
   },
   {
@@ -342,10 +389,11 @@ export const UPGRADE_POOL = [
     name: 'Leftovers',
     badge: 'SURVIVAL',
     color: '#22c55e',
-    desc: '+30 Max HP and immediately restore 45 HP.',
+    maxStacks: 5,
+    desc: '+35 Max HP and immediately restore 50 HP.',
     apply: (p) => {
-      p.maxHp += 30;
-      p.hp = Math.min(p.maxHp, p.hp + 45);
+      p.maxHp += 35;
+      p.hp = Math.min(p.maxHp, p.hp + 50);
     },
   },
   {
@@ -353,9 +401,11 @@ export const UPGRADE_POOL = [
     name: 'Assault Vest',
     badge: 'DEFENSE',
     color: '#6366f1',
-    desc: '+15% Damage Reduction & restore 25 HP.',
+    maxStacks: 4,
+    isAvailable: (p) => p.armor < 0.55,
+    desc: '+14% Damage Reduction (max 56%) & restore 25 HP.',
     apply: (p) => {
-      p.armor = Math.min(0.55, p.armor + 0.15);
+      p.armor = Math.min(0.56, p.armor + 0.14);
       p.hp = Math.min(p.maxHp, p.hp + 25);
     },
   },
@@ -364,9 +414,10 @@ export const UPGRADE_POOL = [
     name: 'Power Herb',
     badge: 'SKILL',
     color: '#ec4899',
-    desc: '+40% Skill Charge Rate & +30% instant charge.',
+    maxStacks: 4,
+    desc: '+35% Skill Charge Rate & +30% instant charge.',
     apply: (p) => {
-      p.ultChargeMult *= 1.4;
+      p.ultChargeMult *= 1.35;
       p.ult = Math.min(100, p.ult + 30);
     },
   },
@@ -375,10 +426,38 @@ export const UPGRADE_POOL = [
     name: 'Razor Fang',
     badge: 'PIERCE',
     color: '#ef4444',
-    desc: '+1 Projectile Pierce & +20% Projectile Velocity.',
+    maxStacks: 3,
+    desc: '+1 Projectile Pierce & +18% Projectile Velocity.',
     apply: (p) => {
       p.bonusPierce += 1;
-      p.projSpeedMult *= 1.2;
+      p.projSpeedMult *= 1.18;
+    },
+  },
+  {
+    id: 'overdrive-candy',
+    name: 'Star Candy Overdrive',
+    badge: 'TEMP BUFF',
+    color: '#fbbf24',
+    temporary: true,
+    isAvailable: (p) => (p.boostTimer || 0) <= 0,
+    desc: '25s Overdrive (+45% Fire Rate & +15% Speed) + 100% Skill Charge. Re-appears after expiring!',
+    apply: (p) => {
+      p.boostTimer = 25.0;
+      p.ult = 100;
     },
   },
 ];
+
+export const FALLBACK_UPGRADE = {
+  id: 'golden-berry',
+  name: 'Golden Razz Berry',
+  badge: 'MASTER',
+  color: '#fbbf24',
+  temporary: true,
+  desc: 'Full HP Restore + 100% Skill Charge + 15s Overdrive!',
+  apply: (p) => {
+    p.hp = p.maxHp;
+    p.ult = 100;
+    p.boostTimer = Math.max(p.boostTimer || 0, 15.0);
+  },
+};

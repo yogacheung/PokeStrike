@@ -1,10 +1,12 @@
 // PokéStrike: Elemental Arena — Core 60 FPS Canvas Shooting Engine
 
 import {
+  FALLBACK_UPGRADE,
   HERO_KITS,
   SECOND_SKILL_POOL,
   STARTER_IDS,
   UPGRADE_POOL,
+  bindImageFallback,
   getHeroKit,
   getTypeColor,
   getTypeEffectiveness,
@@ -26,13 +28,13 @@ const ENEMY_BEHAVIOR = {
 };
 
 const BOSS_CONFIG = {
-  3:  { id: 130, title: 'RAGING SEA SERPENT',    hp: 2200,  speed: 130, radius: 52, score: 1800,  accent: '#38bdf8' }, // Gyarados
-  6:  { id: 149, title: 'SKY STORM JUGGERNAUT',  hp: 3800,  speed: 144, radius: 54, score: 3000,  accent: '#f59e0b' }, // Dragonite
-  9:  { id: 150, title: 'PSYCHIC SINGULARITY',   hp: 5800,  speed: 138, radius: 56, score: 4800,  accent: '#ec4899' }, // Mewtwo
-  12: { id: 248, title: 'SANDSTORM TITAN',       hp: 8200,  speed: 134, radius: 56, score: 6500,  accent: '#ca8a04' }, // Tyranitar
-  15: { id: 384, title: 'SKY HIGH EMPEROR',      hp: 11000, speed: 154, radius: 58, score: 8500,  accent: '#22c55e' }, // Rayquaza
-  18: { id: 487, title: 'DISTORTION SOVEREIGN',  hp: 14500, speed: 146, radius: 58, score: 11000, accent: '#a855f7' }, // Giratina
-  19: { id: 493, title: 'ALPHA CREATOR',         hp: 19000, speed: 152, radius: 60, score: 15000, accent: '#fbbf24' }, // Arceus
+  3:  { id: 130, title: 'RAGING SEA SERPENT',    hp: 3600,  speed: 134, radius: 52, score: 1800,  accent: '#38bdf8' }, // Gyarados
+  6:  { id: 149, title: 'SKY STORM JUGGERNAUT',  hp: 6800,  speed: 148, radius: 54, score: 3000,  accent: '#f59e0b' }, // Dragonite
+  9:  { id: 150, title: 'PSYCHIC SINGULARITY',   hp: 11000, speed: 142, radius: 56, score: 4800,  accent: '#ec4899' }, // Mewtwo
+  12: { id: 248, title: 'SANDSTORM TITAN',       hp: 16500, speed: 138, radius: 56, score: 6500,  accent: '#ca8a04' }, // Tyranitar
+  15: { id: 384, title: 'SKY HIGH EMPEROR',      hp: 23500, speed: 158, radius: 58, score: 8500,  accent: '#22c55e' }, // Rayquaza
+  18: { id: 487, title: 'DISTORTION SOVEREIGN',  hp: 32000, speed: 150, radius: 58, score: 11000, accent: '#a855f7' }, // Giratina
+  19: { id: 493, title: 'ALPHA CREATOR',         hp: 44000, speed: 156, radius: 60, score: 15000, accent: '#fbbf24' }, // Arceus
 };
 
 const WAVE_SPAWNS = {
@@ -160,7 +162,7 @@ export class PokeStrikeEngine {
       const poke = this.pokemonMap.get(id);
       if (!poke) return null;
       img = new Image();
-      img.src = poke.assets.artwork || poke.assets.sprite;
+      bindImageFallback(img, poke);
       this.images.set(id, img);
     }
     return img;
@@ -462,6 +464,7 @@ export class PokeStrikeEngine {
     this.lightningArcs = [];
     this.afterimages = [];
     this.skillEffects = [];
+    this.bossHazards = [];
     this.shockwaves = [];
     this.skillFlash = { alpha: 0, color: '#fbbf24' };
     this.snowflakes = [];
@@ -470,6 +473,8 @@ export class PokeStrikeEngine {
     this.wave = 1;
     this.endless = false;
     this.score = 0;
+    this.pointsEarned = 0;
+    this.upgradeStacks = {};
     this.kills = 0;
     this.combo = 0;
     this.comboTimer = 0;
@@ -534,18 +539,25 @@ export class PokeStrikeEngine {
     this.ally = null;
     this.allyCooldown = 0;
     this.skillEffects = [];
+    this.bossHazards = [];
     this.shockwaves = [];
     this.skillFlash.alpha = 0;
     this.callbacks.onBossChange?.(null);
   }
 
   applyUpgrade(upgradeId) {
-    const up = UPGRADE_POOL.find((u) => u.id === upgradeId);
+    const up = upgradeId === FALLBACK_UPGRADE.id
+      ? FALLBACK_UPGRADE
+      : UPGRADE_POOL.find((u) => u.id === upgradeId);
     if (up && this.player && this.runMods) {
       const prevMaxHp = this.player.maxHp;
       const prevMove = this.player.moveSpeed;
       const prevDash = this.player.dashCooldown;
       up.apply(this.player);
+
+      if (!up.temporary) {
+        this.upgradeStacks[up.id] = (this.upgradeStacks[up.id] || 0) + 1;
+      }
 
       // Persist run-wide modifiers so all current & captured party Pokémon share upgrades
       this.runMods.damageBonus = this.player.damageBonus;
@@ -639,11 +651,25 @@ export class PokeStrikeEngine {
   }
 
   getUpgradeChoices() {
-    const pool = [...UPGRADE_POOL];
+    const p = this.player;
+    const eligible = UPGRADE_POOL.filter((u) => {
+      const stacks = this.upgradeStacks[u.id] || 0;
+      if (u.maxStacks && stacks >= u.maxStacks) return false;
+      if (typeof u.isAvailable === 'function' && p && !u.isAvailable(p, stacks)) return false;
+      return true;
+    }).map((u) => ({
+      ...u,
+      currentStacks: this.upgradeStacks[u.id] || 0,
+    }));
+
+    const pool = [...eligible];
     const picks = [];
     while (picks.length < 3 && pool.length > 0) {
       const idx = Math.floor(Math.random() * pool.length);
       picks.push(pool.splice(idx, 1)[0]);
+    }
+    if (picks.length === 0) {
+      picks.push({ ...FALLBACK_UPGRADE, currentStacks: 0 });
     }
     return picks;
   }
@@ -728,6 +754,9 @@ export class PokeStrikeEngine {
         chargeVy: 0,
         lungeTrailTimer: 0,
         phase2: false,
+        invulnTimer: 0,
+        dpsWindowDmg: 0,
+        dpsWindowTimer: 1.0,
         bossWave: this.wave,
       };
       this.enemies.push(boss);
@@ -1330,6 +1359,7 @@ export class PokeStrikeEngine {
     this._updateAlly(dt);
     this._updateSkillEffects(dt);
     this._updateEnemies(dt);
+    this._updateBossHazards(dt);
     this._updateEnemyProjectiles(dt);
     this._updatePickups(dt);
     this._updateEffects(dt);
@@ -1339,6 +1369,7 @@ export class PokeStrikeEngine {
       this._clearInputs();
       this.sound.playWaveClear();
       this.enemyProjectiles = [];
+      this.bossHazards = [];
       if (this.wave === 10 && !this.secondSkill) {
         this.state = 'upgrade';
         this.callbacks.onLearnSecondSkill?.(this.getSecondSkillChoices());
@@ -1346,6 +1377,7 @@ export class PokeStrikeEngine {
         this.state = 'victory';
         this.callbacks.onVictory?.({
           score: this.score,
+          pointsEarned: this.pointsEarned,
           kills: this.kills,
           wave: this.wave,
           hero: p.poke,
@@ -1622,13 +1654,25 @@ export class PokeStrikeEngine {
   }
 
   _damageEnemy(enemy, rawDmg, attackType, kbX, kbY, fromSkill = false) {
+    if (enemy.isBoss && (enemy.invulnTimer || 0) > 0) {
+      this._addFloatingText(enemy.x, enemy.y - enemy.radius, 'SHIELDED', '#fbbf24', 11);
+      return;
+    }
     const mult = getTypeEffectiveness(attackType, enemy.poke.types);
     let dmg = Math.max(1, Math.round(rawDmg * mult));
     if (enemy.isBoss) {
-      // Boss armor against skill bursts + per-hit cap so bosses can't be insta-melted
-      if (fromSkill) dmg = Math.max(1, Math.round(dmg * 0.78));
-      const hitCap = Math.max(45, Math.round(enemy.maxHp * 0.08));
+      // Wave-scaled boss armor (25% at W3 -> 50% at W19) + skill burst damping
+      const waveArmor = Math.min(0.50, 0.20 + (enemy.bossWave || this.wave) * 0.016);
+      dmg = Math.max(1, Math.round(dmg * (1 - waveArmor)));
+      if (fromSkill) dmg = Math.max(1, Math.round(dmg * 0.72));
+      // Per-hit cap (6% maxHp) + per-second DPS soft-cap (10% maxHp/sec) prevents instant boss melt
+      const hitCap = Math.max(40, Math.round(enemy.maxHp * 0.06));
       dmg = Math.min(dmg, hitCap);
+      const secCap = enemy.maxHp * 0.10;
+      if ((enemy.dpsWindowDmg || 0) >= secCap) {
+        dmg = Math.max(1, Math.round(dmg * 0.22));
+      }
+      enemy.dpsWindowDmg = (enemy.dpsWindowDmg || 0) + dmg;
     }
     enemy.hp -= dmg;
     enemy.hitFlash = 0.1;
@@ -1667,7 +1711,10 @@ export class PokeStrikeEngine {
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      this.callbacks.onPointsEarned?.(earned);
+      // Long-term PokePoints progression (~15x slower than arcade score so unlocking 1,025 Pokémon is rewarding)
+      const pts = Math.max(1, Math.round(earned * 0.06));
+      this.pointsEarned += pts;
+      this.callbacks.onPointsEarned?.(pts);
 
       if (this.player && !fromSkill) {
         this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 35 : 7) * this.player.ultChargeMult);
@@ -2048,30 +2095,39 @@ export class PokeStrikeEngine {
   }
 
   _updateBossAI(b, dx, dy, dist, dt) {
+    // Tick boss shield & 1-second DPS soft-cap window
+    if (b.invulnTimer > 0) b.invulnTimer = Math.max(0, b.invulnTimer - dt);
+    b.dpsWindowTimer = (b.dpsWindowTimer ?? 1.0) - dt;
+    if (b.dpsWindowTimer <= 0) {
+      b.dpsWindowTimer = 1.0;
+      b.dpsWindowDmg = 0;
+    }
+
     // Enter arena smoothly
     if (b.y < 110) {
       b.y += 155 * dt;
       return;
     }
 
-    // Phase 2 Enrage at <= 55% HP: shockwave roar + escort minions + faster attacks
+    // Phase 2 Enrage at <= 55% HP: brief Aegis roar shield + escort minions + faster attacks
     if (!b.phase2 && b.hp <= b.maxHp * 0.55) {
       b.phase2 = true;
-      b.speed *= 1.22;
+      b.invulnTimer = 1.1;
+      b.speed *= 1.24;
+      this.projectiles = [];
       this.sound.playBossWarning();
-      this._addShake(11, 0.38);
-      this._addShockwave(b.x, b.y, 260, b.bossAccent || '#ef4444', 0.5, 6);
+      this._addShake(12, 0.42);
+      this._addShockwave(b.x, b.y, 280, b.bossAccent || '#ef4444', 0.55, 7);
       this._burstParticles(b.x, b.y, b.bossAccent || '#ef4444', 36, 260);
       this._addFloatingText(b.x, b.y - b.radius - 16, '🔥 PHASE 2 ENRAGED!', '#fbbf24', 18);
 
-      // Summon 2-3 escort minions from current wave pool
+      // Summon 3 escort minions from current wave pool
       const pool = WAVE_SPAWNS[b.bossWave || this.wave] || WAVE_SPAWNS[17];
-      const escortCount = (b.bossWave || this.wave) >= 12 ? 3 : 2;
-      for (let i = 0; i < escortCount; i++) {
+      for (let i = 0; i < 3; i++) {
         const eid = pool[Math.floor(Math.random() * pool.length)];
         this._spawnEnemy({ id: eid, isBoss: false });
       }
-      b.attackTimer = 0.65;
+      b.attackTimer = 0.7;
     }
 
     const type = b.poke.types[0];
@@ -2151,7 +2207,7 @@ export class PokeStrikeEngine {
           b.attackTimer = 1.5 * cdScale;
         }
       } else {
-        // Crossfire / Rotating Star Curtain (forces dash or weaving)
+        // Crossfire / Rotating Star Curtain + Telegraphed Ground Hazard Strikes
         const arms = b.phase2 ? 8 : 6;
         b.spiralAngle += 0.28;
         for (let a = 0; a < arms; a++) {
@@ -2159,8 +2215,64 @@ export class PokeStrikeEngine {
           this._spawnEnemyShot(b.x, b.y, baseAng, 340, type, shotDmg);
           this._spawnEnemyShot(b.x, b.y, baseAng + 0.08, 265, type, shotDmg);
         }
+        // Spawn 2-3 telegraphed red hazard circles near the player
+        const hzCount = b.phase2 ? 3 : 2;
+        for (let h = 0; h < hzCount; h++) {
+          const ox = h === 0 ? 0 : (Math.random() - 0.5) * 210;
+          const oy = h === 0 ? 0 : (Math.random() - 0.5) * 210;
+          this.bossHazards.push({
+            x: Math.max(60, Math.min(this.width - 60, this.player.x + ox)),
+            y: Math.max(60, Math.min(this.height - 60, this.player.y + oy)),
+            radius: b.phase2 ? 64 : 54,
+            timer: b.phase2 ? 1.05 : 1.2,
+            maxTimer: b.phase2 ? 1.05 : 1.2,
+            damage: shotDmg + 8,
+            color: b.bossAccent || '#ef4444',
+          });
+        }
         b.attackTimer = 1.35 * cdScale;
       }
+    }
+  }
+
+  _updateBossHazards(dt) {
+    const p = this.player;
+    for (let i = this.bossHazards.length - 1; i >= 0; i--) {
+      const hz = this.bossHazards[i];
+      hz.timer -= dt;
+      if (hz.timer <= 0) {
+        this._addShockwave(hz.x, hz.y, hz.radius * 1.25, hz.color, 0.35, 5);
+        this._burstParticles(hz.x, hz.y, hz.color, 18, 190);
+        if (p && Math.hypot(p.x - hz.x, p.y - hz.y) < hz.radius + p.radius * 0.65) {
+          this._damagePlayer(hz.damage);
+        }
+        this.bossHazards.splice(i, 1);
+      }
+    }
+  }
+
+  _drawBossHazards(ctx) {
+    for (const hz of this.bossHazards) {
+      const prog = 1 - Math.max(0, hz.timer / hz.maxTimer);
+      ctx.save();
+      ctx.fillStyle = `rgba(239, 68, 68, ${0.12 + prog * 0.24})`;
+      ctx.beginPath();
+      ctx.arc(hz.x, hz.y, hz.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inner expanding fill showing exact detonation timing
+      ctx.fillStyle = `rgba(251, 191, 36, ${0.18 + prog * 0.28})`;
+      ctx.beginPath();
+      ctx.arc(hz.x, hz.y, Math.max(4, hz.radius * prog), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = prog > 0.78 ? '#fef08a' : '#ef4444';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(hz.x, hz.y, hz.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -2246,6 +2358,7 @@ export class PokeStrikeEngine {
       this.state = 'gameover';
       this.callbacks.onGameOver?.({
         score: this.score,
+        pointsEarned: this.pointsEarned,
         kills: this.kills,
         wave: this.wave,
         hero: p.poke,
@@ -2422,17 +2535,20 @@ export class PokeStrikeEngine {
       wave: this.wave,
       maxWaves: this.maxWaves,
       score: this.score,
+      pointsEarned: this.pointsEarned,
+      boostTimer: Math.ceil(this.player.boostTimer || 0),
       kills: this.kills,
       combo: this.combo,
       remaining: this.enemies.length + this.spawnQueue.length,
       boss: this.activeBoss
         ? {
             name: this.activeBoss.poke.name,
-            title: this.activeBoss.bossTitle,
+            title: this.activeBoss.phase2 ? `${this.activeBoss.bossTitle} · 🔥 ENRAGED` : this.activeBoss.bossTitle,
             hp: Math.max(0, Math.ceil(this.activeBoss.hp)),
             maxHp: this.activeBoss.maxHp,
             accent: this.activeBoss.bossAccent,
             types: this.activeBoss.poke.types,
+            phase2: !!this.activeBoss.phase2,
           }
         : null,
     });
@@ -2452,6 +2568,7 @@ export class PokeStrikeEngine {
 
     if (this.state !== 'menu' && this.player) {
       this._drawSkillEffectsBack(ctx);
+      this._drawBossHazards(ctx);
       this._drawPickups(ctx);
       this._drawAfterimages(ctx);
       this._drawEnemies(ctx);
@@ -2834,10 +2951,27 @@ export class PokeStrikeEngine {
       ctx.drawImage(img, -size / 2, -size / 2, size, size);
       ctx.filter = 'none';
     } else {
+      // Crisp Pokéball emblem fallback while remote CDN artwork finishes loading
+      const r = size * 0.36;
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = glowColor;
       ctx.beginPath();
-      ctx.arc(0, 0, size * 0.4, 0, Math.PI * 2);
+      ctx.arc(0, 0, r, Math.PI, 0);
       ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-r, 0);
+      ctx.lineTo(r, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
     ctx.restore();
   }
