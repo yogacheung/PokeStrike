@@ -8705,54 +8705,221 @@ class PokeStrikeEngine {
       if (prop.hitFlash > 0) prop.hitFlash = Math.max(0, prop.hitFlash - 0.016);
       ctx.save();
       ctx.translate(prop.x, prop.y);
+
       if (prop.kind === 'cover') {
-        // Crystalline Frost Pillar / Snowman Cover
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        // Multi-faceted 3D Frost Crystal Barrier (blocks enemy bullets)
+        const r = prop.radius;
+        const hpRatio = Math.max(0, prop.hp / prop.maxHp);
+
+        // Frosty ground ring + contact shadow
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
         ctx.beginPath();
-        ctx.ellipse(0, prop.radius * 0.72, prop.radius * 0.95, prop.radius * 0.36, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, r * 0.72, r * 1.25, r * 0.48, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.72, r * 0.92, r * 0.34, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        const alpha = 0.55 + (prop.hp / prop.maxHp) * 0.4;
-        ctx.fillStyle = prop.hitFlash > 0 ? '#ffffff' : `rgba(186, 230, 253, ${alpha})`;
-        ctx.strokeStyle = '#38bdf8';
+        const flash = prop.hitFlash > 0;
+
+        // Flanking left crystal shard
+        ctx.fillStyle = flash ? '#ffffff' : '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.72, -r * 0.32);
+        ctx.lineTo(-r * 0.25, -r * 0.05);
+        ctx.lineTo(-r * 0.35, r * 0.72);
+        ctx.lineTo(-r * 0.92, r * 0.52);
+        ctx.closePath();
+        ctx.fill();
+
+        // Flanking right crystal shard (darker shadow side)
+        ctx.fillStyle = flash ? '#ffffff' : '#0284c7';
+        ctx.beginPath();
+        ctx.moveTo(r * 0.74, -r * 0.28);
+        ctx.lineTo(r * 0.92, r * 0.52);
+        ctx.lineTo(r * 0.35, r * 0.72);
+        ctx.lineTo(r * 0.25, -r * 0.05);
+        ctx.closePath();
+        ctx.fill();
+
+        // Central tall crystal spire — left lit face
+        ctx.fillStyle = flash ? '#ffffff' : '#bae6fd';
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.18);
+        ctx.lineTo(-r * 0.56, -r * 0.22);
+        ctx.lineTo(-r * 0.42, r * 0.76);
+        ctx.lineTo(0, r * 0.84);
+        ctx.closePath();
+        ctx.fill();
+
+        // Central tall crystal spire — right shaded face
+        ctx.fillStyle = flash ? '#e0f2fe' : '#0ea5e9';
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.18);
+        ctx.lineTo(r * 0.56, -r * 0.22);
+        ctx.lineTo(r * 0.42, r * 0.76);
+        ctx.lineTo(0, r * 0.84);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp specular highlight ridge
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.12);
+        ctx.lineTo(0, r * 0.76);
+        ctx.stroke();
+
+        // Outer crystal outline
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.18);
+        ctx.lineTo(r * 0.56, -r * 0.22);
+        ctx.lineTo(r * 0.42, r * 0.76);
+        ctx.lineTo(-r * 0.42, r * 0.76);
+        ctx.lineTo(-r * 0.56, -r * 0.22);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Crack lines & slim durability bar when damaged
+        if (hpRatio < 1) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.22, -r * 0.1);
+          ctx.lineTo(r * 0.1, r * 0.18);
+          ctx.lineTo(-r * 0.08, r * 0.42);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.75)';
+          ctx.fillRect(-16, r + 4, 32, 4);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(-16, r + 4, 32 * hpRatio, 4);
+        }
+      } else if (prop.kind === 'crate') {
+        // High-Visibility Interactive Mystery Christmas Gift Box (Shoot to open!)
+        const pulse = 1 + Math.sin(this.elapsed * 5.5 + prop.x) * 0.12;
+        const bob = Math.sin(this.elapsed * 4.5 + prop.x) * 3.5;
+        const r = prop.radius * 1.05;
+        const flash = prop.hitFlash > 0;
+
+        // 1. Pulsing golden beacon aura on floor so it stands out immediately
+        const aura = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 2.1 * pulse);
+        aura.addColorStop(0, 'rgba(251, 191, 36, 0.36)');
+        aura.addColorStop(0.6, 'rgba(251, 191, 36, 0.12)');
+        aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 2.1 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dashed gold target ring on floor
+        ctx.save();
+        ctx.rotate(this.elapsed * 1.1);
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.92, r * 1.0, r * 0.34, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Orbiting golden twinkle stars
+        ctx.fillStyle = '#fef08a';
+        for (let s = 0; s < 3; s++) {
+          const ang = this.elapsed * 2.6 + (Math.PI * 2 * s) / 3;
+          const sx = Math.cos(ang) * (r * 1.5);
+          const sy = Math.sin(ang) * (r * 1.1) + bob * 0.4;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 2. Box body with bob & hit squash-wobble
+        ctx.translate(0, bob);
+        if (flash) {
+          ctx.scale(1.14, 0.88);
+        }
+
+        // Main crimson box body with subtle 3D shading
+        const bodyGrad = ctx.createLinearGradient(-r, -r * 0.6, r, r * 0.85);
+        bodyGrad.addColorStop(0, flash ? '#fef08a' : '#ef4444');
+        bodyGrad.addColorStop(1, flash ? '#fde047' : '#991b1b');
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = '#fbbf24';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(0, -prop.radius);
-        ctx.lineTo(prop.radius * 0.85, -prop.radius * 0.25);
-        ctx.lineTo(prop.radius * 0.65, prop.radius * 0.75);
-        ctx.lineTo(-prop.radius * 0.65, prop.radius * 0.75);
-        ctx.lineTo(-prop.radius * 0.85, -prop.radius * 0.25);
-        ctx.closePath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(-r * 0.92, -r * 0.45, r * 1.84, r * 1.32, 5);
+        } else {
+          ctx.rect(-r * 0.92, -r * 0.45, r * 1.84, r * 1.32);
+        }
         ctx.fill();
         ctx.stroke();
 
-        // Inner ice facet shine
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        // Overhanging 3D Gift Lid
+        ctx.fillStyle = flash ? '#ffffff' : '#dc2626';
         ctx.beginPath();
-        ctx.moveTo(0, -prop.radius * 0.8);
-        ctx.lineTo(prop.radius * 0.32, 0);
-        ctx.lineTo(-prop.radius * 0.22, prop.radius * 0.4);
-        ctx.closePath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(-r * 1.04, -r * 0.88, r * 2.08, r * 0.5, 4);
+        } else {
+          ctx.rect(-r * 1.04, -r * 0.88, r * 2.08, r * 0.5);
+        }
         ctx.fill();
-      } else if (prop.kind === 'crate') {
-        // Shootable Christmas Mystery Gift Crate
-        const bob = Math.sin(this.elapsed * 4.5 + prop.x) * 2.5;
-        ctx.translate(0, bob);
-        const r = prop.radius * 0.9;
-        ctx.fillStyle = prop.hitFlash > 0 ? '#fef08a' : '#dc2626';
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 2;
-        ctx.fillRect(-r, -r, r * 2, r * 2);
-        ctx.strokeRect(-r, -r, r * 2, r * 2);
-        // Gold ribbon cross
+        ctx.stroke();
+
+        // Gold Satin Ribbons (vertical + horizontal)
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-4, -r * 0.88, 8, r * 1.75);
+        ctx.fillRect(-r * 0.92, r * 0.08, r * 1.84, 6);
+
+        // Fluffy Double-Loop Gold Bow on top
+        ctx.strokeStyle = '#fef08a';
         ctx.fillStyle = '#fbbf24';
-        ctx.fillRect(-3.5, -r, 7, r * 2);
-        ctx.fillRect(-r, -3.5, r * 2, 7);
-        // Bow
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(-5, -r - 2, 4.5, 0, Math.PI * 2);
-        ctx.arc(5, -r - 2, 4.5, 0, Math.PI * 2);
+        ctx.ellipse(-7, -r * 1.02, 7, 4.5, -0.35, 0, Math.PI * 2);
+        ctx.ellipse(7, -r * 1.02, 7, 4.5, 0.35, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.95, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#fef9c3';
+        ctx.fill();
+
+        // 3. Crisp floating "GIFT" pill label so players instantly recognize it's interactive!
+        ctx.font = '900 9.5px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(-24, -r * 1.82, 48, 15, 7);
+        } else {
+          ctx.rect(-24, -r * 1.82, 48, 15);
+        }
+        ctx.fill();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('✨ GIFT', 0, -r * 1.82 + 11);
+
+        // 4-pip HP bar underneath when hit
+        if (prop.hp < prop.maxHp) {
+          const hpRatio = Math.max(0, prop.hp / prop.maxHp);
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
+          ctx.fillRect(-16, r + 4, 32, 4.5);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(-16, r + 4, 32 * hpRatio, 4.5);
+        }
       }
       ctx.restore();
     }
