@@ -5361,6 +5361,7 @@ class PokeStrikeEngine {
     this.callbacks = callbacks;
 
     this.images = new Map();
+    this.hatAnchors = new Map();
     this._preloadImages();
 
     this.state = 'menu'; // menu | playing | paused | upgrade | gameover | victory
@@ -9295,11 +9296,93 @@ class PokeStrikeEngine {
     ctx.restore();
   }
 
-  _drawSantaHat(ctx, x, y, size, facing, bobPhase = 0) {
+  _getHatAnchor(id) {
+    if (this.hatAnchors && this.hatAnchors.has(id)) {
+      return this.hatAnchors.get(id);
+    }
+    // Hand-tuned anchors (in unflipped artwork coordinates: x in [-0.5..0.5], y in [-0.5..0.5])
+    const OVERRIDES = {
+      1:  { x: -0.14, y: -0.19, scale: 0.88 }, // Bulbasaur
+      2:  { x: -0.06, y: -0.22, scale: 0.90 }, // Ivysaur
+      3:  { x: -0.02, y: -0.18, scale: 0.96 }, // Venusaur
+      4:  { x: -0.10, y: -0.38, scale: 0.88 }, // Charmander
+      5:  { x: -0.06, y: -0.39, scale: 0.90 }, // Charmeleon
+      6:  { x: -0.02, y: -0.32, scale: 0.88 }, // Charizard
+      7:  { x: -0.08, y: -0.36, scale: 0.90 }, // Squirtle
+      8:  { x: -0.06, y: -0.36, scale: 0.90 }, // Wartortle
+      9:  { x: -0.04, y: -0.35, scale: 0.94 }, // Blastoise
+      25: { x: -0.04, y: -0.26, scale: 0.88 }, // Pikachu (between ears)
+      92: { x:  0.00, y: -0.28, scale: 0.90 }, // Gastly
+      93: { x:  0.00, y: -0.32, scale: 0.92 }, // Haunter
+      94: { x:  0.00, y: -0.34, scale: 0.96 }, // Gengar
+    };
+    if (OVERRIDES[id]) {
+      this.hatAnchors?.set(id, OVERRIDES[id]);
+      return OVERRIDES[id];
+    }
+
+    // Automatic alpha-pixel head centroid scan for all other 1,000+ Pokémon
+    const img = this._getImage(id, false);
+    if (img && img.complete && img.naturalWidth > 0) {
+      try {
+        if (!this._hatScanCanvas) {
+          this._hatScanCanvas = document.createElement('canvas');
+          this._hatScanCanvas.width = 32;
+          this._hatScanCanvas.height = 32;
+          this._hatScanCtx = this._hatScanCanvas.getContext('2d', { willReadFrequently: true });
+        }
+        const sctx = this._hatScanCtx;
+        sctx.clearRect(0, 0, 32, 32);
+        sctx.drawImage(img, 0, 0, 32, 32);
+        const px = sctx.getImageData(0, 0, 32, 32).data;
+        let topY = 32;
+        let botY = 0;
+        for (let y = 0; y < 32; y++) {
+          for (let x = 0; x < 32; x++) {
+            if (px[(y * 32 + x) * 4 + 3] > 60) {
+              if (y < topY) topY = y;
+              if (y > botY) botY = y;
+            }
+          }
+        }
+        if (topY < botY) {
+          const bandEnd = Math.min(31, topY + Math.max(2, Math.round((botY - topY) * 0.18)));
+          let sumX = 0;
+          let count = 0;
+          for (let y = topY; y <= bandEnd; y++) {
+            for (let x = 0; x < 32; x++) {
+              if (px[(y * 32 + x) * 4 + 3] > 60) {
+                sumX += x;
+                count += 1;
+              }
+            }
+          }
+          if (count > 0) {
+            const normX = Math.max(-0.24, Math.min(0.24, (sumX / count) / 32 - 0.5));
+            const normY = Math.max(-0.44, Math.min(-0.14, (topY / 32) - 0.5 + 0.04));
+            const anchor = { x: normX, y: normY, scale: 0.90 };
+            this.hatAnchors?.set(id, anchor);
+            return anchor;
+          }
+        }
+      } catch {
+        // Cross-origin image without CORS: fall through to clean default
+      }
+    }
+    return { x: 0, y: -0.34, scale: 0.90 };
+  }
+
+  _drawSantaHat(ctx, x, y, size, facing, bobPhase = 0, id = null) {
     const bob = Math.sin(this.elapsed * 6 + bobPhase) * 3;
+    const anchor = id !== null ? this._getHatAnchor(id) : { x: 0, y: -0.34, scale: 0.90 };
+    const hatScale = (size / 64) * (anchor.scale || 1);
+
     ctx.save();
-    ctx.translate(x, y + bob - size * 0.34);
+    // Apply exact same sprite center + facing flip as _drawPokemonSprite so hat tracks head on both left & right!
+    ctx.translate(x, y + bob);
     if (facing < 0) ctx.scale(-1, 1);
+    ctx.translate(anchor.x * size, anchor.y * size);
+    ctx.scale(hatScale, hatScale);
 
     // Red hat body
     ctx.fillStyle = '#dc2626';
@@ -9399,7 +9482,7 @@ class PokeStrikeEngine {
     ctx.restore();
 
     this._drawPokemonSprite(ctx, a.id, a.x, a.y, 54, a.facing, 0, col.glow, a.id);
-    this._drawSantaHat(ctx, a.x, a.y, 54, a.facing, a.id);
+    this._drawSantaHat(ctx, a.x, a.y, 54, a.facing, a.id, a.id);
 
     // Compact remaining duration bar + skill charge bar above ally
     const bw = 38;
@@ -9524,7 +9607,7 @@ class PokeStrikeEngine {
       ctx.restore();
     }
     this._drawPokemonSprite(ctx, p.id, p.x, p.y, 64, p.facing, p.hitFlash, isShiny ? '#fde047' : col.glow, 0, isShiny);
-    this._drawSantaHat(ctx, p.x, p.y, 64, p.facing, 0);
+    this._drawSantaHat(ctx, p.x, p.y, 64, p.facing, 0, p.id);
 
     if (p.invuln > 0 && Math.floor(this.elapsed * 18) % 2 === 0) {
       ctx.restore();
