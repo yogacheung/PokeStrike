@@ -1096,6 +1096,7 @@ function renderHeroCards() {
       <div class="hero-art-wrap">
         <img alt="${poke.name}" loading="lazy" class="hero-art" />
         ${isFav ? '<span class="mobile-fav-dot" aria-hidden="true">♥</span>' : ''}
+        <span class="mobile-lv-badge">LV ${prog.level}</span>
         ${isUnlocked ? '' : '<span class="lock-badge">🔒 LOCKED</span>'}
       </div>
       <div class="hero-name">${poke.name}</div>

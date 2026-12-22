@@ -2453,7 +2453,8 @@ body.touch-mode .hud-vitals .sub-meters {
   color: var(--text);
 }
 
-.mobile-fav-dot {
+.mobile-fav-dot,
+.mobile-lv-badge {
   display: none;
 }
 
@@ -3229,6 +3230,21 @@ body.touch-mode .hud-vitals .sub-meters {
     color: #fb7185;
     font-size: 12px;
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  }
+  .mobile-lv-badge {
+    display: inline-flex;
+    position: absolute;
+    bottom: 3px;
+    right: 4px;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    color: #fef08a;
+    background: rgba(2, 6, 23, 0.86);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    border-radius: 999px;
+    padding: 1px 5px;
+    line-height: 1.25;
   }
   .hero-card .lock-badge {
     top: 4px;
@@ -10007,6 +10023,7 @@ function renderHeroCards() {
       <div class="hero-art-wrap">
         <img alt="${poke.name}" loading="lazy" class="hero-art" />
         ${isFav ? '<span class="mobile-fav-dot" aria-hidden="true">♥</span>' : ''}
+        <span class="mobile-lv-badge">LV ${prog.level}</span>
         ${isUnlocked ? '' : '<span class="lock-badge">🔒 LOCKED</span>'}
       </div>
       <div class="hero-name">${poke.name}</div>
