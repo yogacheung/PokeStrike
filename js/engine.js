@@ -1916,6 +1916,8 @@ export class PokeStrikeEngine {
       facing: p.facing,
       life: 12.0,
       maxLife: 12.0,
+      ult: 25,
+      skillCasts: 0,
       fireCooldown: 0.25,
       orbitAngle: 0,
     };
@@ -1969,6 +1971,9 @@ export class PokeStrikeEngine {
 
     if (closest) {
       a.facing = closest.x >= a.x ? 1 : -1;
+      // Passive combat skill charge for active Ally
+      a.ult = Math.min(100, (a.ult || 0) + 7.5 * dt);
+
       a.fireCooldown -= dt;
       if (a.fireCooldown <= 0) {
         a.fireCooldown = 1 / Math.max(2.2, a.kit.fireRate * 0.9);
@@ -1996,8 +2001,55 @@ export class PokeStrikeEngine {
             isUlt: false,
           });
         }
+        // Each volley charges Ally's Special Skill
+        a.ult = Math.min(100, (a.ult || 0) + 6.5);
+      }
+
+      // Auto-release Ally's signature Special Skill once charged to 100%!
+      if ((a.ult || 0) >= 100) {
+        this._triggerAllySkill(a, closest);
       }
     }
+  }
+
+  _triggerAllySkill(a, target) {
+    if (!a || !this.player) return;
+    a.ult = 0;
+    a.skillCasts = (a.skillCasts || 0) + 1;
+    const col = getTypeColor(a.kit.attackType).main;
+    const statPower = Math.max(a.poke.stats.attack, a.poke.stats.spAttack);
+    const allyBaseDmg = (13 + statPower * 0.13) * a.kit.damageMult * (1 + (this.runMods?.damageBonus || 0) * 0.7) * 0.78;
+
+    this.sound.playCry(a.poke.assets.cry, 0.42);
+    this._addShockwave(a.x, a.y, 145, col, 0.36, 5);
+    this._burstParticles(a.x, a.y, col, 24, 240);
+    this._addFloatingText(a.x, a.y - 44, `🤝 ${a.kit.ultIcon || '★'} ${a.kit.ultName.toUpperCase()}!`, col, 14);
+
+    // Temporarily aim toward the Ally's target while casting the Ally's elemental skill
+    const prevMouseX = this.mouse.x;
+    const prevMouseY = this.mouse.y;
+    if (target) {
+      this.mouse.x = target.x;
+      this.mouse.y = target.y;
+    }
+    const casterProxy = {
+      ...this.player,
+      id: a.id,
+      x: a.x,
+      y: a.y,
+      poke: a.poke,
+      kit: a.kit,
+    };
+    const arch = a.kit.ultArchetype === 'mega_cataclysm'
+      ? (a.kit.megaBaseArchetype || 'draco_tempest')
+      : (a.kit.ultArchetype || 'starlight_barrage');
+    this._executeSkillArchetype(arch, casterProxy, allyBaseDmg);
+    // Sync any heal from supportive ally skills (e.g. Solar Beam / Moonblast) back to the player
+    if (casterProxy.hp > this.player.hp) {
+      this.player.hp = Math.min(this.player.maxHp, casterProxy.hp);
+    }
+    this.mouse.x = prevMouseX;
+    this.mouse.y = prevMouseY;
   }
 
   _updateProjectiles(dt) {
@@ -3026,6 +3078,9 @@ export class PokeStrikeEngine {
           if (this.secondSkill) {
             this.secondSkillCharge = Math.min(100, this.secondSkillCharge + mpGain);
           }
+          if (this.ally) {
+            this.ally.ult = Math.min(100, (this.ally.ult || 0) + 25);
+          }
           this._addFloatingText(p.x, p.y - 26, `+${mpGain}% MP/SKILL`, '#ec4899', 14);
           this._extendAllyDuration(3.5);
         } else {
@@ -3597,15 +3652,22 @@ export class PokeStrikeEngine {
     this._drawPokemonSprite(ctx, a.id, a.x, a.y, 54, a.facing, 0, col.glow, a.id);
     this._drawSantaHat(ctx, a.x, a.y, 54, a.facing, a.id);
 
-    // Compact remaining duration bar above ally
+    // Compact remaining duration bar + skill charge bar above ally
     const bw = 38;
     const bh = 4;
     const bx = a.x - bw / 2;
-    const by = a.y - 34;
+    const by = a.y - 38;
     ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
     ctx.fillRect(bx, by, bw, bh);
     ctx.fillStyle = '#fbbf24';
     ctx.fillRect(bx, by, bw * Math.max(0, a.life / a.maxLife), bh);
+
+    // Ally Skill charge bar (auto-releases at 100%)
+    const ultRatio = Math.max(0, Math.min(1, (a.ult || 0) / 100));
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(bx, by + 5, bw, 3.5);
+    ctx.fillStyle = ultRatio >= 0.8 ? '#fde047' : col.main;
+    ctx.fillRect(bx, by + 5, bw * ultRatio, 3.5);
   }
 
   _drawPlayer(ctx) {
