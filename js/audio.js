@@ -3,11 +3,30 @@
 // Note frequency table (Hz)
 const NOTE = {
   R: 0,
-  C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
-  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
-  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77,
+  C3: 130.81, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, Fs3: 185.00, G3: 196.00, A3: 220.00, Bb3: 233.08, B3: 246.94,
+  C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, A4: 440.00, Bb4: 466.16, B4: 493.88,
+  C5: 523.25, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, A5: 880.00, Bb5: 932.33, B5: 987.77,
   C6: 1046.50,
 };
+
+// Dramatic Minor-Key Boss Theme: Carol of the Bells (G minor ostinato + soaring climax)
+const BOSS_CAROL_MEDLEY = [
+  // Ostinato Intro (Bb-A-Bb-G)
+  ['Bb4', 'G3', 1], ['A4', 'G3', 0.5], ['Bb4', 'G3', 0.5], ['G4', 'G3', 1],
+  ['Bb4', 'F3', 1], ['A4', 'F3', 0.5], ['Bb4', 'F3', 0.5], ['G4', 'F3', 1],
+  ['Bb4', 'Eb3', 1], ['A4', 'Eb3', 0.5], ['Bb4', 'Eb3', 0.5], ['G4', 'Eb3', 1],
+  ['Bb4', 'D3', 1], ['A4', 'D3', 0.5], ['Bb4', 'D3', 0.5], ['G4', 'D3', 1],
+  // Rising Intensity (D5-C5-D5-Bb4)
+  ['D5', 'G3', 1], ['C5', 'G3', 0.5], ['D5', 'G3', 0.5], ['Bb4', 'G3', 1],
+  ['D5', 'F3', 1], ['C5', 'F3', 0.5], ['D5', 'F3', 0.5], ['Bb4', 'F3', 1],
+  ['G5', 'Eb3', 1], ['G5', 'Eb3', 0.5], ['G5', 'Eb3', 0.5], ['F5', 'Eb3', 0.5], ['Eb5', 'Eb3', 0.5],
+  ['D5', 'D3', 1], ['D5', 'D3', 0.5], ['D5', 'D3', 0.5], ['C5', 'D3', 0.5], ['Bb4', 'D3', 0.5],
+  // Driving Scale Climax
+  ['C5', 'C3', 1], ['C5', 'C3', 0.5], ['C5', 'C3', 0.5], ['D5', 'C3', 0.5], ['C5', 'C3', 0.5],
+  ['Bb4', 'G3', 1], ['A4', 'G3', 0.5], ['Bb4', 'G3', 0.5], ['G4', 'G3', 1],
+  ['D4', 'D3', 0.5], ['E4', 'D3', 0.5], ['Fs4', 'D3', 0.5], ['G4', 'D3', 0.5], ['A4', 'D3', 0.5], ['Bb4', 'D3', 0.5],
+  ['C5', 'D3', 1], ['Bb4', 'D3', 1], ['A4', 'D3', 1],
+];
 
 // Festive Christmas Medley: Jingle Bells + We Wish You a Merry Christmas
 // Each step: [melodyNote, bassNote, beats]
@@ -94,6 +113,7 @@ export class SoundEngine {
 
   _targetBgmVolume() {
     if (this.muted || !this.bgmEnabled) return 0.0001;
+    if (this.bgmMode === 'boss') return 0.62;
     return this.bgmMode === 'combat' ? 0.55 : 0.42;
   }
 
@@ -109,7 +129,11 @@ export class SoundEngine {
   }
 
   setBgmMode(mode) {
-    this.bgmMode = mode === 'combat' ? 'combat' : 'menu';
+    const next = mode === 'boss' ? 'boss' : (mode === 'combat' ? 'combat' : 'menu');
+    if (this.bgmMode !== next) {
+      this.bgmMode = next;
+      this.bgmStep = 0;
+    }
     this._syncBgmGain();
   }
 
@@ -141,46 +165,47 @@ export class SoundEngine {
 
   _scheduleBgmLoop() {
     if (!this.bgmPlaying || !this.ctx) return;
-    const beatSec = this.bgmMode === 'combat' ? 0.24 : 0.28; // Upbeat festive tempo in combat, cozy in menu
+    const isBoss = this.bgmMode === 'boss';
+    const track = isBoss ? BOSS_CAROL_MEDLEY : CHRISTMAS_MEDLEY;
+    const beatSec = isBoss ? 0.19 : (this.bgmMode === 'combat' ? 0.24 : 0.28);
     const lookAhead = 0.22;
 
     while (this.bgmNextTime < this.ctx.currentTime + lookAhead) {
-      const [melKey, bassKey, beats] = CHRISTMAS_MEDLEY[this.bgmStep];
+      const [melKey, bassKey, beats] = track[this.bgmStep % track.length];
       const dur = beats * beatSec;
       const t = this.bgmNextTime;
 
       if (!this.muted && this.bgmEnabled && this.ctx.state === 'running') {
         const melFreq = NOTE[melKey] || 0;
         const bassFreq = NOTE[bassKey] || 0;
-        if (melFreq > 0) this._scheduleBellLead(melFreq, t, dur);
-        if (bassFreq > 0) this._scheduleWarmBass(bassFreq, t, dur);
-        // Light festive sleigh-bell jingle on downbeats
+        if (melFreq > 0) this._scheduleBellLead(melFreq, t, dur, isBoss);
+        if (bassFreq > 0) this._scheduleWarmBass(bassFreq, t, dur, isBoss);
         if (beats >= 1) this._scheduleSleighBell(t);
       }
 
       this.bgmNextTime += dur;
-      this.bgmStep = (this.bgmStep + 1) % CHRISTMAS_MEDLEY.length;
+      this.bgmStep = (this.bgmStep + 1) % track.length;
     }
 
     this.bgmTimer = setTimeout(() => this._scheduleBgmLoop(), 75);
   }
 
-  _scheduleBellLead(freq, startTime, dur) {
+  _scheduleBellLead(freq, startTime, dur, isBoss = false) {
     try {
-      // Sparkling Christmas celesta / glockenspiel lead (fundamental + soft octave shimmer)
+      // Sparkling Christmas celesta / glockenspiel lead (or sharper chimes in Carol of the Bells boss mode)
       const osc1 = this.ctx.createOscillator();
       const osc2 = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      osc1.type = 'triangle';
+      osc1.type = isBoss ? 'sawtooth' : 'triangle';
       osc2.type = 'sine';
       osc1.frequency.setValueAtTime(freq, startTime);
       osc2.frequency.setValueAtTime(freq * 2, startTime);
 
       const g2 = this.ctx.createGain();
-      g2.gain.setValueAtTime(0.22, startTime);
+      g2.gain.setValueAtTime(isBoss ? 0.30 : 0.22, startTime);
 
       g.gain.setValueAtTime(0.001, startTime);
-      g.gain.linearRampToValueAtTime(0.095, startTime + 0.014);
+      g.gain.linearRampToValueAtTime(isBoss ? 0.068 : 0.095, startTime + 0.012);
       g.gain.exponentialRampToValueAtTime(0.001, startTime + Math.min(dur * 0.96, 0.52));
 
       osc1.connect(g);
@@ -198,15 +223,15 @@ export class SoundEngine {
     }
   }
 
-  _scheduleWarmBass(freq, startTime, dur) {
+  _scheduleWarmBass(freq, startTime, dur, isBoss = false) {
     try {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      osc.type = 'sine';
+      osc.type = isBoss ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(freq, startTime);
 
       g.gain.setValueAtTime(0.001, startTime);
-      g.gain.linearRampToValueAtTime(0.08, startTime + 0.02);
+      g.gain.linearRampToValueAtTime(isBoss ? 0.11 : 0.08, startTime + 0.018);
       g.gain.exponentialRampToValueAtTime(0.001, startTime + Math.min(dur * 0.92, 0.48));
 
       osc.connect(g);

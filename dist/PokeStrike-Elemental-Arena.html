@@ -4,9 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PokéStrike" />
+  <meta name="theme-color" content="#070b16" />
   <title>🎄 PokéStrike: Christmas Special</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f8fafc' stroke='%230f172a' stroke-width='4'/%3E%3Cpath d='M2 32a30 30 0 0 1 60 0z' fill='%23ef4444'/%3E%3Crect x='2' y='29' width='60' height='6' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23f8fafc' stroke='%230f172a' stroke-width='4'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230b132b'/%3E%3Ccircle cx='90' cy='96' r='62' fill='%23f8fafc' stroke='%230f172a' stroke-width='8'/%3E%3Cpath d='M28 96a62 62 0 0 1 124 0z' fill='%23dc2626'/%3E%3Crect x='28' y='90' width='124' height='12' fill='%230f172a'/%3E%3Ccircle cx='90' cy='96' r='18' fill='%23f8fafc' stroke='%230f172a' stroke-width='8'/%3E%3Cpath d='M48 48 L90 16 L132 48 Z' fill='%23dc2626'/%3E%3Crect x='44' y='44' width='92' height='12' rx='6' fill='%23f8fafc'/%3E%3Ccircle cx='90' cy='16' r='9' fill='%23fde047'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Pok%C3%A9Strike%3A%20Christmas%20Special%22%2C%22short_name%22%3A%22Pok%C3%A9Strike%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23070b16%22%2C%22theme_color%22%3A%22%23070b16%22%2C%22orientation%22%3A%22any%22%7D" />
   <style>
 :root {
   --bg-deep: #070b16;
@@ -2305,6 +2310,65 @@ body.touch-mode .hud-vitals .sub-meters {
   padding: 2px 7px;
 }
 
+/* ===== Hall of Fame & Share Gift Builder ===== */
+.records-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 55vh;
+  overflow-y: auto;
+  margin-top: 12px;
+}
+
+.record-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.record-rank {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--gold);
+  min-width: 28px;
+}
+
+.record-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  font-size: 12px;
+}
+
+.record-main span {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.record-score {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+.share-url-box {
+  width: 100%;
+  background: rgba(2, 6, 23, 0.75);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: #7dd3fc;
+  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  text-align: center;
+}
+
 /* ===== Pokédex Sorting, Rarity, Favourites & Level Badges ===== */
 .toolbar-controls {
   display: flex;
@@ -3507,7 +3571,10 @@ body.touch-mode .hud-vitals .sub-meters {
               <button id="btn-sort-dir" type="button" class="sort-dir-btn" title="Toggle ascending / descending">↑</button>
             </div>
             <button id="btn-random-unlock" type="button" class="unlock-random-btn">🎲 Random (500)</button>
+            <button id="btn-items" type="button" class="badges-open-btn" title="Held Items Shop & Shiny Skins">🎒 Items (<span id="items-count">0</span>/2)</button>
             <button id="btn-badges" type="button" class="badges-open-btn" title="View Trainer Achievement Badges & Bonuses">🏅 Badges (<span id="badges-count">0</span>/12)</button>
+            <button id="btn-records" type="button" class="hud-btn" title="Hall of Fame Personal Records">🏆 Records</button>
+            <button id="btn-share-gift" type="button" class="hud-btn" title="Create a personalized Christmas Gift link">🎁 Send Gift</button>
             <button id="btn-save-io" type="button" class="hud-btn" title="Export or Import Save Code">💾 Backup</button>
           </div>
         </div>
@@ -3622,7 +3689,7 @@ body.touch-mode .hud-vitals .sub-meters {
           <div id="gift-card" class="gift-card">
             <div class="gift-card-top">🎄 MERRY CHRISTMAS 🎄</div>
             <div class="gift-card-line"><span>To:</span> <strong id="gift-to-name">Friend</strong></div>
-            <div class="gift-card-line"><span>From:</span> <strong>Jethro Cheung</strong></div>
+            <div class="gift-card-line"><span>From:</span> <strong id="gift-from-name">Jethro Cheung</strong></div>
           </div>
           <div id="gift-box" class="gift-box">
             <div class="gift-lid">
@@ -3645,6 +3712,7 @@ body.touch-mode .hud-vitals .sub-meters {
         <div id="result-stats" class="result-stats"></div>
         <div class="modal-actions">
           <button id="btn-endless" type="button" class="primary-btn ultimate-btn hidden">🔥 ULTIMATE MODE</button>
+          <button id="btn-save-postcard" type="button" class="secondary-btn">📸 SAVE POSTCARD</button>
           <button id="btn-play-again" type="button" class="primary-btn">PLAY AGAIN</button>
           <button id="btn-back-menu" type="button" class="secondary-btn">EXIT</button>
         </div>
@@ -3667,6 +3735,45 @@ body.touch-mode .hud-vitals .sub-meters {
       <div class="modal-panel compact-modal detail-modal-panel">
         <button id="btn-detail-close" type="button" class="detail-close-btn" aria-label="Close details">✕</button>
         <div id="detail-content" class="detail-content"></div>
+      </div>
+    </section>
+
+    <!-- Held Items Shop & Shiny Skins Modal -->
+    <section id="items-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="items-modal-title">
+      <div class="modal-panel badges-modal-panel">
+        <button id="btn-items-close" type="button" class="detail-close-btn" aria-label="Close items">✕</button>
+        <div class="eyebrow">🎒 PRE-RUN LOADOUT &amp; ✨ SHINY PRESTIGE</div>
+        <h2 id="items-modal-title">Held Items (<span id="items-modal-count">0/2</span> Equipped)</h2>
+        <div id="shiny-toggle-bar" class="badges-bonus-summary"></div>
+        <div id="items-grid" class="badges-grid"></div>
+      </div>
+    </section>
+
+    <!-- Hall of Fame Personal Records Modal -->
+    <section id="records-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="records-modal-title">
+      <div class="modal-panel compact-modal">
+        <button id="btn-records-close" type="button" class="detail-close-btn" aria-label="Close records">✕</button>
+        <div class="eyebrow">🏆 PERSONAL BEST HALL OF FAME</div>
+        <h2 id="records-modal-title">Top 10 Runs</h2>
+        <div id="records-list" class="records-list"></div>
+      </div>
+    </section>
+
+    <!-- Send a Christmas Gift Link Builder Modal -->
+    <section id="share-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+      <div class="modal-panel compact-modal name-modal-panel">
+        <button id="btn-share-close" type="button" class="detail-close-btn" aria-label="Close share">✕</button>
+        <div class="eyebrow">🎁 SHARE PERSONALIZED CHRISTMAS GIFT</div>
+        <h2 id="share-modal-title">🎄 Send PokéStrike to a Friend</h2>
+        <p class="subtitle">Create a custom link with your friend's name on the Christmas Gift Box!</p>
+        <div class="name-form">
+          <input id="share-to-input" type="text" class="name-input" maxlength="40" placeholder="Friend's Name (e.g. Sarah)…" />
+          <input id="share-from-input" type="text" class="name-input" maxlength="40" placeholder="From (default: Jethro Cheung)…" />
+          <input id="share-url-preview" type="text" class="share-url-box" readonly />
+          <div class="modal-actions">
+            <button id="btn-share-copy" type="button" class="primary-btn">📋 COPY / SHARE LINK</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -3750,7 +3857,7 @@ function getTypeColor(type) {
   return TYPE_COLORS[type] || TYPE_COLORS.normal;
 }
 const STARTER_IDS = [1, 4, 7, 25, 92];
-const DIFFICULTY_ORDER = ['normal', 'hard', 'expert', 'master'];
+const DIFFICULTY_ORDER = ['normal', 'hard', 'expert', 'master', 'boss_rush'];
 const DIFFICULTY_MODES = {
   normal: {
     id: 'normal',
@@ -3809,8 +3916,24 @@ const DIFFICULTY_MODES = {
     specialRateMult: 1.50,
     ptsMult: 2.25,
     expMult: 2.50,
-    nextId: null,
+    nextId: 'boss_rush',
     desc: '2.75× Enemy HP · +85% Enemy ATK · 2.25× PTS · 2.5× EXP',
+  },
+  boss_rush: {
+    id: 'boss_rush',
+    label: 'Boss Rush',
+    icon: '👑',
+    color: '#fbbf24',
+    hpMult: 1.15,
+    bossHpMult: 1.15,
+    atkMult: 1.15,
+    speedMult: 1.08,
+    specialRateMult: 1.2,
+    ptsMult: 1.75,
+    expMult: 1.75,
+    bossRush: true,
+    nextId: null,
+    desc: 'All 7 Bosses back-to-back · Speedrun Timer · +75% PTS & EXP!',
   },
 };
 function getDifficultyConfig(id) {
@@ -4480,11 +4603,20 @@ const SECOND_SKILL_POOL = [
     desc: 'Restores +60 HP (+25 HP to benched teammates!) and boosts fire rate for 5.0s.',
   },
 ];
-function getPokemonImageUrls(poke) {
+function getPokemonImageUrls(poke, isShiny = false) {
   if (!poke) return [];
   const id = poke.id;
   const sid = poke.speciesId && poke.speciesId !== id ? poke.speciesId : null;
+  const shinyUrls = isShiny
+    ? [
+        `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/shiny/${id}.png`,
+        `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/shiny/${id}.png`,
+        `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/shiny/${id}.png`,
+        `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/shiny/${id}.png`,
+      ]
+    : [];
   const raw = [
+    ...shinyUrls,
     poke.assets?.artwork,
     `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${id}.png`,
     `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${id}.png`,
@@ -4504,9 +4636,9 @@ function getPokemonImageUrls(poke) {
   }
   return out;
 }
-function bindImageFallback(imgEl, poke) {
+function bindImageFallback(imgEl, poke, isShiny = false) {
   if (!imgEl || !poke) return imgEl;
-  const urls = getPokemonImageUrls(poke);
+  const urls = getPokemonImageUrls(poke, isShiny);
   if (urls.length === 0) return imgEl;
   let idx = 0;
   imgEl.referrerPolicy = 'no-referrer';
@@ -4639,17 +4771,113 @@ const FALLBACK_UPGRADE = {
     p.boostTimer = Math.max(p.boostTimer || 0, 15.0);
   },
 };
+const HELD_ITEMS_POOL = [
+  {
+    id: 'focus-sash',
+    name: 'Focus Sash',
+    icon: '🎗️',
+    cost: 450,
+    color: '#ef4444',
+    desc: 'Survive 1 lethal hit per run at 1 HP with 2.0s invulnerability.',
+  },
+  {
+    id: 'lucky-egg',
+    name: 'Lucky Egg',
+    icon: '🥚',
+    cost: 400,
+    color: '#38bdf8',
+    desc: '+25% Pokémon & Trainer EXP gained from every battle.',
+  },
+  {
+    id: 'shell-bell',
+    name: 'Shell Bell',
+    icon: '🔔',
+    cost: 500,
+    color: '#22c55e',
+    desc: 'Restore +16 HP every 8 kills & +25 HP on every Boss defeat.',
+  },
+  {
+    id: 'amulet-coin',
+    name: 'Amulet Coin',
+    icon: '🪙',
+    cost: 550,
+    color: '#fbbf24',
+    desc: '+30% PokePoints earned for faster Pokédex unlocks.',
+  },
+  {
+    id: 'muscle-band',
+    name: 'Muscle Band',
+    icon: '💪',
+    cost: 500,
+    color: '#f97316',
+    desc: '+14% Attack Damage & +8% Move Speed from Wave 1.',
+  },
+];
+const WAVE_WEATHERS = {
+  clear:      { id: 'clear',      label: 'Snowfall',          icon: '❄️', color: '#94a3b8', desc: 'Crisp winter snowfall.' },
+  aurora:     { id: 'aurora',     label: 'Aurora Surge',      icon: '🌌', color: '#38bdf8', desc: '+18% Special Skill charge rate!' },
+  blizzard:   { id: 'blizzard',   label: 'Blizzard Gust',     icon: '🌨️', color: '#67e8f9', desc: 'Chilly crosswind blows across the arena.' },
+  sandstorm:  { id: 'sandstorm',  label: 'Sandstorm',         icon: '🏜️', color: '#f59e0b', desc: 'Whirling sand boosts Rock/Ground/Steel foes.' },
+  distortion: { id: 'distortion', label: 'Distortion Realm',  icon: '🌀', color: '#a855f7', desc: 'Warped gravity bends space around Giratina.' },
+};
+function computePartySynergies(party) {
+  const result = { labels: [], damageBonus: 0, skillBonus: 0, speedBonus: 0, armorBonus: 0 };
+  if (!Array.isArray(party) || party.length < 2) return result;
+  const typeCounts = new Map();
+  for (const m of party) {
+    const types = m.poke?.types || [];
+    for (const t of types) {
+      typeCounts.set(t, (typeCounts.get(t) || 0) + 1);
+    }
+  }
+  if (typeCounts.has('fire') && typeCounts.has('water') && typeCounts.has('grass')) {
+    result.labels.push('🔥💧🌿 Elemental Trio (+15% DMG)');
+    result.damageBonus += 0.15;
+  }
+  for (const [t, cnt] of typeCounts.entries()) {
+    if (cnt >= 2) {
+      result.labels.push(`⚡ ${t.toUpperCase()} Resonance (+12% Skill)`);
+      result.skillBonus += 0.12;
+      break;
+    }
+  }
+  if (party.length >= 4) {
+    result.labels.push('🤝 Full Squad (+10% SPD & +8% Armor)');
+    result.speedBonus += 0.10;
+    result.armorBonus += 0.08;
+  }
+  return result;
+}
 
 // Web Audio API Synthesizer + Christmas BGM Sequencer + Real Pokémon Cry Player
 
 // Note frequency table (Hz)
 const NOTE = {
   R: 0,
-  C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
-  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
-  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77,
+  C3: 130.81, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, Fs3: 185.00, G3: 196.00, A3: 220.00, Bb3: 233.08, B3: 246.94,
+  C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, A4: 440.00, Bb4: 466.16, B4: 493.88,
+  C5: 523.25, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, A5: 880.00, Bb5: 932.33, B5: 987.77,
   C6: 1046.50,
 };
+
+// Dramatic Minor-Key Boss Theme: Carol of the Bells (G minor ostinato + soaring climax)
+const BOSS_CAROL_MEDLEY = [
+  // Ostinato Intro (Bb-A-Bb-G)
+  ['Bb4', 'G3', 1], ['A4', 'G3', 0.5], ['Bb4', 'G3', 0.5], ['G4', 'G3', 1],
+  ['Bb4', 'F3', 1], ['A4', 'F3', 0.5], ['Bb4', 'F3', 0.5], ['G4', 'F3', 1],
+  ['Bb4', 'Eb3', 1], ['A4', 'Eb3', 0.5], ['Bb4', 'Eb3', 0.5], ['G4', 'Eb3', 1],
+  ['Bb4', 'D3', 1], ['A4', 'D3', 0.5], ['Bb4', 'D3', 0.5], ['G4', 'D3', 1],
+  // Rising Intensity (D5-C5-D5-Bb4)
+  ['D5', 'G3', 1], ['C5', 'G3', 0.5], ['D5', 'G3', 0.5], ['Bb4', 'G3', 1],
+  ['D5', 'F3', 1], ['C5', 'F3', 0.5], ['D5', 'F3', 0.5], ['Bb4', 'F3', 1],
+  ['G5', 'Eb3', 1], ['G5', 'Eb3', 0.5], ['G5', 'Eb3', 0.5], ['F5', 'Eb3', 0.5], ['Eb5', 'Eb3', 0.5],
+  ['D5', 'D3', 1], ['D5', 'D3', 0.5], ['D5', 'D3', 0.5], ['C5', 'D3', 0.5], ['Bb4', 'D3', 0.5],
+  // Driving Scale Climax
+  ['C5', 'C3', 1], ['C5', 'C3', 0.5], ['C5', 'C3', 0.5], ['D5', 'C3', 0.5], ['C5', 'C3', 0.5],
+  ['Bb4', 'G3', 1], ['A4', 'G3', 0.5], ['Bb4', 'G3', 0.5], ['G4', 'G3', 1],
+  ['D4', 'D3', 0.5], ['E4', 'D3', 0.5], ['Fs4', 'D3', 0.5], ['G4', 'D3', 0.5], ['A4', 'D3', 0.5], ['Bb4', 'D3', 0.5],
+  ['C5', 'D3', 1], ['Bb4', 'D3', 1], ['A4', 'D3', 1],
+];
 
 // Festive Christmas Medley: Jingle Bells + We Wish You a Merry Christmas
 // Each step: [melodyNote, bassNote, beats]
@@ -4735,6 +4963,7 @@ class SoundEngine {
 
   _targetBgmVolume() {
     if (this.muted || !this.bgmEnabled) return 0.0001;
+    if (this.bgmMode === 'boss') return 0.62;
     return this.bgmMode === 'combat' ? 0.55 : 0.42;
   }
 
@@ -4750,7 +4979,11 @@ class SoundEngine {
   }
 
   setBgmMode(mode) {
-    this.bgmMode = mode === 'combat' ? 'combat' : 'menu';
+    const next = mode === 'boss' ? 'boss' : (mode === 'combat' ? 'combat' : 'menu');
+    if (this.bgmMode !== next) {
+      this.bgmMode = next;
+      this.bgmStep = 0;
+    }
     this._syncBgmGain();
   }
 
@@ -4782,46 +5015,47 @@ class SoundEngine {
 
   _scheduleBgmLoop() {
     if (!this.bgmPlaying || !this.ctx) return;
-    const beatSec = this.bgmMode === 'combat' ? 0.24 : 0.28; // Upbeat festive tempo in combat, cozy in menu
+    const isBoss = this.bgmMode === 'boss';
+    const track = isBoss ? BOSS_CAROL_MEDLEY : CHRISTMAS_MEDLEY;
+    const beatSec = isBoss ? 0.19 : (this.bgmMode === 'combat' ? 0.24 : 0.28);
     const lookAhead = 0.22;
 
     while (this.bgmNextTime < this.ctx.currentTime + lookAhead) {
-      const [melKey, bassKey, beats] = CHRISTMAS_MEDLEY[this.bgmStep];
+      const [melKey, bassKey, beats] = track[this.bgmStep % track.length];
       const dur = beats * beatSec;
       const t = this.bgmNextTime;
 
       if (!this.muted && this.bgmEnabled && this.ctx.state === 'running') {
         const melFreq = NOTE[melKey] || 0;
         const bassFreq = NOTE[bassKey] || 0;
-        if (melFreq > 0) this._scheduleBellLead(melFreq, t, dur);
-        if (bassFreq > 0) this._scheduleWarmBass(bassFreq, t, dur);
-        // Light festive sleigh-bell jingle on downbeats
+        if (melFreq > 0) this._scheduleBellLead(melFreq, t, dur, isBoss);
+        if (bassFreq > 0) this._scheduleWarmBass(bassFreq, t, dur, isBoss);
         if (beats >= 1) this._scheduleSleighBell(t);
       }
 
       this.bgmNextTime += dur;
-      this.bgmStep = (this.bgmStep + 1) % CHRISTMAS_MEDLEY.length;
+      this.bgmStep = (this.bgmStep + 1) % track.length;
     }
 
     this.bgmTimer = setTimeout(() => this._scheduleBgmLoop(), 75);
   }
 
-  _scheduleBellLead(freq, startTime, dur) {
+  _scheduleBellLead(freq, startTime, dur, isBoss = false) {
     try {
-      // Sparkling Christmas celesta / glockenspiel lead (fundamental + soft octave shimmer)
+      // Sparkling Christmas celesta / glockenspiel lead (or sharper chimes in Carol of the Bells boss mode)
       const osc1 = this.ctx.createOscillator();
       const osc2 = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      osc1.type = 'triangle';
+      osc1.type = isBoss ? 'sawtooth' : 'triangle';
       osc2.type = 'sine';
       osc1.frequency.setValueAtTime(freq, startTime);
       osc2.frequency.setValueAtTime(freq * 2, startTime);
 
       const g2 = this.ctx.createGain();
-      g2.gain.setValueAtTime(0.22, startTime);
+      g2.gain.setValueAtTime(isBoss ? 0.30 : 0.22, startTime);
 
       g.gain.setValueAtTime(0.001, startTime);
-      g.gain.linearRampToValueAtTime(0.095, startTime + 0.014);
+      g.gain.linearRampToValueAtTime(isBoss ? 0.068 : 0.095, startTime + 0.012);
       g.gain.exponentialRampToValueAtTime(0.001, startTime + Math.min(dur * 0.96, 0.52));
 
       osc1.connect(g);
@@ -4839,15 +5073,15 @@ class SoundEngine {
     }
   }
 
-  _scheduleWarmBass(freq, startTime, dur) {
+  _scheduleWarmBass(freq, startTime, dur, isBoss = false) {
     try {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      osc.type = 'sine';
+      osc.type = isBoss ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(freq, startTime);
 
       g.gain.setValueAtTime(0.001, startTime);
-      g.gain.linearRampToValueAtTime(0.08, startTime + 0.02);
+      g.gain.linearRampToValueAtTime(isBoss ? 0.11 : 0.08, startTime + 0.018);
       g.gain.exponentialRampToValueAtTime(0.001, startTime + Math.min(dur * 0.92, 0.48));
 
       osc.connect(g);
@@ -5033,6 +5267,8 @@ class SoundEngine {
 }
 
 // PokéStrike: Elemental Arena — Core 60 FPS Canvas Shooting Engine
+
+const BOSS_RUSH_KEYS = [3, 6, 9, 12, 15, 18, 19];
 
 const ENEMY_BEHAVIOR = {
   41:  { ai: 'rusher',     speed: 145, hp: 34,  radius: 22, score: 60,  fireRate: 0,   contactDmg: 10 }, // Zubat
@@ -5227,16 +5463,29 @@ class PokeStrikeEngine {
     }
   }
 
-  _getImage(id) {
-    let img = this.images.get(id);
+  _getImage(id, isShiny = false) {
+    const key = isShiny ? `${id}_shiny` : id;
+    let img = this.images.get(key);
     if (!img) {
       const poke = this.pokemonMap.get(id);
       if (!poke) return null;
       img = new Image();
-      bindImageFallback(img, poke);
-      this.images.set(id, img);
+      bindImageFallback(img, poke, isShiny);
+      this.images.set(key, img);
     }
     return img;
+  }
+
+  setHeldItems(ids) {
+    this.heldItems = new Set(Array.isArray(ids) ? ids : []);
+  }
+
+  setShinyIds(ids) {
+    this.shinyIds = new Set(Array.isArray(ids) ? ids : []);
+  }
+
+  _recomputePartySynergies() {
+    this.partySynergy = computePartySynergies(this.party || []);
   }
 
   setUnlockedHeroIds(ids) {
@@ -5664,12 +5913,18 @@ class PokeStrikeEngine {
     this.sound.unlock();
     this.difficulty = getDifficultyConfig(difficultyId);
     this.difficultyId = this.difficulty.id;
+    this.maxWaves = this.difficulty.bossRush ? BOSS_RUSH_KEYS.length : 39;
+    this.focusSashUsed = false;
+    this.runDuration = 0;
+    this.props = [];
+    this.weather = WAVE_WEATHERS.clear;
+    const hasMuscle = this.heldItems && this.heldItems.has('muscle-band');
     this.runMods = {
       armor: 0,
-      speedMult: 1,
+      speedMult: hasMuscle ? 1.08 : 1,
       dashCdMult: 1,
       fireRateMult: 1,
-      damageBonus: 0,
+      damageBonus: hasMuscle ? 0.14 : 0,
       extraProjectiles: 0,
       bonusPierce: 0,
       projSpeedMult: 1,
@@ -5683,6 +5938,7 @@ class PokeStrikeEngine {
     this.runRewarded = false;
     this.party = [this._createPartyMember(heroId, 25)];
     this.activePartyIndex = 0;
+    this._recomputePartySynergies();
     this.faintedHeroIds = new Set();
     this.player = null;
     this._syncPlayerFromActiveMember(false);
@@ -5937,16 +6193,31 @@ class PokeStrikeEngine {
     this.activeBoss = null;
     this.callbacks.onBossChange?.(null);
 
-    const isUlt = this.ultimateMode || waveNum > this.maxWaves;
-    const bossInfo = BOSS_CONFIG[waveNum] || (
-      isUlt && waveNum % 2 === 0
-        ? ULTIMATE_BOSS_ROTATION[Math.floor((waveNum - this.maxWaves) / 2) % ULTIMATE_BOSS_ROTATION.length]
-        : null
-    );
+    const isBossRush = !!this.difficulty?.bossRush;
+    const isUlt = this.ultimateMode || (!isBossRush && waveNum > this.maxWaves);
+    const bossInfo = isBossRush
+      ? BOSS_CONFIG[BOSS_RUSH_KEYS[(waveNum - 1) % BOSS_RUSH_KEYS.length]]
+      : (BOSS_CONFIG[waveNum] || (
+          isUlt && waveNum % 2 === 0
+            ? ULTIMATE_BOSS_ROTATION[Math.floor((waveNum - this.maxWaves) / 2) % ULTIMATE_BOSS_ROTATION.length]
+            : null
+        ));
     const pool = WAVE_SPAWNS[waveNum] || WAVE_SPAWNS[38];
-    const count = bossInfo
-      ? Math.min(18, 6 + Math.floor(waveNum * 0.45))
-      : Math.min(34, 9 + Math.floor(waveNum * 1.35));
+    const count = isBossRush
+      ? 2
+      : (bossInfo
+          ? Math.min(18, 6 + Math.floor(waveNum * 0.45))
+          : Math.min(34, 9 + Math.floor(waveNum * 1.35)));
+
+    // Wave elemental weather
+    if (waveNum === 12) this.weather = WAVE_WEATHERS.sandstorm;
+    else if (waveNum === 18) this.weather = WAVE_WEATHERS.distortion;
+    else if ([4, 8, 14, 19].includes(waveNum) || isBossRush) this.weather = WAVE_WEATHERS.aurora;
+    else if ([5, 11, 16].includes(waveNum)) this.weather = WAVE_WEATHERS.blizzard;
+    else this.weather = WAVE_WEATHERS.clear;
+
+    // Spawn interactive Christmas arena props (Ice Pillar cover + Mystery Gift Crates)
+    this._spawnWaveProps();
 
     this.spawnQueue = [];
     for (let i = 0; i < count; i++) {
@@ -5956,20 +6227,65 @@ class PokeStrikeEngine {
     if (bossInfo) {
       this.spawnQueue.unshift({ id: bossInfo.id, isBoss: true, bossInfo });
       this.sound.playBossWarning();
+      this.sound.setBgmMode('boss');
       const bossPoke = this.pokemonMap.get(bossInfo.id);
-      const label = isUlt ? `🔥 ULTIMATE BOSS W${waveNum}` : `BOSS WAVE ${waveNum}`;
+      const label = isBossRush
+        ? `👑 BOSS RUSH ${waveNum}/${this.maxWaves}`
+        : (isUlt ? `🔥 ULTIMATE BOSS W${waveNum}` : `BOSS WAVE ${waveNum}`);
       this.callbacks.onBanner?.(
         label,
         `${bossPoke.name.toUpperCase()} — ${bossInfo.title}`,
         bossInfo.accent
       );
     } else {
+      this.sound.setBgmMode('combat');
       const label = isUlt ? `🔥 ULTIMATE WAVE ${waveNum}` : `WAVE ${waveNum}`;
-      this.callbacks.onBanner?.(label, `Defeat ${count} Wild Pokémon`, isUlt ? '#f43f5e' : '#38bdf8');
+      const weatherNote = this.weather.id !== 'clear' ? ` · ${this.weather.icon} ${this.weather.label}` : '';
+      this.callbacks.onBanner?.(label, `Defeat ${count} Wild Pokémon${weatherNote}`, isUlt ? '#f43f5e' : '#38bdf8');
     }
 
     this.spawnTimer = 0.6;
     this._syncHud();
+  }
+
+  _spawnWaveProps() {
+    this.props = [];
+    const padX = Math.max(85, this.width * 0.14);
+    const padY = Math.max(this.safeTop + 36, this.height * 0.18);
+    const usableW = Math.max(120, this.width - padX * 2);
+    const usableH = Math.max(100, this.height - padY - Math.max(this.safeBottom + 36, this.height * 0.18));
+
+    // 2-3 Destructible Ice Pillar / Snowman Cover blocks (shield player from enemy bullets)
+    const coverCount = this.width < 640 ? 2 : 3;
+    for (let i = 0; i < coverCount; i++) {
+      const x = padX + ((i + 0.5) / coverCount) * usableW + (Math.random() - 0.5) * 40;
+      const y = padY + (i % 2 === 0 ? 0.28 : 0.72) * usableH;
+      this.props.push({
+        kind: 'cover',
+        x,
+        y,
+        radius: 22,
+        hp: 10,
+        maxHp: 10,
+        hitFlash: 0,
+      });
+    }
+
+    // 1-2 Shootable Mystery Christmas Gift Crates
+    const crateCount = this.wave % 2 === 0 ? 2 : 1;
+    for (let i = 0; i < crateCount; i++) {
+      const x = padX + Math.random() * usableW;
+      const y = padY + Math.random() * usableH;
+      this.props.push({
+        kind: 'crate',
+        x,
+        y,
+        radius: 20,
+        hp: 4,
+        maxHp: 4,
+        hitFlash: 0,
+      });
+    }
   }
 
   _spawnEnemy(entry) {
@@ -6632,7 +6948,7 @@ class PokeStrikeEngine {
     const p = this.player;
     const statPower = Math.max(p.poke.stats.attack, p.poke.stats.spAttack);
     const lvMult = p.lvMult?.dmgMult || 1;
-    const badgeDmgMult = 1 + (this.badgeBonuses?.dmgPct || 0);
+    const badgeDmgMult = 1 + (this.badgeBonuses?.dmgPct || 0) + (this.partySynergy?.damageBonus || 0);
     const raw = (16 + statPower * 0.145) * p.kit.damageMult * lvMult * badgeDmgMult;
     return raw * (1 + p.damageBonus);
   }
@@ -6855,15 +7171,20 @@ class PokeStrikeEngine {
       }
     }
 
-    // Gentle passive skill charge trickle during active combat (scaled down by enemy level)
+    // Gentle passive skill charge trickle during active combat (boosted by Aurora weather)
+    this.runDuration = (this.runDuration || 0) + dt;
     this.skillChargeCd = Math.max(0, (this.skillChargeCd || 0) - dt);
+    if (this.weather && this.weather.id === 'blizzard' && p) {
+      p.x = Math.max(28, Math.min(this.width - 28, p.x + 18 * dt));
+    }
     if (this.enemies.length > 0 && this.skillEffects.length === 0) {
       const waveDamp = this._getSkillChargeDamping(this._getWaveEnemyLevel(this.wave));
+      const weatherMult = this.weather?.id === 'aurora' ? 1.18 : 1.0;
       if (p.ult < 100) {
-        p.ult = Math.min(100, p.ult + 0.42 * p.ultChargeMult * waveDamp * dt);
+        p.ult = Math.min(100, p.ult + 0.42 * p.ultChargeMult * waveDamp * weatherMult * dt);
       }
       if (this.secondSkill && this.secondSkillCharge < 100) {
-        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 0.45 * p.ultChargeMult * waveDamp * dt);
+        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 0.45 * p.ultChargeMult * waveDamp * weatherMult * dt);
       }
     }
 
@@ -6896,6 +7217,7 @@ class PokeStrikeEngine {
           expHeroId: this.party[this.activePartyIndex]?.baseHeroId || p.poke.id,
           difficultyId: this.difficultyId,
           wave: this.wave,
+          runDuration: Math.round(this.runDuration || 0),
           hero: p.poke,
         });
       } else {
@@ -7192,9 +7514,54 @@ class PokeStrikeEngine {
         }
       }
 
+      // Check collision against shootable Mystery Christmas Gift Crates
+      if (!consumed && this.props && this.props.length > 0) {
+        for (let pi = this.props.length - 1; pi >= 0; pi--) {
+          const prop = this.props[pi];
+          if (prop.kind !== 'crate') continue;
+          if (Math.hypot(pr.x - prop.x, pr.y - prop.y) <= prop.radius + pr.radius) {
+            prop.hp -= 1;
+            prop.hitFlash = 0.14;
+            this._burstParticles(prop.x, prop.y, '#fbbf24', 6, 120);
+            if (prop.hp <= 0) {
+              this._openMysteryCrate(prop);
+              this.props.splice(pi, 1);
+            }
+            if (pr.pierce <= 0) {
+              consumed = true;
+            }
+            break;
+          }
+        }
+      }
+
       if (consumed) {
         this.projectiles.splice(i, 1);
       }
+    }
+  }
+
+  _openMysteryCrate(prop) {
+    this.sound.playPickup();
+    this._addShockwave(prop.x, prop.y, 95, '#fbbf24', 0.35, 4);
+    this._burstParticles(prop.x, prop.y, '#ef4444', 12, 180);
+    this._burstParticles(prop.x, prop.y, '#fbbf24', 12, 180);
+    const roll = Math.random();
+    if (roll < 0.35 && this.player) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 30);
+      this._addFloatingText(prop.x, prop.y - 22, '🎁 +30 HP GIFT!', '#22c55e', 15);
+    } else if (roll < 0.65 && this.player) {
+      this.player.ult = Math.min(100, this.player.ult + 22);
+      if (this.secondSkill) this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 22);
+      this._addFloatingText(prop.x, prop.y - 22, '🎁 +22% SKILL GIFT!', '#ec4899', 15);
+    } else if (roll < 0.85 && this.player) {
+      this.player.boostTimer = Math.max(this.player.boostTimer || 0, 12.0);
+      this._addFloatingText(prop.x, prop.y - 22, '🎁 12s OVERDRIVE!', '#fbbf24', 15);
+    } else {
+      const bonus = 20;
+      this.pointsEarned += bonus;
+      this.callbacks.onPointsEarned?.(bonus);
+      this._addFloatingText(prop.x, prop.y - 22, `🎁 +${bonus} PTS!`, '#fbbf24', 15);
     }
   }
 
@@ -7291,15 +7658,27 @@ class PokeStrikeEngine {
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      // Reduced long-term PokePoints progression scaled by Difficulty, Badges, Trainer Level & Ultimate Mode
+      // Reduced long-term PokePoints progression scaled by Difficulty, Badges, Trainer Level, Amulet Coin & Ultimate Mode
       const diffPtsMult = this.difficulty?.ptsMult || 1.0;
       const badgePtsMult = 1 + (this.badgeBonuses?.ptsPct || 0) + (this.trainerBonuses?.ptsPct || 0);
+      const amuletMult = this.heldItems && this.heldItems.has('amulet-coin') ? 1.30 : 1.0;
       const ultPtsMult = this.ultimateMode ? 1.35 : 1.0;
       const pts = enemy.isBoss
-        ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * badgePtsMult * ultPtsMult))
-        : Math.max(1, Math.round(enemy.score * 0.016 * diffPtsMult * badgePtsMult * ultPtsMult));
+        ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * badgePtsMult * amuletMult * ultPtsMult))
+        : Math.max(1, Math.round(enemy.score * 0.016 * diffPtsMult * badgePtsMult * amuletMult * ultPtsMult));
       this.pointsEarned += pts;
       this.callbacks.onPointsEarned?.(pts);
+
+      // Shell Bell Held Item: heal +16 HP every 8 kills, +25 HP on Boss defeat
+      if (this.player && this.heldItems && this.heldItems.has('shell-bell')) {
+        if (enemy.isBoss) {
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + 25);
+          this._addFloatingText(this.player.x, this.player.y - 38, '🔔 +25 HP SHELL BELL', '#22c55e', 13);
+        } else if (this.kills % 8 === 0) {
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + 16);
+          this._addFloatingText(this.player.x, this.player.y - 34, '🔔 +16 HP', '#22c55e', 12);
+        }
+      }
 
       if (this.player && !fromSkill) {
         const killDamp = this._getSkillChargeDamping(enemy.level || this._getWaveEnemyLevel(this.wave));
@@ -7316,6 +7695,7 @@ class PokeStrikeEngine {
         this.hitStop = 0.08;
         this._addShake(14, 0.45);
         this.activeBoss = null;
+        this.sound.setBgmMode('combat');
         this.callbacks.onBossChange?.(null);
         // Only Bosses drop Summon Pokéballs (with chance), plus bonus HP/MP/Candy drops
         if (Math.random() < 0.70) {
@@ -7966,6 +8346,31 @@ class PokeStrikeEngine {
         continue;
       }
 
+      // Check collision against Ice Pillar / Snowman Cover props (blocks enemy bullets!)
+      let blockedByCover = false;
+      if (this.props && this.props.length > 0) {
+        for (let pi = this.props.length - 1; pi >= 0; pi--) {
+          const prop = this.props[pi];
+          if (prop.kind !== 'cover') continue;
+          if (Math.hypot(ep.x - prop.x, ep.y - prop.y) < prop.radius + ep.radius) {
+            prop.hp -= 1;
+            prop.hitFlash = 0.12;
+            this._burstParticles(ep.x, ep.y, '#bae6fd', 5, 90);
+            if (prop.hp <= 0) {
+              this._burstParticles(prop.x, prop.y, '#e0f2fe', 16, 160);
+              this._addFloatingText(prop.x, prop.y - 18, '❄️ SHATTERED', '#7dd3fc', 12);
+              this.props.splice(pi, 1);
+            }
+            blockedByCover = true;
+            break;
+          }
+        }
+      }
+      if (blockedByCover) {
+        this.enemyProjectiles.splice(i, 1);
+        continue;
+      }
+
       if (Math.hypot(ep.x - p.x, ep.y - p.y) < p.radius + ep.radius - 4) {
         this._damagePlayer(ep.damage);
         this.enemyProjectiles.splice(i, 1);
@@ -7977,8 +8382,25 @@ class PokeStrikeEngine {
     const p = this.player;
     if (!p || p.invuln > 0) return;
 
-    const dmg = Math.max(3, Math.round(rawDmg * (1 - p.armor)));
+    const synArmor = this.partySynergy?.armorBonus || 0;
+    const totalArmor = Math.min(0.70, p.armor + synArmor);
+    const dmg = Math.max(3, Math.round(rawDmg * (1 - totalArmor)));
     p.hp = Math.max(0, p.hp - dmg);
+
+    // Focus Sash Held Item: survive 1 lethal hit per run at 1 HP with 2.0s invuln!
+    if (p.hp <= 0 && this.heldItems && this.heldItems.has('focus-sash') && !this.focusSashUsed) {
+      this.focusSashUsed = true;
+      p.hp = 1;
+      p.invuln = 2.0;
+      p.hitFlash = 0.25;
+      this.sound.playWaveClear();
+      this._addShockwave(p.x, p.y, 160, '#fbbf24', 0.45, 6);
+      this._burstParticles(p.x, p.y, '#fbbf24', 28, 240);
+      this._addFloatingText(p.x, p.y - 42, '🎗️ FOCUS SASH SAVED YOU!', '#fbbf24', 16);
+      this._syncHud();
+      return;
+    }
+
     p.invuln = 0.72;
     p.hitFlash = 0.2;
     this.combo = 0;
@@ -8210,6 +8632,11 @@ class PokeStrikeEngine {
       maxWaves: this.maxWaves,
       difficultyId: this.difficultyId,
       ultimateMode: this.ultimateMode,
+      weather: this.weather || WAVE_WEATHERS.clear,
+      partySynergy: this.partySynergy || { labels: [] },
+      runDuration: Math.floor(this.runDuration || 0),
+      focusSashReady: !!(this.heldItems && this.heldItems.has('focus-sash') && !this.focusSashUsed),
+      isShiny: !!(this.shinyIds && this.shinyIds.has(this.player.id)),
       score: this.score,
       pointsEarned: this.pointsEarned,
       boostTimer: Math.ceil(this.player.boostTimer || 0),
@@ -8245,8 +8672,10 @@ class PokeStrikeEngine {
     if (this.state !== 'menu' && this.player) {
       this._drawSkillEffectsBack(ctx);
       this._drawBossHazards(ctx);
+      this._drawProps(ctx);
       this._drawPickups(ctx);
       this._drawAfterimages(ctx);
+      this._drawAutoAimReticle(ctx);
       this._drawEnemies(ctx);
       this._drawAlly(ctx);
       this._drawPlayer(ctx);
@@ -8258,6 +8687,8 @@ class PokeStrikeEngine {
       this._drawParticles(ctx);
       this._drawFloatingTexts(ctx);
       this._drawSnow(ctx);
+      this._drawOffscreenIndicators(ctx);
+      this._drawLowHpVignette(ctx);
       this._drawSkillFlash(ctx);
       this._drawTouchOverlay(ctx);
       this._drawCrosshair(ctx);
@@ -8265,6 +8696,139 @@ class PokeStrikeEngine {
       this._drawSnow(ctx);
     }
 
+    ctx.restore();
+  }
+
+  _drawProps(ctx) {
+    if (!this.props || this.props.length === 0) return;
+    for (const prop of this.props) {
+      if (prop.hitFlash > 0) prop.hitFlash = Math.max(0, prop.hitFlash - 0.016);
+      ctx.save();
+      ctx.translate(prop.x, prop.y);
+      if (prop.kind === 'cover') {
+        // Crystalline Frost Pillar / Snowman Cover
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, prop.radius * 0.72, prop.radius * 0.95, prop.radius * 0.36, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const alpha = 0.55 + (prop.hp / prop.maxHp) * 0.4;
+        ctx.fillStyle = prop.hitFlash > 0 ? '#ffffff' : `rgba(186, 230, 253, ${alpha})`;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -prop.radius);
+        ctx.lineTo(prop.radius * 0.85, -prop.radius * 0.25);
+        ctx.lineTo(prop.radius * 0.65, prop.radius * 0.75);
+        ctx.lineTo(-prop.radius * 0.65, prop.radius * 0.75);
+        ctx.lineTo(-prop.radius * 0.85, -prop.radius * 0.25);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner ice facet shine
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(0, -prop.radius * 0.8);
+        ctx.lineTo(prop.radius * 0.32, 0);
+        ctx.lineTo(-prop.radius * 0.22, prop.radius * 0.4);
+        ctx.closePath();
+        ctx.fill();
+      } else if (prop.kind === 'crate') {
+        // Shootable Christmas Mystery Gift Crate
+        const bob = Math.sin(this.elapsed * 4.5 + prop.x) * 2.5;
+        ctx.translate(0, bob);
+        const r = prop.radius * 0.9;
+        ctx.fillStyle = prop.hitFlash > 0 ? '#fef08a' : '#dc2626';
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.strokeRect(-r, -r, r * 2, r * 2);
+        // Gold ribbon cross
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-3.5, -r, 7, r * 2);
+        ctx.fillRect(-r, -3.5, r * 2, 7);
+        // Bow
+        ctx.beginPath();
+        ctx.arc(-5, -r - 2, 4.5, 0, Math.PI * 2);
+        ctx.arc(5, -r - 2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawAutoAimReticle(ctx) {
+    if (!this.touchMode || !this.autoAimTarget || this.autoAimTarget.hp <= 0) return;
+    const t = this.autoAimTarget;
+    const pulse = 1 + Math.sin(this.elapsed * 9) * 0.1;
+    const r = (t.radius + 9) * pulse;
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.rotate(this.elapsed * 1.8);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const a = (Math.PI / 2) * i;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, a - 0.25, a + 0.25);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _drawOffscreenIndicators(ctx) {
+    const targets = [];
+    if (this.activeBoss && this.activeBoss.hp > 0) {
+      targets.push({ x: this.activeBoss.x, y: this.activeBoss.y, color: '#ef4444', label: 'BOSS' });
+    }
+    for (const pk of this.pickups || []) {
+      if (pk.kind === 'summon') {
+        targets.push({ x: pk.x, y: pk.y, color: '#fbbf24', label: 'BALL' });
+      }
+    }
+    const pad = 26;
+    for (const t of targets) {
+      if (t.x >= pad && t.x <= this.width - pad && t.y >= pad && t.y <= this.height - pad) continue;
+      const cx = this.width / 2;
+      const cy = this.height / 2;
+      const ang = Math.atan2(t.y - cy, t.x - cx);
+      const ex = Math.max(pad, Math.min(this.width - pad, t.x));
+      const ey = Math.max(pad, Math.min(this.height - pad, t.y));
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.rotate(ang);
+      ctx.fillStyle = t.color;
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(-7, -7);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-7, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _drawLowHpVignette(ctx) {
+    const p = this.player;
+    if (!p || p.hp <= 0) return;
+    const ratio = p.hp / Math.max(1, p.maxHp);
+    if (ratio > 0.26) return;
+    const pulse = 0.22 + Math.sin(this.elapsed * 7.5) * 0.12;
+    const grad = ctx.createRadialGradient(
+      this.width / 2,
+      this.height / 2,
+      Math.min(this.width, this.height) * 0.32,
+      this.width / 2,
+      this.height / 2,
+      Math.max(this.width, this.height) * 0.72
+    );
+    grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+    grad.addColorStop(1, `rgba(220, 38, 38, ${pulse})`);
+    ctx.save();
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, this.width, this.height);
     ctx.restore();
   }
 
@@ -8599,8 +9163,8 @@ class PokeStrikeEngine {
     ctx.restore();
   }
 
-  _drawPokemonSprite(ctx, id, x, y, size, facing, hitFlash, glowColor, bobPhase = 0) {
-    const img = this._getImage(id);
+  _drawPokemonSprite(ctx, id, x, y, size, facing, hitFlash, glowColor, bobPhase = 0, isShiny = false) {
+    const img = this._getImage(id, isShiny);
     const bob = Math.sin(this.elapsed * 6 + bobPhase) * 3;
 
     // Ground shadow
@@ -8777,7 +9341,22 @@ class PokeStrikeEngine {
     ctx.arc(p.x, p.y, p.radius + 10, aim - 0.35, aim + 0.35);
     ctx.stroke();
 
-    this._drawPokemonSprite(ctx, p.id, p.x, p.y, 64, p.facing, p.hitFlash, col.glow, 0);
+    const isShiny = !!(this.shinyIds && this.shinyIds.has(p.id));
+    if (isShiny) {
+      // Golden shiny shimmer stars orbiting the player
+      ctx.save();
+      ctx.fillStyle = '#fde047';
+      for (let i = 0; i < 4; i++) {
+        const ang = this.elapsed * 2.8 + (Math.PI * 2 * i) / 4;
+        const sx = p.x + Math.cos(ang) * (p.radius + 12);
+        const sy = p.y + Math.sin(ang) * (p.radius + 8);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2 + Math.sin(this.elapsed * 9 + i) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    this._drawPokemonSprite(ctx, p.id, p.x, p.y, 64, p.facing, p.hitFlash, isShiny ? '#fde047' : col.glow, 0, isShiny);
     this._drawSantaHat(ctx, p.x, p.y, 64, p.facing, 0);
 
     if (p.invuln > 0 && Math.floor(this.elapsed * 18) % 2 === 0) {
@@ -9458,6 +10037,9 @@ const STORAGE_BADGES_KEY = 'pokestrike_badges_v1';
 const STORAGE_STATS_KEY = 'pokestrike_trainer_stats_v1';
 const STORAGE_TRAINER_KEY = 'pokestrike_trainer_profile_v1';
 const STORAGE_NAME_KEY = 'pokestrike_player_name_v1';
+const STORAGE_ITEMS_KEY = 'pokestrike_held_items_v1';
+const STORAGE_SHINY_KEY = 'pokestrike_shinies_v1';
+const STORAGE_RECORDS_KEY = 'pokestrike_hall_of_fame_v1';
 
 const dom = {
   canvas: $('#game-canvas'),
@@ -9571,7 +10153,27 @@ const dom = {
   giftCard: $('#gift-card'),
   giftConfetti: $('#gift-confetti'),
   giftToName: $('#gift-to-name'),
+  giftFromName: $('#gift-from-name'),
   giftHint: $('#gift-hint'),
+  btnSavePostcard: $('#btn-save-postcard'),
+  btnItems: $('#btn-items'),
+  itemsCount: $('#items-count'),
+  itemsModal: $('#items-modal'),
+  btnItemsClose: $('#btn-items-close'),
+  itemsModalCount: $('#items-modal-count'),
+  shinyToggleBar: $('#shiny-toggle-bar'),
+  itemsGrid: $('#items-grid'),
+  btnRecords: $('#btn-records'),
+  recordsModal: $('#records-modal'),
+  btnRecordsClose: $('#btn-records-close'),
+  recordsList: $('#records-list'),
+  btnShareGift: $('#btn-share-gift'),
+  shareModal: $('#share-modal'),
+  btnShareClose: $('#btn-share-close'),
+  shareToInput: $('#share-to-input'),
+  shareFromInput: $('#share-from-input'),
+  shareUrlPreview: $('#share-url-preview'),
+  btnShareCopy: $('#btn-share-copy'),
   xmasNoteCard: $('#xmas-note-card'),
   xmasNoteTitle: $('#xmas-note-title'),
   xmasNoteBody: $('#xmas-note-body'),
@@ -9596,6 +10198,17 @@ function getUrlReceiverName() {
 
 function getReceiverName() {
   return getUrlReceiverName() || savedPlayerName || 'Friend';
+}
+
+function getSenderName() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('from') || '';
+    const cleaned = raw.trim().slice(0, 40);
+    return cleaned || 'Jethro Cheung';
+  } catch {
+    return 'Jethro Cheung';
+  }
 }
 
 function updateGiftForPill() {
@@ -10090,12 +10703,14 @@ function saveProgressNow() {
 
 function renderDifficultyBar() {
   if (!dom.difficultyPills) return;
-  if (!unlockedDifficulties.has(selectedDifficulty)) selectedDifficulty = 'normal';
+  if (!unlockedDifficulties.has(selectedDifficulty) && !DIFFICULTY_MODES[selectedDifficulty]?.bossRush) {
+    selectedDifficulty = 'normal';
+  }
   dom.difficultyPills.innerHTML = '';
   for (let i = 0; i < DIFFICULTY_ORDER.length; i++) {
     const id = DIFFICULTY_ORDER[i];
     const cfg = DIFFICULTY_MODES[id];
-    const isUnlocked = unlockedDifficulties.has(id);
+    const isUnlocked = unlockedDifficulties.has(id) || !!cfg.bossRush;
     const prevCfg = i > 0 ? DIFFICULTY_MODES[DIFFICULTY_ORDER[i - 1]] : null;
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -10110,7 +10725,7 @@ function renderDifficultyBar() {
       ? `${cfg.icon} ${cfg.label.toUpperCase()}`
       : `🔒 ${cfg.label.toUpperCase()}`;
     btn.addEventListener('click', () => {
-      if (!unlockedDifficulties.has(id)) return;
+      if (!unlockedDifficulties.has(id) && !cfg.bossRush) return;
       selectedDifficulty = id;
       renderDifficultyBar();
     });
@@ -11110,15 +11725,25 @@ function showResult(isVictory, summary) {
     <div><span>WAVE</span><strong>${summary.wave}</strong></div>
   `;
 
+  const sender = getSenderName();
+  lastResultSummary = { ...summary, isVictory, receiver, sender };
+  saveHallOfFameRecord(summary, isVictory);
+
   if (isVictory) {
     // Condition 3: Won Final Boss -> Animated Gift Box open + popup Merry Christmas message + Ultimate Mode or Exit
-    dom.resultBadge.textContent = '🎄 CHRISTMAS CHAMPION';
+    const isRush = summary.difficultyId === 'boss_rush';
+    dom.resultBadge.textContent = isRush ? '👑 BOSS RUSH CHAMPION' : '🎄 CHRISTMAS CHAMPION';
     dom.resultBadge.className = 'result-badge win';
-    dom.resultTitle.textContent = `${summary.hero.name} Conquered All 39 Waves!`;
-    dom.resultDesc.textContent = `All 39 waves & 17 bosses cleared! Banked: ⭐ ${pokePoints.toLocaleString()} PTS. Challenge 🔥 Ultimate Mode (+50% EXP, +35% PTS) or Exit!`;
+    dom.resultTitle.textContent = isRush
+      ? `${summary.hero.name} Cleared Boss Rush in ${formatDuration(summary.runDuration || 0)}!`
+      : `${summary.hero.name} Conquered All 39 Waves!`;
+    dom.resultDesc.textContent = isRush
+      ? `All 7 Bosses defeated back-to-back! Banked: ⭐ ${pokePoints.toLocaleString()} PTS.`
+      : `All 39 waves & 17 bosses cleared! Banked: ⭐ ${pokePoints.toLocaleString()} PTS. Challenge 🔥 Ultimate Mode (+50% EXP, +35% PTS) or Exit!`;
 
     dom.xmasNoteCard.classList.add('hidden');
     dom.giftToName.textContent = receiver;
+    if (dom.giftFromName) dom.giftFromName.textContent = sender;
     dom.giftStage.classList.remove('hidden', 'opened');
     dom.giftConfetti.innerHTML = '';
     dom.giftHint.textContent = '✨ Opening your Christmas gift… ✨';
@@ -11138,7 +11763,7 @@ function showResult(isVictory, summary) {
     dom.xmasNoteBody.textContent = summary.ultimateMode
       ? `Incredible Ultimate Mode run to Wave ${summary.wave}! You're a true PokéStrike Master!`
       : `Awesome run reaching Wave ${summary.wave}! Defeat the Final Boss on Wave 39 to open your special Christmas Gift Box!`;
-    dom.xmasNoteSign.textContent = `To: ${receiver} · From: Jethro Cheung`;
+    dom.xmasNoteSign.textContent = `To: ${receiver} · From: ${sender}`;
   } else {
     // Condition 1: Lost before Level 10 -> Simple Christmas message
     dom.resultBadge.textContent = '❄️ ARENA DEFEAT';
@@ -11152,7 +11777,7 @@ function showResult(isVictory, summary) {
     dom.xmasNoteCard.classList.add('tier-simple');
     dom.xmasNoteTitle.textContent = `❄️ Merry Christmas, ${receiver}!`;
     dom.xmasNoteBody.textContent = 'Wishing you a joyful holiday! Try again and reach Level 10+!';
-    dom.xmasNoteSign.textContent = `To: ${receiver} · From: Jethro Cheung`;
+    dom.xmasNoteSign.textContent = `To: ${receiver} · From: ${sender}`;
   }
 
   dom.btnEndless.classList.toggle('hidden', !isVictory);
@@ -11185,6 +11810,8 @@ function startGame() {
   dom.hudHeroName.textContent = hero.name.toUpperCase();
 
   engine.setUnlockedHeroIds(Array.from(unlockedIds));
+  engine.setHeldItems(Array.from(equippedHeldItems));
+  engine.setShinyIds(Array.from(activeShinyIds));
   engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
   engine.setTrainerBonuses(getTrainerLevelBonuses(trainerProfile.level));
   engine.resize();
@@ -11650,6 +12277,304 @@ async function init() {
 
   syncAudioUI();
   syncAutoFireUI();
+  loadV2MetaState();
+  bindV2ModalEvents();
+}
+
+// ===== v2 Add-On State: Held Items, Shiny Prestige, Hall of Fame, Gift Link & Postcard PNG =====
+let ownedHeldItems = new Set();
+let equippedHeldItems = new Set();
+let unlockedShinyIds = new Set();
+let activeShinyIds = new Set();
+let hallOfFameRecords = [];
+let lastResultSummary = null;
+
+function formatDuration(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
+
+function loadV2MetaState() {
+  try {
+    const rawItems = JSON.parse(localStorage.getItem(STORAGE_ITEMS_KEY) || '{}');
+    if (Array.isArray(rawItems.owned)) ownedHeldItems = new Set(rawItems.owned);
+    if (Array.isArray(rawItems.equipped)) equippedHeldItems = new Set(rawItems.equipped.slice(0, 2));
+    const rawShiny = JSON.parse(localStorage.getItem(STORAGE_SHINY_KEY) || '{}');
+    if (Array.isArray(rawShiny.unlocked)) unlockedShinyIds = new Set(rawShiny.unlocked);
+    if (Array.isArray(rawShiny.active)) activeShinyIds = new Set(rawShiny.active);
+    const rawRec = JSON.parse(localStorage.getItem(STORAGE_RECORDS_KEY) || '[]');
+    if (Array.isArray(rawRec)) hallOfFameRecords = rawRec.slice(0, 10);
+  } catch {
+    // Safe fallback
+  }
+  syncItemsBadge();
+}
+
+function saveV2MetaState() {
+  try {
+    localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify({
+      owned: Array.from(ownedHeldItems),
+      equipped: Array.from(equippedHeldItems),
+    }));
+    localStorage.setItem(STORAGE_SHINY_KEY, JSON.stringify({
+      unlocked: Array.from(unlockedShinyIds),
+      active: Array.from(activeShinyIds),
+    }));
+    localStorage.setItem(STORAGE_RECORDS_KEY, JSON.stringify(hallOfFameRecords.slice(0, 10)));
+  } catch {
+    // Safe fallback
+  }
+  syncItemsBadge();
+}
+
+function syncItemsBadge() {
+  if (dom.itemsCount) dom.itemsCount.textContent = String(equippedHeldItems.size);
+  if (dom.itemsModalCount) dom.itemsModalCount.textContent = `${equippedHeldItems.size}/2`;
+}
+
+function saveHallOfFameRecord(summary, isVictory) {
+  if (!summary || !summary.hero) return;
+  hallOfFameRecords.push({
+    heroId: summary.hero.id,
+    heroName: summary.hero.name,
+    score: summary.score || 0,
+    wave: summary.wave || 1,
+    difficulty: summary.difficultyId || selectedDifficulty || 'normal',
+    duration: summary.runDuration || 0,
+    victory: !!isVictory,
+    date: new Date().toLocaleDateString(),
+  });
+  hallOfFameRecords.sort((a, b) => b.score - a.score);
+  hallOfFameRecords = hallOfFameRecords.slice(0, 10);
+  saveV2MetaState();
+}
+
+function renderItemsModal() {
+  if (!dom.itemsGrid) return;
+  syncItemsBadge();
+  const selPoke = pokemonMap.get(selectedHeroId);
+  if (dom.shinyToggleBar && selPoke) {
+    const lv = (pokemonProgress[selPoke.id]?.level) || 1;
+    const isShinyUnlocked = unlockedShinyIds.has(selPoke.id) || lv >= 50;
+    const isShinyOn = activeShinyIds.has(selPoke.id);
+    if (isShinyUnlocked) {
+      dom.shinyToggleBar.innerHTML = `
+        <span>✨ <strong>${selPoke.name}</strong> Shiny Form (${lv >= 50 ? 'Unlocked via LV 50+' : 'Owned'})</span>
+        <button id="btn-toggle-shiny" type="button" class="hud-btn ${isShinyOn ? 'active' : ''}">${isShinyOn ? '✨ SHINY ON' : 'ENABLE SHINY'}</button>
+      `;
+      dom.shinyToggleBar.querySelector('#btn-toggle-shiny')?.addEventListener('click', () => {
+        if (activeShinyIds.has(selPoke.id)) activeShinyIds.delete(selPoke.id);
+        else activeShinyIds.add(selPoke.id);
+        saveV2MetaState();
+        renderItemsModal();
+      });
+    } else {
+      dom.shinyToggleBar.innerHTML = `
+        <span>✨ Unlock <strong>${selPoke.name}</strong> Shiny Sparkle Skin (free at LV 50, or 400 PTS)</span>
+        <button id="btn-buy-shiny" type="button" class="unlock-random-btn" ${pokePoints < 400 ? 'disabled' : ''}>✨ UNLOCK (400 PTS)</button>
+      `;
+      dom.shinyToggleBar.querySelector('#btn-buy-shiny')?.addEventListener('click', () => {
+        if (pokePoints < 400) return;
+        pokePoints -= 400;
+        unlockedShinyIds.add(selPoke.id);
+        activeShinyIds.add(selPoke.id);
+        saveProgress(true);
+        saveV2MetaState();
+        syncProgressUI();
+        renderItemsModal();
+      });
+    }
+  }
+
+  dom.itemsGrid.innerHTML = '';
+  for (const item of HELD_ITEMS_POOL) {
+    const owned = ownedHeldItems.has(item.id);
+    const equipped = equippedHeldItems.has(item.id);
+    const card = document.createElement('div');
+    card.className = `badge-card${equipped ? ' earned' : ''}`;
+    card.style.setProperty('--badge-color', item.color);
+    card.innerHTML = `
+      <div class="badge-top">
+        <span class="badge-icon">${item.icon}</span>
+        <span class="badge-cat">${equipped ? 'EQUIPPED' : (owned ? 'OWNED' : `⭐ ${item.cost} PTS`)}</span>
+      </div>
+      <div class="badge-name">${item.name}</div>
+      <div class="badge-req">${item.desc}</div>
+      <div class="badge-bonus">
+        <button type="button" class="hud-btn ${equipped ? 'active' : ''}" ${!owned && pokePoints < item.cost ? 'disabled' : ''}>
+          ${equipped ? 'UNEQUIP' : (owned ? (equippedHeldItems.size >= 2 ? 'SLOTS FULL (2/2)' : 'EQUIP') : `BUY · ⭐ ${item.cost}`)}
+        </button>
+      </div>
+    `;
+    const btn = card.querySelector('button');
+    btn?.addEventListener('click', () => {
+      if (!owned) {
+        if (pokePoints < item.cost) return;
+        pokePoints -= item.cost;
+        ownedHeldItems.add(item.id);
+        if (equippedHeldItems.size < 2) equippedHeldItems.add(item.id);
+        saveProgress(true);
+        syncProgressUI();
+      } else if (equipped) {
+        equippedHeldItems.delete(item.id);
+      } else if (equippedHeldItems.size < 2) {
+        equippedHeldItems.add(item.id);
+      }
+      saveV2MetaState();
+      renderItemsModal();
+    });
+    dom.itemsGrid.appendChild(card);
+  }
+}
+
+function renderRecordsModal() {
+  if (!dom.recordsList) return;
+  if (hallOfFameRecords.length === 0) {
+    dom.recordsList.innerHTML = '<div class="empty-pokedex">No completed runs yet — enter the arena to set your first record!</div>';
+    return;
+  }
+  dom.recordsList.innerHTML = hallOfFameRecords.map((r, i) => `
+    <div class="record-row">
+      <span class="record-rank">#${i + 1}</span>
+      <div class="record-main">
+        <strong>${r.victory ? '👑 ' : ''}${r.heroName}</strong>
+        <span>Wave ${r.wave} · ${String(r.difficulty).toUpperCase()} · ${formatDuration(r.duration)}</span>
+      </div>
+      <div class="record-score">${r.score.toLocaleString()}</div>
+    </div>
+  `).join('');
+}
+
+function buildShareGiftUrl() {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const toVal = (dom.shareToInput?.value || '').trim();
+  const fromVal = (dom.shareFromInput?.value || '').trim();
+  const params = new URLSearchParams();
+  if (toVal) params.set('to', toVal);
+  if (fromVal) params.set('from', fromVal);
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
+function generateVictoryPostcardPng() {
+  const s = lastResultSummary;
+  if (!s) return;
+  const c = document.createElement('canvas');
+  c.width = 1080;
+  c.height = 620;
+  const ctx = c.getContext('2d');
+
+  // Deep festive winter night gradient
+  const grad = ctx.createLinearGradient(0, 0, 1080, 620);
+  grad.addColorStop(0, '#071326');
+  grad.addColorStop(0.5, '#0f233c');
+  grad.addColorStop(1, '#1a1033');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1080, 620);
+
+  // Festive gold border
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(20, 20, 1040, 580);
+
+  // Snowflakes
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.45)';
+  for (let i = 0; i < 60; i++) {
+    const sx = (i * 197) % 1040 + 20;
+    const sy = (i * 113) % 580 + 20;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2 + (i % 3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Title & Greeting
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 28px system-ui, sans-serif';
+  ctx.fillText('🎄 POKÉSTRIKE: CHRISTMAS SPECIAL 🎄', 540, 88);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '900 50px system-ui, sans-serif';
+  ctx.fillText(`Merry Christmas, ${s.receiver}!`, 540, 155);
+
+  // Draw winning Pokémon artwork if loaded in engine cache
+  const img = engine?._getImage(s.hero.id, activeShinyIds.has(s.hero.id));
+  if (img && img.complete && img.naturalWidth > 0) {
+    ctx.drawImage(img, 430, 185, 220, 220);
+  }
+
+  // Stats banner
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 26px system-ui, sans-serif';
+  ctx.fillText(`${s.hero.name.toUpperCase()}  ·  WAVE ${s.wave}  ·  SCORE ${(s.score || 0).toLocaleString()}  ·  ${formatDuration(s.runDuration || 0)}`, 540, 456);
+
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 30px system-ui, sans-serif';
+  ctx.fillText(`To: ${s.receiver}   ·   From: ${s.sender}`, 540, 526);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 18px system-ui, sans-serif';
+  ctx.fillText('Built by Jethro Cheung · pokexmas.z-one.com.hk', 540, 572);
+
+  try {
+    const url = c.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `PokeStrike-Christmas-${s.receiver.replace(/[^a-z0-9]/gi, '_')}.png`;
+    a.click();
+  } catch {
+    window.alert('Postcard ready! (Browser blocked direct PNG download on tainted remote sprite.)');
+  }
+}
+
+function bindV2ModalEvents() {
+  dom.btnItems?.addEventListener('click', () => {
+    renderItemsModal();
+    dom.itemsModal?.classList.remove('hidden');
+  });
+  dom.btnItemsClose?.addEventListener('click', () => dom.itemsModal?.classList.add('hidden'));
+
+  dom.btnRecords?.addEventListener('click', () => {
+    renderRecordsModal();
+    dom.recordsModal?.classList.remove('hidden');
+  });
+  dom.btnRecordsClose?.addEventListener('click', () => dom.recordsModal?.classList.add('hidden'));
+
+  const updateSharePreview = () => {
+    if (dom.shareUrlPreview) dom.shareUrlPreview.value = buildShareGiftUrl();
+  };
+  dom.btnShareGift?.addEventListener('click', () => {
+    if (dom.shareFromInput && !dom.shareFromInput.value) {
+      dom.shareFromInput.value = savedPlayerName || 'Jethro Cheung';
+    }
+    updateSharePreview();
+    dom.shareModal?.classList.remove('hidden');
+  });
+  dom.btnShareClose?.addEventListener('click', () => dom.shareModal?.classList.add('hidden'));
+  dom.shareToInput?.addEventListener('input', updateSharePreview);
+  dom.shareFromInput?.addEventListener('input', updateSharePreview);
+  dom.btnShareCopy?.addEventListener('click', async () => {
+    const url = buildShareGiftUrl();
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: '🎄 PokéStrike: Christmas Special', text: 'Play your Christmas Pokémon gift!', url });
+        return;
+      } catch {
+        // Fallback to clipboard
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      dom.btnShareCopy.textContent = '✓ LINK COPIED!';
+      setTimeout(() => { dom.btnShareCopy.textContent = '📋 COPY / SHARE LINK'; }, 1800);
+    } catch {
+      dom.shareUrlPreview?.select();
+    }
+  });
+
+  dom.btnSavePostcard?.addEventListener('click', () => generateVictoryPostcardPng());
 }
 
 init().catch((err) => {

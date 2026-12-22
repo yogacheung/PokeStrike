@@ -19,8 +19,14 @@ A 60 FPS top-down elemental Pokémon action-shooter built for **Web (Desktop + i
 - **Capped Upgrades & Expiring Temporary Buffs**:
   - Every permanent Poké-Item upgrade tracks level caps (`LV X/Y`) and hides once maxed; temporary buffs like **Star Candy Overdrive** hide while active and automatically re-appear after expiring.
 - **Christmas Special Atmosphere & Personalized Gift Ending**:
-  - Winter arena with Aurora Borealis, 4 decorated Christmas trees, fairy lights, wreath, falling snow, Santa hats, and synthesized **Christmas Background Music** (*Jingle Bells* + *We Wish You a Merry Christmas* Web Audio medley with independent BGM toggle).
-  - **Startup Trainer Name Prompt** (automatically skipped when `?to=Name`, `?name=Name`, or `?receiver=Name` is in the URL) that personalizes the top-left HUD Trainer badge and all **3 Christmas Ending Tiers** (Simple Defeat Card, Level 10+ Milestone Card, and Animated Gift Box Opening on Final Boss Victory — `From: Jethro Cheung`).
+  - Winter arena with Aurora Borealis, 4 decorated Christmas trees, fairy lights, wreath, falling snow, Santa hats, **destructible Ice Pillar cover**, **shootable Mystery Christmas Gift Crates**, and **Elemental Wave Weather** (*Aurora Surge*, *Blizzard Gust*, *Sandstorm*, *Distortion Realm*).
+  - Synthesized **Christmas Background Music** (*Jingle Bells* + *We Wish You a Merry Christmas* medley) that automatically shifts into a dramatic minor-key **Carol of the Bells** theme during Boss battles!
+  - **Startup Trainer Name Prompt** (skipped when `?to=Name` / `?from=Sender` is in the URL), **🎁 Send Gift Link Builder**, **📸 Downloadable Victory Postcard PNG**, and all **3 Christmas Ending Tiers**.
+- **End-Game Modes, Build Crafting & Collection**:
+  - **5 Modes**: *Normal*, *Hard*, *Expert*, *Master*, and **👑 Boss Rush** (all 7 bosses back-to-back with speedrun timer).
+  - **🎒 Held Items Shop** (equip up to 2: *Focus Sash*, *Lucky Egg*, *Shell Bell*, *Amulet Coin*, *Muscle Band*), **Party Type Synergies**, **✨ Shiny Pokémon Prestige Skins**, **12 Trainer Achievement Badges**, **Stage Evolutions up to LV 100 Mega**, and **🏆 Top 10 Hall of Fame**.
+- **iPhone PWA Full-Screen & Mobile Game Feel**:
+  - Supports iPhone **"Add to Home Screen"** fullscreen PWA mode, responsive mobile arena zoom-out (`worldScale`), **Auto-Aim Lock Reticle**, **Off-Screen Boss/Pokéball Edge Arrows**, and **Low-HP Heartbeat Vignette**.
 - **Offline & Hosted Server Reliability**:
   - Core starters, early enemies, and all 7 bosses are embedded as base64 data URIs in the standalone HTML; all remaining 1,001 species use the global `cdn.jsdelivr.net` edge CDN with automatic 5-step multi-CDN fallback.
 - **Desktop & Phone/Tablet Touch Controls**:

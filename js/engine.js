@@ -6,7 +6,9 @@ import {
   SECOND_SKILL_POOL,
   STARTER_IDS,
   UPGRADE_POOL,
+  WAVE_WEATHERS,
   bindImageFallback,
+  computePartySynergies,
   getDifficultyConfig,
   getHeroKit,
   getLevelStatMultipliers,
@@ -14,6 +16,8 @@ import {
   getTypeEffectiveness,
   isMegaPokemon,
 } from './types.js';
+
+const BOSS_RUSH_KEYS = [3, 6, 9, 12, 15, 18, 19];
 
 const ENEMY_BEHAVIOR = {
   41:  { ai: 'rusher',     speed: 145, hp: 34,  radius: 22, score: 60,  fireRate: 0,   contactDmg: 10 }, // Zubat
@@ -209,16 +213,29 @@ export class PokeStrikeEngine {
     }
   }
 
-  _getImage(id) {
-    let img = this.images.get(id);
+  _getImage(id, isShiny = false) {
+    const key = isShiny ? `${id}_shiny` : id;
+    let img = this.images.get(key);
     if (!img) {
       const poke = this.pokemonMap.get(id);
       if (!poke) return null;
       img = new Image();
-      bindImageFallback(img, poke);
-      this.images.set(id, img);
+      bindImageFallback(img, poke, isShiny);
+      this.images.set(key, img);
     }
     return img;
+  }
+
+  setHeldItems(ids) {
+    this.heldItems = new Set(Array.isArray(ids) ? ids : []);
+  }
+
+  setShinyIds(ids) {
+    this.shinyIds = new Set(Array.isArray(ids) ? ids : []);
+  }
+
+  _recomputePartySynergies() {
+    this.partySynergy = computePartySynergies(this.party || []);
   }
 
   setUnlockedHeroIds(ids) {
@@ -646,12 +663,18 @@ export class PokeStrikeEngine {
     this.sound.unlock();
     this.difficulty = getDifficultyConfig(difficultyId);
     this.difficultyId = this.difficulty.id;
+    this.maxWaves = this.difficulty.bossRush ? BOSS_RUSH_KEYS.length : 39;
+    this.focusSashUsed = false;
+    this.runDuration = 0;
+    this.props = [];
+    this.weather = WAVE_WEATHERS.clear;
+    const hasMuscle = this.heldItems && this.heldItems.has('muscle-band');
     this.runMods = {
       armor: 0,
-      speedMult: 1,
+      speedMult: hasMuscle ? 1.08 : 1,
       dashCdMult: 1,
       fireRateMult: 1,
-      damageBonus: 0,
+      damageBonus: hasMuscle ? 0.14 : 0,
       extraProjectiles: 0,
       bonusPierce: 0,
       projSpeedMult: 1,
@@ -665,6 +688,7 @@ export class PokeStrikeEngine {
     this.runRewarded = false;
     this.party = [this._createPartyMember(heroId, 25)];
     this.activePartyIndex = 0;
+    this._recomputePartySynergies();
     this.faintedHeroIds = new Set();
     this.player = null;
     this._syncPlayerFromActiveMember(false);
@@ -919,16 +943,31 @@ export class PokeStrikeEngine {
     this.activeBoss = null;
     this.callbacks.onBossChange?.(null);
 
-    const isUlt = this.ultimateMode || waveNum > this.maxWaves;
-    const bossInfo = BOSS_CONFIG[waveNum] || (
-      isUlt && waveNum % 2 === 0
-        ? ULTIMATE_BOSS_ROTATION[Math.floor((waveNum - this.maxWaves) / 2) % ULTIMATE_BOSS_ROTATION.length]
-        : null
-    );
+    const isBossRush = !!this.difficulty?.bossRush;
+    const isUlt = this.ultimateMode || (!isBossRush && waveNum > this.maxWaves);
+    const bossInfo = isBossRush
+      ? BOSS_CONFIG[BOSS_RUSH_KEYS[(waveNum - 1) % BOSS_RUSH_KEYS.length]]
+      : (BOSS_CONFIG[waveNum] || (
+          isUlt && waveNum % 2 === 0
+            ? ULTIMATE_BOSS_ROTATION[Math.floor((waveNum - this.maxWaves) / 2) % ULTIMATE_BOSS_ROTATION.length]
+            : null
+        ));
     const pool = WAVE_SPAWNS[waveNum] || WAVE_SPAWNS[38];
-    const count = bossInfo
-      ? Math.min(18, 6 + Math.floor(waveNum * 0.45))
-      : Math.min(34, 9 + Math.floor(waveNum * 1.35));
+    const count = isBossRush
+      ? 2
+      : (bossInfo
+          ? Math.min(18, 6 + Math.floor(waveNum * 0.45))
+          : Math.min(34, 9 + Math.floor(waveNum * 1.35)));
+
+    // Wave elemental weather
+    if (waveNum === 12) this.weather = WAVE_WEATHERS.sandstorm;
+    else if (waveNum === 18) this.weather = WAVE_WEATHERS.distortion;
+    else if ([4, 8, 14, 19].includes(waveNum) || isBossRush) this.weather = WAVE_WEATHERS.aurora;
+    else if ([5, 11, 16].includes(waveNum)) this.weather = WAVE_WEATHERS.blizzard;
+    else this.weather = WAVE_WEATHERS.clear;
+
+    // Spawn interactive Christmas arena props (Ice Pillar cover + Mystery Gift Crates)
+    this._spawnWaveProps();
 
     this.spawnQueue = [];
     for (let i = 0; i < count; i++) {
@@ -938,20 +977,65 @@ export class PokeStrikeEngine {
     if (bossInfo) {
       this.spawnQueue.unshift({ id: bossInfo.id, isBoss: true, bossInfo });
       this.sound.playBossWarning();
+      this.sound.setBgmMode('boss');
       const bossPoke = this.pokemonMap.get(bossInfo.id);
-      const label = isUlt ? `🔥 ULTIMATE BOSS W${waveNum}` : `BOSS WAVE ${waveNum}`;
+      const label = isBossRush
+        ? `👑 BOSS RUSH ${waveNum}/${this.maxWaves}`
+        : (isUlt ? `🔥 ULTIMATE BOSS W${waveNum}` : `BOSS WAVE ${waveNum}`);
       this.callbacks.onBanner?.(
         label,
         `${bossPoke.name.toUpperCase()} — ${bossInfo.title}`,
         bossInfo.accent
       );
     } else {
+      this.sound.setBgmMode('combat');
       const label = isUlt ? `🔥 ULTIMATE WAVE ${waveNum}` : `WAVE ${waveNum}`;
-      this.callbacks.onBanner?.(label, `Defeat ${count} Wild Pokémon`, isUlt ? '#f43f5e' : '#38bdf8');
+      const weatherNote = this.weather.id !== 'clear' ? ` · ${this.weather.icon} ${this.weather.label}` : '';
+      this.callbacks.onBanner?.(label, `Defeat ${count} Wild Pokémon${weatherNote}`, isUlt ? '#f43f5e' : '#38bdf8');
     }
 
     this.spawnTimer = 0.6;
     this._syncHud();
+  }
+
+  _spawnWaveProps() {
+    this.props = [];
+    const padX = Math.max(85, this.width * 0.14);
+    const padY = Math.max(this.safeTop + 36, this.height * 0.18);
+    const usableW = Math.max(120, this.width - padX * 2);
+    const usableH = Math.max(100, this.height - padY - Math.max(this.safeBottom + 36, this.height * 0.18));
+
+    // 2-3 Destructible Ice Pillar / Snowman Cover blocks (shield player from enemy bullets)
+    const coverCount = this.width < 640 ? 2 : 3;
+    for (let i = 0; i < coverCount; i++) {
+      const x = padX + ((i + 0.5) / coverCount) * usableW + (Math.random() - 0.5) * 40;
+      const y = padY + (i % 2 === 0 ? 0.28 : 0.72) * usableH;
+      this.props.push({
+        kind: 'cover',
+        x,
+        y,
+        radius: 22,
+        hp: 10,
+        maxHp: 10,
+        hitFlash: 0,
+      });
+    }
+
+    // 1-2 Shootable Mystery Christmas Gift Crates
+    const crateCount = this.wave % 2 === 0 ? 2 : 1;
+    for (let i = 0; i < crateCount; i++) {
+      const x = padX + Math.random() * usableW;
+      const y = padY + Math.random() * usableH;
+      this.props.push({
+        kind: 'crate',
+        x,
+        y,
+        radius: 20,
+        hp: 4,
+        maxHp: 4,
+        hitFlash: 0,
+      });
+    }
   }
 
   _spawnEnemy(entry) {
@@ -1614,7 +1698,7 @@ export class PokeStrikeEngine {
     const p = this.player;
     const statPower = Math.max(p.poke.stats.attack, p.poke.stats.spAttack);
     const lvMult = p.lvMult?.dmgMult || 1;
-    const badgeDmgMult = 1 + (this.badgeBonuses?.dmgPct || 0);
+    const badgeDmgMult = 1 + (this.badgeBonuses?.dmgPct || 0) + (this.partySynergy?.damageBonus || 0);
     const raw = (16 + statPower * 0.145) * p.kit.damageMult * lvMult * badgeDmgMult;
     return raw * (1 + p.damageBonus);
   }
@@ -1837,15 +1921,20 @@ export class PokeStrikeEngine {
       }
     }
 
-    // Gentle passive skill charge trickle during active combat (scaled down by enemy level)
+    // Gentle passive skill charge trickle during active combat (boosted by Aurora weather)
+    this.runDuration = (this.runDuration || 0) + dt;
     this.skillChargeCd = Math.max(0, (this.skillChargeCd || 0) - dt);
+    if (this.weather && this.weather.id === 'blizzard' && p) {
+      p.x = Math.max(28, Math.min(this.width - 28, p.x + 18 * dt));
+    }
     if (this.enemies.length > 0 && this.skillEffects.length === 0) {
       const waveDamp = this._getSkillChargeDamping(this._getWaveEnemyLevel(this.wave));
+      const weatherMult = this.weather?.id === 'aurora' ? 1.18 : 1.0;
       if (p.ult < 100) {
-        p.ult = Math.min(100, p.ult + 0.42 * p.ultChargeMult * waveDamp * dt);
+        p.ult = Math.min(100, p.ult + 0.42 * p.ultChargeMult * waveDamp * weatherMult * dt);
       }
       if (this.secondSkill && this.secondSkillCharge < 100) {
-        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 0.45 * p.ultChargeMult * waveDamp * dt);
+        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 0.45 * p.ultChargeMult * waveDamp * weatherMult * dt);
       }
     }
 
@@ -1878,6 +1967,7 @@ export class PokeStrikeEngine {
           expHeroId: this.party[this.activePartyIndex]?.baseHeroId || p.poke.id,
           difficultyId: this.difficultyId,
           wave: this.wave,
+          runDuration: Math.round(this.runDuration || 0),
           hero: p.poke,
         });
       } else {
@@ -2174,9 +2264,54 @@ export class PokeStrikeEngine {
         }
       }
 
+      // Check collision against shootable Mystery Christmas Gift Crates
+      if (!consumed && this.props && this.props.length > 0) {
+        for (let pi = this.props.length - 1; pi >= 0; pi--) {
+          const prop = this.props[pi];
+          if (prop.kind !== 'crate') continue;
+          if (Math.hypot(pr.x - prop.x, pr.y - prop.y) <= prop.radius + pr.radius) {
+            prop.hp -= 1;
+            prop.hitFlash = 0.14;
+            this._burstParticles(prop.x, prop.y, '#fbbf24', 6, 120);
+            if (prop.hp <= 0) {
+              this._openMysteryCrate(prop);
+              this.props.splice(pi, 1);
+            }
+            if (pr.pierce <= 0) {
+              consumed = true;
+            }
+            break;
+          }
+        }
+      }
+
       if (consumed) {
         this.projectiles.splice(i, 1);
       }
+    }
+  }
+
+  _openMysteryCrate(prop) {
+    this.sound.playPickup();
+    this._addShockwave(prop.x, prop.y, 95, '#fbbf24', 0.35, 4);
+    this._burstParticles(prop.x, prop.y, '#ef4444', 12, 180);
+    this._burstParticles(prop.x, prop.y, '#fbbf24', 12, 180);
+    const roll = Math.random();
+    if (roll < 0.35 && this.player) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 30);
+      this._addFloatingText(prop.x, prop.y - 22, '🎁 +30 HP GIFT!', '#22c55e', 15);
+    } else if (roll < 0.65 && this.player) {
+      this.player.ult = Math.min(100, this.player.ult + 22);
+      if (this.secondSkill) this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 22);
+      this._addFloatingText(prop.x, prop.y - 22, '🎁 +22% SKILL GIFT!', '#ec4899', 15);
+    } else if (roll < 0.85 && this.player) {
+      this.player.boostTimer = Math.max(this.player.boostTimer || 0, 12.0);
+      this._addFloatingText(prop.x, prop.y - 22, '🎁 12s OVERDRIVE!', '#fbbf24', 15);
+    } else {
+      const bonus = 20;
+      this.pointsEarned += bonus;
+      this.callbacks.onPointsEarned?.(bonus);
+      this._addFloatingText(prop.x, prop.y - 22, `🎁 +${bonus} PTS!`, '#fbbf24', 15);
     }
   }
 
@@ -2273,15 +2408,27 @@ export class PokeStrikeEngine {
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      // Reduced long-term PokePoints progression scaled by Difficulty, Badges, Trainer Level & Ultimate Mode
+      // Reduced long-term PokePoints progression scaled by Difficulty, Badges, Trainer Level, Amulet Coin & Ultimate Mode
       const diffPtsMult = this.difficulty?.ptsMult || 1.0;
       const badgePtsMult = 1 + (this.badgeBonuses?.ptsPct || 0) + (this.trainerBonuses?.ptsPct || 0);
+      const amuletMult = this.heldItems && this.heldItems.has('amulet-coin') ? 1.30 : 1.0;
       const ultPtsMult = this.ultimateMode ? 1.35 : 1.0;
       const pts = enemy.isBoss
-        ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * badgePtsMult * ultPtsMult))
-        : Math.max(1, Math.round(enemy.score * 0.016 * diffPtsMult * badgePtsMult * ultPtsMult));
+        ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * badgePtsMult * amuletMult * ultPtsMult))
+        : Math.max(1, Math.round(enemy.score * 0.016 * diffPtsMult * badgePtsMult * amuletMult * ultPtsMult));
       this.pointsEarned += pts;
       this.callbacks.onPointsEarned?.(pts);
+
+      // Shell Bell Held Item: heal +16 HP every 8 kills, +25 HP on Boss defeat
+      if (this.player && this.heldItems && this.heldItems.has('shell-bell')) {
+        if (enemy.isBoss) {
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + 25);
+          this._addFloatingText(this.player.x, this.player.y - 38, '🔔 +25 HP SHELL BELL', '#22c55e', 13);
+        } else if (this.kills % 8 === 0) {
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + 16);
+          this._addFloatingText(this.player.x, this.player.y - 34, '🔔 +16 HP', '#22c55e', 12);
+        }
+      }
 
       if (this.player && !fromSkill) {
         const killDamp = this._getSkillChargeDamping(enemy.level || this._getWaveEnemyLevel(this.wave));
@@ -2298,6 +2445,7 @@ export class PokeStrikeEngine {
         this.hitStop = 0.08;
         this._addShake(14, 0.45);
         this.activeBoss = null;
+        this.sound.setBgmMode('combat');
         this.callbacks.onBossChange?.(null);
         // Only Bosses drop Summon Pokéballs (with chance), plus bonus HP/MP/Candy drops
         if (Math.random() < 0.70) {
@@ -2948,6 +3096,31 @@ export class PokeStrikeEngine {
         continue;
       }
 
+      // Check collision against Ice Pillar / Snowman Cover props (blocks enemy bullets!)
+      let blockedByCover = false;
+      if (this.props && this.props.length > 0) {
+        for (let pi = this.props.length - 1; pi >= 0; pi--) {
+          const prop = this.props[pi];
+          if (prop.kind !== 'cover') continue;
+          if (Math.hypot(ep.x - prop.x, ep.y - prop.y) < prop.radius + ep.radius) {
+            prop.hp -= 1;
+            prop.hitFlash = 0.12;
+            this._burstParticles(ep.x, ep.y, '#bae6fd', 5, 90);
+            if (prop.hp <= 0) {
+              this._burstParticles(prop.x, prop.y, '#e0f2fe', 16, 160);
+              this._addFloatingText(prop.x, prop.y - 18, '❄️ SHATTERED', '#7dd3fc', 12);
+              this.props.splice(pi, 1);
+            }
+            blockedByCover = true;
+            break;
+          }
+        }
+      }
+      if (blockedByCover) {
+        this.enemyProjectiles.splice(i, 1);
+        continue;
+      }
+
       if (Math.hypot(ep.x - p.x, ep.y - p.y) < p.radius + ep.radius - 4) {
         this._damagePlayer(ep.damage);
         this.enemyProjectiles.splice(i, 1);
@@ -2959,8 +3132,25 @@ export class PokeStrikeEngine {
     const p = this.player;
     if (!p || p.invuln > 0) return;
 
-    const dmg = Math.max(3, Math.round(rawDmg * (1 - p.armor)));
+    const synArmor = this.partySynergy?.armorBonus || 0;
+    const totalArmor = Math.min(0.70, p.armor + synArmor);
+    const dmg = Math.max(3, Math.round(rawDmg * (1 - totalArmor)));
     p.hp = Math.max(0, p.hp - dmg);
+
+    // Focus Sash Held Item: survive 1 lethal hit per run at 1 HP with 2.0s invuln!
+    if (p.hp <= 0 && this.heldItems && this.heldItems.has('focus-sash') && !this.focusSashUsed) {
+      this.focusSashUsed = true;
+      p.hp = 1;
+      p.invuln = 2.0;
+      p.hitFlash = 0.25;
+      this.sound.playWaveClear();
+      this._addShockwave(p.x, p.y, 160, '#fbbf24', 0.45, 6);
+      this._burstParticles(p.x, p.y, '#fbbf24', 28, 240);
+      this._addFloatingText(p.x, p.y - 42, '🎗️ FOCUS SASH SAVED YOU!', '#fbbf24', 16);
+      this._syncHud();
+      return;
+    }
+
     p.invuln = 0.72;
     p.hitFlash = 0.2;
     this.combo = 0;
@@ -3192,6 +3382,11 @@ export class PokeStrikeEngine {
       maxWaves: this.maxWaves,
       difficultyId: this.difficultyId,
       ultimateMode: this.ultimateMode,
+      weather: this.weather || WAVE_WEATHERS.clear,
+      partySynergy: this.partySynergy || { labels: [] },
+      runDuration: Math.floor(this.runDuration || 0),
+      focusSashReady: !!(this.heldItems && this.heldItems.has('focus-sash') && !this.focusSashUsed),
+      isShiny: !!(this.shinyIds && this.shinyIds.has(this.player.id)),
       score: this.score,
       pointsEarned: this.pointsEarned,
       boostTimer: Math.ceil(this.player.boostTimer || 0),
@@ -3227,8 +3422,10 @@ export class PokeStrikeEngine {
     if (this.state !== 'menu' && this.player) {
       this._drawSkillEffectsBack(ctx);
       this._drawBossHazards(ctx);
+      this._drawProps(ctx);
       this._drawPickups(ctx);
       this._drawAfterimages(ctx);
+      this._drawAutoAimReticle(ctx);
       this._drawEnemies(ctx);
       this._drawAlly(ctx);
       this._drawPlayer(ctx);
@@ -3240,6 +3437,8 @@ export class PokeStrikeEngine {
       this._drawParticles(ctx);
       this._drawFloatingTexts(ctx);
       this._drawSnow(ctx);
+      this._drawOffscreenIndicators(ctx);
+      this._drawLowHpVignette(ctx);
       this._drawSkillFlash(ctx);
       this._drawTouchOverlay(ctx);
       this._drawCrosshair(ctx);
@@ -3247,6 +3446,139 @@ export class PokeStrikeEngine {
       this._drawSnow(ctx);
     }
 
+    ctx.restore();
+  }
+
+  _drawProps(ctx) {
+    if (!this.props || this.props.length === 0) return;
+    for (const prop of this.props) {
+      if (prop.hitFlash > 0) prop.hitFlash = Math.max(0, prop.hitFlash - 0.016);
+      ctx.save();
+      ctx.translate(prop.x, prop.y);
+      if (prop.kind === 'cover') {
+        // Crystalline Frost Pillar / Snowman Cover
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, prop.radius * 0.72, prop.radius * 0.95, prop.radius * 0.36, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const alpha = 0.55 + (prop.hp / prop.maxHp) * 0.4;
+        ctx.fillStyle = prop.hitFlash > 0 ? '#ffffff' : `rgba(186, 230, 253, ${alpha})`;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -prop.radius);
+        ctx.lineTo(prop.radius * 0.85, -prop.radius * 0.25);
+        ctx.lineTo(prop.radius * 0.65, prop.radius * 0.75);
+        ctx.lineTo(-prop.radius * 0.65, prop.radius * 0.75);
+        ctx.lineTo(-prop.radius * 0.85, -prop.radius * 0.25);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner ice facet shine
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(0, -prop.radius * 0.8);
+        ctx.lineTo(prop.radius * 0.32, 0);
+        ctx.lineTo(-prop.radius * 0.22, prop.radius * 0.4);
+        ctx.closePath();
+        ctx.fill();
+      } else if (prop.kind === 'crate') {
+        // Shootable Christmas Mystery Gift Crate
+        const bob = Math.sin(this.elapsed * 4.5 + prop.x) * 2.5;
+        ctx.translate(0, bob);
+        const r = prop.radius * 0.9;
+        ctx.fillStyle = prop.hitFlash > 0 ? '#fef08a' : '#dc2626';
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.strokeRect(-r, -r, r * 2, r * 2);
+        // Gold ribbon cross
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-3.5, -r, 7, r * 2);
+        ctx.fillRect(-r, -3.5, r * 2, 7);
+        // Bow
+        ctx.beginPath();
+        ctx.arc(-5, -r - 2, 4.5, 0, Math.PI * 2);
+        ctx.arc(5, -r - 2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawAutoAimReticle(ctx) {
+    if (!this.touchMode || !this.autoAimTarget || this.autoAimTarget.hp <= 0) return;
+    const t = this.autoAimTarget;
+    const pulse = 1 + Math.sin(this.elapsed * 9) * 0.1;
+    const r = (t.radius + 9) * pulse;
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.rotate(this.elapsed * 1.8);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const a = (Math.PI / 2) * i;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, a - 0.25, a + 0.25);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _drawOffscreenIndicators(ctx) {
+    const targets = [];
+    if (this.activeBoss && this.activeBoss.hp > 0) {
+      targets.push({ x: this.activeBoss.x, y: this.activeBoss.y, color: '#ef4444', label: 'BOSS' });
+    }
+    for (const pk of this.pickups || []) {
+      if (pk.kind === 'summon') {
+        targets.push({ x: pk.x, y: pk.y, color: '#fbbf24', label: 'BALL' });
+      }
+    }
+    const pad = 26;
+    for (const t of targets) {
+      if (t.x >= pad && t.x <= this.width - pad && t.y >= pad && t.y <= this.height - pad) continue;
+      const cx = this.width / 2;
+      const cy = this.height / 2;
+      const ang = Math.atan2(t.y - cy, t.x - cx);
+      const ex = Math.max(pad, Math.min(this.width - pad, t.x));
+      const ey = Math.max(pad, Math.min(this.height - pad, t.y));
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.rotate(ang);
+      ctx.fillStyle = t.color;
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(-7, -7);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-7, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _drawLowHpVignette(ctx) {
+    const p = this.player;
+    if (!p || p.hp <= 0) return;
+    const ratio = p.hp / Math.max(1, p.maxHp);
+    if (ratio > 0.26) return;
+    const pulse = 0.22 + Math.sin(this.elapsed * 7.5) * 0.12;
+    const grad = ctx.createRadialGradient(
+      this.width / 2,
+      this.height / 2,
+      Math.min(this.width, this.height) * 0.32,
+      this.width / 2,
+      this.height / 2,
+      Math.max(this.width, this.height) * 0.72
+    );
+    grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+    grad.addColorStop(1, `rgba(220, 38, 38, ${pulse})`);
+    ctx.save();
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, this.width, this.height);
     ctx.restore();
   }
 
@@ -3581,8 +3913,8 @@ export class PokeStrikeEngine {
     ctx.restore();
   }
 
-  _drawPokemonSprite(ctx, id, x, y, size, facing, hitFlash, glowColor, bobPhase = 0) {
-    const img = this._getImage(id);
+  _drawPokemonSprite(ctx, id, x, y, size, facing, hitFlash, glowColor, bobPhase = 0, isShiny = false) {
+    const img = this._getImage(id, isShiny);
     const bob = Math.sin(this.elapsed * 6 + bobPhase) * 3;
 
     // Ground shadow
@@ -3759,7 +4091,22 @@ export class PokeStrikeEngine {
     ctx.arc(p.x, p.y, p.radius + 10, aim - 0.35, aim + 0.35);
     ctx.stroke();
 
-    this._drawPokemonSprite(ctx, p.id, p.x, p.y, 64, p.facing, p.hitFlash, col.glow, 0);
+    const isShiny = !!(this.shinyIds && this.shinyIds.has(p.id));
+    if (isShiny) {
+      // Golden shiny shimmer stars orbiting the player
+      ctx.save();
+      ctx.fillStyle = '#fde047';
+      for (let i = 0; i < 4; i++) {
+        const ang = this.elapsed * 2.8 + (Math.PI * 2 * i) / 4;
+        const sx = p.x + Math.cos(ang) * (p.radius + 12);
+        const sy = p.y + Math.sin(ang) * (p.radius + 8);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2 + Math.sin(this.elapsed * 9 + i) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    this._drawPokemonSprite(ctx, p.id, p.x, p.y, 64, p.facing, p.hitFlash, isShiny ? '#fde047' : col.glow, 0, isShiny);
     this._drawSantaHat(ctx, p.x, p.y, 64, p.facing, 0);
 
     if (p.invuln > 0 && Math.floor(this.elapsed * 18) % 2 === 0) {

@@ -5,6 +5,7 @@ import { PokeStrikeEngine } from './engine.js';
 import {
   DIFFICULTY_MODES,
   DIFFICULTY_ORDER,
+  HELD_ITEMS_POOL,
   MAX_POKEMON_LEVEL,
   MAX_TRAINER_LEVEL,
   STARTER_IDS,
@@ -40,6 +41,9 @@ const STORAGE_BADGES_KEY = 'pokestrike_badges_v1';
 const STORAGE_STATS_KEY = 'pokestrike_trainer_stats_v1';
 const STORAGE_TRAINER_KEY = 'pokestrike_trainer_profile_v1';
 const STORAGE_NAME_KEY = 'pokestrike_player_name_v1';
+const STORAGE_ITEMS_KEY = 'pokestrike_held_items_v1';
+const STORAGE_SHINY_KEY = 'pokestrike_shinies_v1';
+const STORAGE_RECORDS_KEY = 'pokestrike_hall_of_fame_v1';
 
 const dom = {
   canvas: $('#game-canvas'),
@@ -153,7 +157,27 @@ const dom = {
   giftCard: $('#gift-card'),
   giftConfetti: $('#gift-confetti'),
   giftToName: $('#gift-to-name'),
+  giftFromName: $('#gift-from-name'),
   giftHint: $('#gift-hint'),
+  btnSavePostcard: $('#btn-save-postcard'),
+  btnItems: $('#btn-items'),
+  itemsCount: $('#items-count'),
+  itemsModal: $('#items-modal'),
+  btnItemsClose: $('#btn-items-close'),
+  itemsModalCount: $('#items-modal-count'),
+  shinyToggleBar: $('#shiny-toggle-bar'),
+  itemsGrid: $('#items-grid'),
+  btnRecords: $('#btn-records'),
+  recordsModal: $('#records-modal'),
+  btnRecordsClose: $('#btn-records-close'),
+  recordsList: $('#records-list'),
+  btnShareGift: $('#btn-share-gift'),
+  shareModal: $('#share-modal'),
+  btnShareClose: $('#btn-share-close'),
+  shareToInput: $('#share-to-input'),
+  shareFromInput: $('#share-from-input'),
+  shareUrlPreview: $('#share-url-preview'),
+  btnShareCopy: $('#btn-share-copy'),
   xmasNoteCard: $('#xmas-note-card'),
   xmasNoteTitle: $('#xmas-note-title'),
   xmasNoteBody: $('#xmas-note-body'),
@@ -178,6 +202,17 @@ function getUrlReceiverName() {
 
 function getReceiverName() {
   return getUrlReceiverName() || savedPlayerName || 'Friend';
+}
+
+function getSenderName() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('from') || '';
+    const cleaned = raw.trim().slice(0, 40);
+    return cleaned || 'Jethro Cheung';
+  } catch {
+    return 'Jethro Cheung';
+  }
 }
 
 function updateGiftForPill() {
@@ -672,12 +707,14 @@ function saveProgressNow() {
 
 function renderDifficultyBar() {
   if (!dom.difficultyPills) return;
-  if (!unlockedDifficulties.has(selectedDifficulty)) selectedDifficulty = 'normal';
+  if (!unlockedDifficulties.has(selectedDifficulty) && !DIFFICULTY_MODES[selectedDifficulty]?.bossRush) {
+    selectedDifficulty = 'normal';
+  }
   dom.difficultyPills.innerHTML = '';
   for (let i = 0; i < DIFFICULTY_ORDER.length; i++) {
     const id = DIFFICULTY_ORDER[i];
     const cfg = DIFFICULTY_MODES[id];
-    const isUnlocked = unlockedDifficulties.has(id);
+    const isUnlocked = unlockedDifficulties.has(id) || !!cfg.bossRush;
     const prevCfg = i > 0 ? DIFFICULTY_MODES[DIFFICULTY_ORDER[i - 1]] : null;
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -692,7 +729,7 @@ function renderDifficultyBar() {
       ? `${cfg.icon} ${cfg.label.toUpperCase()}`
       : `🔒 ${cfg.label.toUpperCase()}`;
     btn.addEventListener('click', () => {
-      if (!unlockedDifficulties.has(id)) return;
+      if (!unlockedDifficulties.has(id) && !cfg.bossRush) return;
       selectedDifficulty = id;
       renderDifficultyBar();
     });
@@ -1692,15 +1729,25 @@ function showResult(isVictory, summary) {
     <div><span>WAVE</span><strong>${summary.wave}</strong></div>
   `;
 
+  const sender = getSenderName();
+  lastResultSummary = { ...summary, isVictory, receiver, sender };
+  saveHallOfFameRecord(summary, isVictory);
+
   if (isVictory) {
     // Condition 3: Won Final Boss -> Animated Gift Box open + popup Merry Christmas message + Ultimate Mode or Exit
-    dom.resultBadge.textContent = '🎄 CHRISTMAS CHAMPION';
+    const isRush = summary.difficultyId === 'boss_rush';
+    dom.resultBadge.textContent = isRush ? '👑 BOSS RUSH CHAMPION' : '🎄 CHRISTMAS CHAMPION';
     dom.resultBadge.className = 'result-badge win';
-    dom.resultTitle.textContent = `${summary.hero.name} Conquered All 39 Waves!`;
-    dom.resultDesc.textContent = `All 39 waves & 17 bosses cleared! Banked: ⭐ ${pokePoints.toLocaleString()} PTS. Challenge 🔥 Ultimate Mode (+50% EXP, +35% PTS) or Exit!`;
+    dom.resultTitle.textContent = isRush
+      ? `${summary.hero.name} Cleared Boss Rush in ${formatDuration(summary.runDuration || 0)}!`
+      : `${summary.hero.name} Conquered All 39 Waves!`;
+    dom.resultDesc.textContent = isRush
+      ? `All 7 Bosses defeated back-to-back! Banked: ⭐ ${pokePoints.toLocaleString()} PTS.`
+      : `All 39 waves & 17 bosses cleared! Banked: ⭐ ${pokePoints.toLocaleString()} PTS. Challenge 🔥 Ultimate Mode (+50% EXP, +35% PTS) or Exit!`;
 
     dom.xmasNoteCard.classList.add('hidden');
     dom.giftToName.textContent = receiver;
+    if (dom.giftFromName) dom.giftFromName.textContent = sender;
     dom.giftStage.classList.remove('hidden', 'opened');
     dom.giftConfetti.innerHTML = '';
     dom.giftHint.textContent = '✨ Opening your Christmas gift… ✨';
@@ -1720,7 +1767,7 @@ function showResult(isVictory, summary) {
     dom.xmasNoteBody.textContent = summary.ultimateMode
       ? `Incredible Ultimate Mode run to Wave ${summary.wave}! You're a true PokéStrike Master!`
       : `Awesome run reaching Wave ${summary.wave}! Defeat the Final Boss on Wave 39 to open your special Christmas Gift Box!`;
-    dom.xmasNoteSign.textContent = `To: ${receiver} · From: Jethro Cheung`;
+    dom.xmasNoteSign.textContent = `To: ${receiver} · From: ${sender}`;
   } else {
     // Condition 1: Lost before Level 10 -> Simple Christmas message
     dom.resultBadge.textContent = '❄️ ARENA DEFEAT';
@@ -1734,7 +1781,7 @@ function showResult(isVictory, summary) {
     dom.xmasNoteCard.classList.add('tier-simple');
     dom.xmasNoteTitle.textContent = `❄️ Merry Christmas, ${receiver}!`;
     dom.xmasNoteBody.textContent = 'Wishing you a joyful holiday! Try again and reach Level 10+!';
-    dom.xmasNoteSign.textContent = `To: ${receiver} · From: Jethro Cheung`;
+    dom.xmasNoteSign.textContent = `To: ${receiver} · From: ${sender}`;
   }
 
   dom.btnEndless.classList.toggle('hidden', !isVictory);
@@ -1767,6 +1814,8 @@ function startGame() {
   dom.hudHeroName.textContent = hero.name.toUpperCase();
 
   engine.setUnlockedHeroIds(Array.from(unlockedIds));
+  engine.setHeldItems(Array.from(equippedHeldItems));
+  engine.setShinyIds(Array.from(activeShinyIds));
   engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
   engine.setTrainerBonuses(getTrainerLevelBonuses(trainerProfile.level));
   engine.resize();
@@ -2233,6 +2282,304 @@ async function init() {
 
   syncAudioUI();
   syncAutoFireUI();
+  loadV2MetaState();
+  bindV2ModalEvents();
+}
+
+// ===== v2 Add-On State: Held Items, Shiny Prestige, Hall of Fame, Gift Link & Postcard PNG =====
+let ownedHeldItems = new Set();
+let equippedHeldItems = new Set();
+let unlockedShinyIds = new Set();
+let activeShinyIds = new Set();
+let hallOfFameRecords = [];
+let lastResultSummary = null;
+
+function formatDuration(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
+
+function loadV2MetaState() {
+  try {
+    const rawItems = JSON.parse(localStorage.getItem(STORAGE_ITEMS_KEY) || '{}');
+    if (Array.isArray(rawItems.owned)) ownedHeldItems = new Set(rawItems.owned);
+    if (Array.isArray(rawItems.equipped)) equippedHeldItems = new Set(rawItems.equipped.slice(0, 2));
+    const rawShiny = JSON.parse(localStorage.getItem(STORAGE_SHINY_KEY) || '{}');
+    if (Array.isArray(rawShiny.unlocked)) unlockedShinyIds = new Set(rawShiny.unlocked);
+    if (Array.isArray(rawShiny.active)) activeShinyIds = new Set(rawShiny.active);
+    const rawRec = JSON.parse(localStorage.getItem(STORAGE_RECORDS_KEY) || '[]');
+    if (Array.isArray(rawRec)) hallOfFameRecords = rawRec.slice(0, 10);
+  } catch {
+    // Safe fallback
+  }
+  syncItemsBadge();
+}
+
+function saveV2MetaState() {
+  try {
+    localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify({
+      owned: Array.from(ownedHeldItems),
+      equipped: Array.from(equippedHeldItems),
+    }));
+    localStorage.setItem(STORAGE_SHINY_KEY, JSON.stringify({
+      unlocked: Array.from(unlockedShinyIds),
+      active: Array.from(activeShinyIds),
+    }));
+    localStorage.setItem(STORAGE_RECORDS_KEY, JSON.stringify(hallOfFameRecords.slice(0, 10)));
+  } catch {
+    // Safe fallback
+  }
+  syncItemsBadge();
+}
+
+function syncItemsBadge() {
+  if (dom.itemsCount) dom.itemsCount.textContent = String(equippedHeldItems.size);
+  if (dom.itemsModalCount) dom.itemsModalCount.textContent = `${equippedHeldItems.size}/2`;
+}
+
+function saveHallOfFameRecord(summary, isVictory) {
+  if (!summary || !summary.hero) return;
+  hallOfFameRecords.push({
+    heroId: summary.hero.id,
+    heroName: summary.hero.name,
+    score: summary.score || 0,
+    wave: summary.wave || 1,
+    difficulty: summary.difficultyId || selectedDifficulty || 'normal',
+    duration: summary.runDuration || 0,
+    victory: !!isVictory,
+    date: new Date().toLocaleDateString(),
+  });
+  hallOfFameRecords.sort((a, b) => b.score - a.score);
+  hallOfFameRecords = hallOfFameRecords.slice(0, 10);
+  saveV2MetaState();
+}
+
+function renderItemsModal() {
+  if (!dom.itemsGrid) return;
+  syncItemsBadge();
+  const selPoke = pokemonMap.get(selectedHeroId);
+  if (dom.shinyToggleBar && selPoke) {
+    const lv = (pokemonProgress[selPoke.id]?.level) || 1;
+    const isShinyUnlocked = unlockedShinyIds.has(selPoke.id) || lv >= 50;
+    const isShinyOn = activeShinyIds.has(selPoke.id);
+    if (isShinyUnlocked) {
+      dom.shinyToggleBar.innerHTML = `
+        <span>✨ <strong>${selPoke.name}</strong> Shiny Form (${lv >= 50 ? 'Unlocked via LV 50+' : 'Owned'})</span>
+        <button id="btn-toggle-shiny" type="button" class="hud-btn ${isShinyOn ? 'active' : ''}">${isShinyOn ? '✨ SHINY ON' : 'ENABLE SHINY'}</button>
+      `;
+      dom.shinyToggleBar.querySelector('#btn-toggle-shiny')?.addEventListener('click', () => {
+        if (activeShinyIds.has(selPoke.id)) activeShinyIds.delete(selPoke.id);
+        else activeShinyIds.add(selPoke.id);
+        saveV2MetaState();
+        renderItemsModal();
+      });
+    } else {
+      dom.shinyToggleBar.innerHTML = `
+        <span>✨ Unlock <strong>${selPoke.name}</strong> Shiny Sparkle Skin (free at LV 50, or 400 PTS)</span>
+        <button id="btn-buy-shiny" type="button" class="unlock-random-btn" ${pokePoints < 400 ? 'disabled' : ''}>✨ UNLOCK (400 PTS)</button>
+      `;
+      dom.shinyToggleBar.querySelector('#btn-buy-shiny')?.addEventListener('click', () => {
+        if (pokePoints < 400) return;
+        pokePoints -= 400;
+        unlockedShinyIds.add(selPoke.id);
+        activeShinyIds.add(selPoke.id);
+        saveProgress(true);
+        saveV2MetaState();
+        syncProgressUI();
+        renderItemsModal();
+      });
+    }
+  }
+
+  dom.itemsGrid.innerHTML = '';
+  for (const item of HELD_ITEMS_POOL) {
+    const owned = ownedHeldItems.has(item.id);
+    const equipped = equippedHeldItems.has(item.id);
+    const card = document.createElement('div');
+    card.className = `badge-card${equipped ? ' earned' : ''}`;
+    card.style.setProperty('--badge-color', item.color);
+    card.innerHTML = `
+      <div class="badge-top">
+        <span class="badge-icon">${item.icon}</span>
+        <span class="badge-cat">${equipped ? 'EQUIPPED' : (owned ? 'OWNED' : `⭐ ${item.cost} PTS`)}</span>
+      </div>
+      <div class="badge-name">${item.name}</div>
+      <div class="badge-req">${item.desc}</div>
+      <div class="badge-bonus">
+        <button type="button" class="hud-btn ${equipped ? 'active' : ''}" ${!owned && pokePoints < item.cost ? 'disabled' : ''}>
+          ${equipped ? 'UNEQUIP' : (owned ? (equippedHeldItems.size >= 2 ? 'SLOTS FULL (2/2)' : 'EQUIP') : `BUY · ⭐ ${item.cost}`)}
+        </button>
+      </div>
+    `;
+    const btn = card.querySelector('button');
+    btn?.addEventListener('click', () => {
+      if (!owned) {
+        if (pokePoints < item.cost) return;
+        pokePoints -= item.cost;
+        ownedHeldItems.add(item.id);
+        if (equippedHeldItems.size < 2) equippedHeldItems.add(item.id);
+        saveProgress(true);
+        syncProgressUI();
+      } else if (equipped) {
+        equippedHeldItems.delete(item.id);
+      } else if (equippedHeldItems.size < 2) {
+        equippedHeldItems.add(item.id);
+      }
+      saveV2MetaState();
+      renderItemsModal();
+    });
+    dom.itemsGrid.appendChild(card);
+  }
+}
+
+function renderRecordsModal() {
+  if (!dom.recordsList) return;
+  if (hallOfFameRecords.length === 0) {
+    dom.recordsList.innerHTML = '<div class="empty-pokedex">No completed runs yet — enter the arena to set your first record!</div>';
+    return;
+  }
+  dom.recordsList.innerHTML = hallOfFameRecords.map((r, i) => `
+    <div class="record-row">
+      <span class="record-rank">#${i + 1}</span>
+      <div class="record-main">
+        <strong>${r.victory ? '👑 ' : ''}${r.heroName}</strong>
+        <span>Wave ${r.wave} · ${String(r.difficulty).toUpperCase()} · ${formatDuration(r.duration)}</span>
+      </div>
+      <div class="record-score">${r.score.toLocaleString()}</div>
+    </div>
+  `).join('');
+}
+
+function buildShareGiftUrl() {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const toVal = (dom.shareToInput?.value || '').trim();
+  const fromVal = (dom.shareFromInput?.value || '').trim();
+  const params = new URLSearchParams();
+  if (toVal) params.set('to', toVal);
+  if (fromVal) params.set('from', fromVal);
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
+function generateVictoryPostcardPng() {
+  const s = lastResultSummary;
+  if (!s) return;
+  const c = document.createElement('canvas');
+  c.width = 1080;
+  c.height = 620;
+  const ctx = c.getContext('2d');
+
+  // Deep festive winter night gradient
+  const grad = ctx.createLinearGradient(0, 0, 1080, 620);
+  grad.addColorStop(0, '#071326');
+  grad.addColorStop(0.5, '#0f233c');
+  grad.addColorStop(1, '#1a1033');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1080, 620);
+
+  // Festive gold border
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(20, 20, 1040, 580);
+
+  // Snowflakes
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.45)';
+  for (let i = 0; i < 60; i++) {
+    const sx = (i * 197) % 1040 + 20;
+    const sy = (i * 113) % 580 + 20;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2 + (i % 3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Title & Greeting
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 28px system-ui, sans-serif';
+  ctx.fillText('🎄 POKÉSTRIKE: CHRISTMAS SPECIAL 🎄', 540, 88);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '900 50px system-ui, sans-serif';
+  ctx.fillText(`Merry Christmas, ${s.receiver}!`, 540, 155);
+
+  // Draw winning Pokémon artwork if loaded in engine cache
+  const img = engine?._getImage(s.hero.id, activeShinyIds.has(s.hero.id));
+  if (img && img.complete && img.naturalWidth > 0) {
+    ctx.drawImage(img, 430, 185, 220, 220);
+  }
+
+  // Stats banner
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 26px system-ui, sans-serif';
+  ctx.fillText(`${s.hero.name.toUpperCase()}  ·  WAVE ${s.wave}  ·  SCORE ${(s.score || 0).toLocaleString()}  ·  ${formatDuration(s.runDuration || 0)}`, 540, 456);
+
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 30px system-ui, sans-serif';
+  ctx.fillText(`To: ${s.receiver}   ·   From: ${s.sender}`, 540, 526);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 18px system-ui, sans-serif';
+  ctx.fillText('Built by Jethro Cheung · pokexmas.z-one.com.hk', 540, 572);
+
+  try {
+    const url = c.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `PokeStrike-Christmas-${s.receiver.replace(/[^a-z0-9]/gi, '_')}.png`;
+    a.click();
+  } catch {
+    window.alert('Postcard ready! (Browser blocked direct PNG download on tainted remote sprite.)');
+  }
+}
+
+function bindV2ModalEvents() {
+  dom.btnItems?.addEventListener('click', () => {
+    renderItemsModal();
+    dom.itemsModal?.classList.remove('hidden');
+  });
+  dom.btnItemsClose?.addEventListener('click', () => dom.itemsModal?.classList.add('hidden'));
+
+  dom.btnRecords?.addEventListener('click', () => {
+    renderRecordsModal();
+    dom.recordsModal?.classList.remove('hidden');
+  });
+  dom.btnRecordsClose?.addEventListener('click', () => dom.recordsModal?.classList.add('hidden'));
+
+  const updateSharePreview = () => {
+    if (dom.shareUrlPreview) dom.shareUrlPreview.value = buildShareGiftUrl();
+  };
+  dom.btnShareGift?.addEventListener('click', () => {
+    if (dom.shareFromInput && !dom.shareFromInput.value) {
+      dom.shareFromInput.value = savedPlayerName || 'Jethro Cheung';
+    }
+    updateSharePreview();
+    dom.shareModal?.classList.remove('hidden');
+  });
+  dom.btnShareClose?.addEventListener('click', () => dom.shareModal?.classList.add('hidden'));
+  dom.shareToInput?.addEventListener('input', updateSharePreview);
+  dom.shareFromInput?.addEventListener('input', updateSharePreview);
+  dom.btnShareCopy?.addEventListener('click', async () => {
+    const url = buildShareGiftUrl();
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: '🎄 PokéStrike: Christmas Special', text: 'Play your Christmas Pokémon gift!', url });
+        return;
+      } catch {
+        // Fallback to clipboard
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      dom.btnShareCopy.textContent = '✓ LINK COPIED!';
+      setTimeout(() => { dom.btnShareCopy.textContent = '📋 COPY / SHARE LINK'; }, 1800);
+    } catch {
+      dom.shareUrlPreview?.select();
+    }
+  });
+
+  dom.btnSavePostcard?.addEventListener('click', () => generateVictoryPostcardPng());
 }
 
 init().catch((err) => {

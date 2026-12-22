@@ -60,7 +60,7 @@ export function getTypeColor(type) {
 
 export const STARTER_IDS = [1, 4, 7, 25, 92];
 
-export const DIFFICULTY_ORDER = ['normal', 'hard', 'expert', 'master'];
+export const DIFFICULTY_ORDER = ['normal', 'hard', 'expert', 'master', 'boss_rush'];
 
 export const DIFFICULTY_MODES = {
   normal: {
@@ -120,8 +120,24 @@ export const DIFFICULTY_MODES = {
     specialRateMult: 1.50,
     ptsMult: 2.25,
     expMult: 2.50,
-    nextId: null,
+    nextId: 'boss_rush',
     desc: '2.75× Enemy HP · +85% Enemy ATK · 2.25× PTS · 2.5× EXP',
+  },
+  boss_rush: {
+    id: 'boss_rush',
+    label: 'Boss Rush',
+    icon: '👑',
+    color: '#fbbf24',
+    hpMult: 1.15,
+    bossHpMult: 1.15,
+    atkMult: 1.15,
+    speedMult: 1.08,
+    specialRateMult: 1.2,
+    ptsMult: 1.75,
+    expMult: 1.75,
+    bossRush: true,
+    nextId: null,
+    desc: 'All 7 Bosses back-to-back · Speedrun Timer · +75% PTS & EXP!',
   },
 };
 
@@ -815,11 +831,20 @@ export const SECOND_SKILL_POOL = [
   },
 ];
 
-export function getPokemonImageUrls(poke) {
+export function getPokemonImageUrls(poke, isShiny = false) {
   if (!poke) return [];
   const id = poke.id;
   const sid = poke.speciesId && poke.speciesId !== id ? poke.speciesId : null;
+  const shinyUrls = isShiny
+    ? [
+        `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/shiny/${id}.png`,
+        `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/shiny/${id}.png`,
+        `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/shiny/${id}.png`,
+        `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/shiny/${id}.png`,
+      ]
+    : [];
   const raw = [
+    ...shinyUrls,
     poke.assets?.artwork,
     `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${id}.png`,
     `https://fastly.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${id}.png`,
@@ -840,9 +865,9 @@ export function getPokemonImageUrls(poke) {
   return out;
 }
 
-export function bindImageFallback(imgEl, poke) {
+export function bindImageFallback(imgEl, poke, isShiny = false) {
   if (!imgEl || !poke) return imgEl;
-  const urls = getPokemonImageUrls(poke);
+  const urls = getPokemonImageUrls(poke, isShiny);
   if (urls.length === 0) return imgEl;
   let idx = 0;
   imgEl.referrerPolicy = 'no-referrer';
@@ -977,3 +1002,83 @@ export const FALLBACK_UPGRADE = {
     p.boostTimer = Math.max(p.boostTimer || 0, 15.0);
   },
 };
+
+export const HELD_ITEMS_POOL = [
+  {
+    id: 'focus-sash',
+    name: 'Focus Sash',
+    icon: '🎗️',
+    cost: 450,
+    color: '#ef4444',
+    desc: 'Survive 1 lethal hit per run at 1 HP with 2.0s invulnerability.',
+  },
+  {
+    id: 'lucky-egg',
+    name: 'Lucky Egg',
+    icon: '🥚',
+    cost: 400,
+    color: '#38bdf8',
+    desc: '+25% Pokémon & Trainer EXP gained from every battle.',
+  },
+  {
+    id: 'shell-bell',
+    name: 'Shell Bell',
+    icon: '🔔',
+    cost: 500,
+    color: '#22c55e',
+    desc: 'Restore +16 HP every 8 kills & +25 HP on every Boss defeat.',
+  },
+  {
+    id: 'amulet-coin',
+    name: 'Amulet Coin',
+    icon: '🪙',
+    cost: 550,
+    color: '#fbbf24',
+    desc: '+30% PokePoints earned for faster Pokédex unlocks.',
+  },
+  {
+    id: 'muscle-band',
+    name: 'Muscle Band',
+    icon: '💪',
+    cost: 500,
+    color: '#f97316',
+    desc: '+14% Attack Damage & +8% Move Speed from Wave 1.',
+  },
+];
+
+export const WAVE_WEATHERS = {
+  clear:      { id: 'clear',      label: 'Snowfall',          icon: '❄️', color: '#94a3b8', desc: 'Crisp winter snowfall.' },
+  aurora:     { id: 'aurora',     label: 'Aurora Surge',      icon: '🌌', color: '#38bdf8', desc: '+18% Special Skill charge rate!' },
+  blizzard:   { id: 'blizzard',   label: 'Blizzard Gust',     icon: '🌨️', color: '#67e8f9', desc: 'Chilly crosswind blows across the arena.' },
+  sandstorm:  { id: 'sandstorm',  label: 'Sandstorm',         icon: '🏜️', color: '#f59e0b', desc: 'Whirling sand boosts Rock/Ground/Steel foes.' },
+  distortion: { id: 'distortion', label: 'Distortion Realm',  icon: '🌀', color: '#a855f7', desc: 'Warped gravity bends space around Giratina.' },
+};
+
+export function computePartySynergies(party) {
+  const result = { labels: [], damageBonus: 0, skillBonus: 0, speedBonus: 0, armorBonus: 0 };
+  if (!Array.isArray(party) || party.length < 2) return result;
+  const typeCounts = new Map();
+  for (const m of party) {
+    const types = m.poke?.types || [];
+    for (const t of types) {
+      typeCounts.set(t, (typeCounts.get(t) || 0) + 1);
+    }
+  }
+  if (typeCounts.has('fire') && typeCounts.has('water') && typeCounts.has('grass')) {
+    result.labels.push('🔥💧🌿 Elemental Trio (+15% DMG)');
+    result.damageBonus += 0.15;
+  }
+  for (const [t, cnt] of typeCounts.entries()) {
+    if (cnt >= 2) {
+      result.labels.push(`⚡ ${t.toUpperCase()} Resonance (+12% Skill)`);
+      result.skillBonus += 0.12;
+      break;
+    }
+  }
+  if (party.length >= 4) {
+    result.labels.push('🤝 Full Squad (+10% SPD & +8% Armor)');
+    result.speedBonus += 0.10;
+    result.armorBonus += 0.08;
+  }
+  return result;
+}
