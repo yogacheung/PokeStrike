@@ -456,6 +456,13 @@ function unlockPokemon(poke, cost) {
     const req = getMegaRequirement(poke, pokemonMap, getPokeProgress, unlockedIds);
     if (!req || !req.canEvolve) return false;
     unlockedIds.add(poke.id);
+    // If this species still has another locked Mega Evolution (e.g. Charizard X & Y),
+    // reset base Pokémon to LV 1 so the player trains it to LV 100 again to unlock the next Mega
+    const siblingMegas = getMegaEvolutionsFor(req.baseId, allPokemon);
+    const hasMoreLockedMegas = siblingMegas.some((m) => !unlockedIds.has(m.id));
+    if (hasMoreLockedMegas) {
+      setPokeProgress(req.baseId, 1, 0);
+    }
     selectedHeroId = poke.id;
     saveProgress(true);
     sound.unlock();
@@ -639,9 +646,17 @@ function openPokemonDetailModal(poke) {
         ? `
           <div class="detail-mega-box">
             <div class="detail-mega-head">
-              <span>✨ MEGA EVOLUTION</span>
+              <span>✨ MEGA EVOLUTION (${megaForms.filter((mf) => unlockedIds.has(mf.id)).length}/${megaForms.length})</span>
               <span class="mega-gate-pill${isUnlocked && prog.level >= MAX_POKEMON_LEVEL ? ' ready' : ''}">
-                ${isUnlocked && prog.level >= MAX_POKEMON_LEVEL ? 'LV 100 READY!' : `Requires LV 100 (${prog.level}/100)`}
+                ${
+                  megaForms.every((mf) => unlockedIds.has(mf.id))
+                    ? 'ALL UNLOCKED'
+                    : (isUnlocked && prog.level >= MAX_POKEMON_LEVEL
+                        ? 'LV 100 READY!'
+                        : (megaForms.some((mf) => unlockedIds.has(mf.id))
+                            ? `Train to LV 100 again (${prog.level}/100)`
+                            : `Requires LV 100 (${prog.level}/100)`))
+                }
               </span>
             </div>
             <div class="detail-mega-list">

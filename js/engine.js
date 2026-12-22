@@ -477,20 +477,16 @@ export class PokeStrikeEngine {
     if (!activeMember || activeMember.isTempMega || isMegaPokemon(activeMember.poke)) return null;
     if (this.pickups.some((pk) => pk.kind === 'mega_evolve')) return null;
 
+    // Only drop a Mega Stone if the player's active Pokémon itself has an un-unlocked Mega Evolution
     const unlockedSet = new Set(this.unlockedHeroIds);
     const baseId = activeMember.baseHeroId || activeMember.id;
     const matchingLockedMegas = [];
-    const otherLockedMegas = [];
     for (const p of this.pokemonMap.values()) {
       if (!isMegaPokemon(p) || unlockedSet.has(p.id)) continue;
       if (p.speciesId === baseId) matchingLockedMegas.push(p.id);
-      else otherLockedMegas.push(p.id);
     }
     if (matchingLockedMegas.length > 0) {
       return matchingLockedMegas[Math.floor(Math.random() * matchingLockedMegas.length)];
-    }
-    if (otherLockedMegas.length > 0) {
-      return otherLockedMegas[Math.floor(Math.random() * otherLockedMegas.length)];
     }
     return null;
   }
@@ -1955,15 +1951,15 @@ export class PokeStrikeEngine {
           const pickId = avail[Math.floor(Math.random() * avail.length)];
           this._spawnPickup(enemy.x, enemy.y - 24, 'summon', pickId);
         }
-        // Wave 10+ Bosses also have a chance to drop a temporary in-game Mega Evolution Stone
-        if (this.wave >= 10 && Math.random() < 0.45) {
+        // Wave 10+ Bosses have a low chance to drop a temporary Mega Stone if the player's Pokémon can Mega Evolve
+        if (this.wave >= 10 && Math.random() < 0.15) {
           const megaId = this._pickTempMegaDropId();
           if (megaId) this._spawnPickup(enemy.x, enemy.y - 44, 'mega_evolve', megaId);
         }
       } else {
         this._addShake(3, 0.08);
-        // Wave 10+ enemies have a chance to drop a temporary in-game Mega Evolution Stone (not saved as unlocked)
-        const megaChance = this.wave >= 10 ? (enemy.isSpecial ? 0.08 : 0.025) : 0;
+        // Wave 10+ enemies have a rare chance to drop a temporary Mega Stone (only if player's Pokémon can Mega Evolve)
+        const megaChance = this.wave >= 10 ? (enemy.isSpecial ? 0.025 : 0.006) : 0;
         if (megaChance > 0 && Math.random() < megaChance) {
           const megaId = this._pickTempMegaDropId();
           if (megaId) {

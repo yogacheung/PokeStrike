@@ -4705,20 +4705,16 @@ class PokeStrikeEngine {
     if (!activeMember || activeMember.isTempMega || isMegaPokemon(activeMember.poke)) return null;
     if (this.pickups.some((pk) => pk.kind === 'mega_evolve')) return null;
 
+    // Only drop a Mega Stone if the player's active Pokémon itself has an un-unlocked Mega Evolution
     const unlockedSet = new Set(this.unlockedHeroIds);
     const baseId = activeMember.baseHeroId || activeMember.id;
     const matchingLockedMegas = [];
-    const otherLockedMegas = [];
     for (const p of this.pokemonMap.values()) {
       if (!isMegaPokemon(p) || unlockedSet.has(p.id)) continue;
       if (p.speciesId === baseId) matchingLockedMegas.push(p.id);
-      else otherLockedMegas.push(p.id);
     }
     if (matchingLockedMegas.length > 0) {
       return matchingLockedMegas[Math.floor(Math.random() * matchingLockedMegas.length)];
-    }
-    if (otherLockedMegas.length > 0) {
-      return otherLockedMegas[Math.floor(Math.random() * otherLockedMegas.length)];
     }
     return null;
   }
@@ -6183,15 +6179,15 @@ class PokeStrikeEngine {
           const pickId = avail[Math.floor(Math.random() * avail.length)];
           this._spawnPickup(enemy.x, enemy.y - 24, 'summon', pickId);
         }
-        // Wave 10+ Bosses also have a chance to drop a temporary in-game Mega Evolution Stone
-        if (this.wave >= 10 && Math.random() < 0.45) {
+        // Wave 10+ Bosses have a low chance to drop a temporary Mega Stone if the player's Pokémon can Mega Evolve
+        if (this.wave >= 10 && Math.random() < 0.15) {
           const megaId = this._pickTempMegaDropId();
           if (megaId) this._spawnPickup(enemy.x, enemy.y - 44, 'mega_evolve', megaId);
         }
       } else {
         this._addShake(3, 0.08);
-        // Wave 10+ enemies have a chance to drop a temporary in-game Mega Evolution Stone (not saved as unlocked)
-        const megaChance = this.wave >= 10 ? (enemy.isSpecial ? 0.08 : 0.025) : 0;
+        // Wave 10+ enemies have a rare chance to drop a temporary Mega Stone (only if player's Pokémon can Mega Evolve)
+        const megaChance = this.wave >= 10 ? (enemy.isSpecial ? 0.025 : 0.006) : 0;
         if (megaChance > 0 && Math.random() < megaChance) {
           const megaId = this._pickTempMegaDropId();
           if (megaId) {
@@ -8713,6 +8709,13 @@ function unlockPokemon(poke, cost) {
     const req = getMegaRequirement(poke, pokemonMap, getPokeProgress, unlockedIds);
     if (!req || !req.canEvolve) return false;
     unlockedIds.add(poke.id);
+    // If this species still has another locked Mega Evolution (e.g. Charizard X & Y),
+    // reset base Pokémon to LV 1 so the player trains it to LV 100 again to unlock the next Mega
+    const siblingMegas = getMegaEvolutionsFor(req.baseId, allPokemon);
+    const hasMoreLockedMegas = siblingMegas.some((m) => !unlockedIds.has(m.id));
+    if (hasMoreLockedMegas) {
+      setPokeProgress(req.baseId, 1, 0);
+    }
     selectedHeroId = poke.id;
     saveProgress(true);
     sound.unlock();
@@ -8896,9 +8899,17 @@ function openPokemonDetailModal(poke) {
         ? `
           <div class="detail-mega-box">
             <div class="detail-mega-head">
-              <span>✨ MEGA EVOLUTION</span>
+              <span>✨ MEGA EVOLUTION (${megaForms.filter((mf) => unlockedIds.has(mf.id)).length}/${megaForms.length})</span>
               <span class="mega-gate-pill${isUnlocked && prog.level >= MAX_POKEMON_LEVEL ? ' ready' : ''}">
-                ${isUnlocked && prog.level >= MAX_POKEMON_LEVEL ? 'LV 100 READY!' : `Requires LV 100 (${prog.level}/100)`}
+                ${
+                  megaForms.every((mf) => unlockedIds.has(mf.id))
+                    ? 'ALL UNLOCKED'
+                    : (isUnlocked && prog.level >= MAX_POKEMON_LEVEL
+                        ? 'LV 100 READY!'
+                        : (megaForms.some((mf) => unlockedIds.has(mf.id))
+                            ? `Train to LV 100 again (${prog.level}/100)`
+                            : `Requires LV 100 (${prog.level}/100)`))
+                }
               </span>
             </div>
             <div class="detail-mega-list">
