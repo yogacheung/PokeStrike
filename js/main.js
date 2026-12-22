@@ -818,6 +818,7 @@ function openPokemonDetailModal(poke) {
   const spdPct = Math.min(100, Math.round((eff.speed / maxStatRef) * 100));
   const hpBonusPct = Math.round((eff.hpMult - 1) * 100);
   const dmgBonusPct = Math.round((eff.dmgMult - 1) * 100);
+  const spdBonusPct = Math.round((eff.speedMult - 1) * 100);
 
   dom.detailContent.innerHTML = `
     <div class="detail-top-row">
@@ -846,7 +847,7 @@ function openPokemonDetailModal(poke) {
             <span>${prog.level >= MAX_POKEMON_LEVEL ? 'MAX LEVEL' : `${prog.exp.toLocaleString()} / ${nextExp.toLocaleString()}`}</span>
           </div>
           <div class="detail-exp-bar"><div style="width:${expPct}%"></div></div>
-          <div class="detail-bonus-note">Level Bonus: +${hpBonusPct}% HP · +${dmgBonusPct}% ATK</div>
+          <div class="detail-bonus-note">Level Bonus: +${hpBonusPct}% HP · +${dmgBonusPct}% ATK · +${spdBonusPct}% SPD</div>
         </div>
       </div>
     </div>
@@ -1475,6 +1476,15 @@ function showResult(isVictory, summary) {
     const lvUpBadge = heroRes.levelsGained > 0
       ? `<span class="levelup-badge">⬆ LEVEL UP! +${heroRes.levelsGained}</span>`
       : (heroRes.isMax ? '<span class="levelup-badge max">★ MAX LV 100</span>' : '');
+    let statGainLine = '';
+    if (heroRes.levelsGained > 0) {
+      const beforeS = getEffectivePokemonStats(expPoke, heroRes.prevLevel);
+      const afterS = getEffectivePokemonStats(expPoke, heroRes.level);
+      const dHp = afterS.maxHp - beforeS.maxHp;
+      const dAtk = afterS.power - beforeS.power;
+      const dSpd = afterS.speed - beforeS.speed;
+      statGainLine = `<div class="exp-team-note">Stats Up: HP ${beforeS.maxHp}→${afterS.maxHp}${dHp > 0 ? ` (+${dHp})` : ''} · ATK ${beforeS.power}→${afterS.power}${dAtk > 0 ? ` (+${dAtk})` : ''} · SPD ${beforeS.speed}→${afterS.speed}${dSpd > 0 ? ` (+${dSpd})` : ''}</div>`;
+    }
     const teamLine = teammates.length > 0
       ? `<div class="exp-team-note">+${allyExp.toLocaleString()} EXP shared with ${teammates.length} party teammate${teammates.length > 1 ? 's' : ''}</div>`
       : '';
@@ -1494,6 +1504,7 @@ function showResult(isVictory, summary) {
         <span>${heroRes.isMax ? 'MAX LEVEL REACHED (100)' : `${heroRes.exp.toLocaleString()} / ${heroRes.nextExp.toLocaleString()} EXP to LV ${heroRes.level + 1}`}</span>
         <span>${expPct}%</span>
       </div>
+      ${statGainLine}
       ${teamLine}
     `;
     const thumb = dom.resultExpCard.querySelector('.exp-hero-thumb');

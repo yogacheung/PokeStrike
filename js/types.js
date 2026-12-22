@@ -362,7 +362,8 @@ export function getLevelStatMultipliers(level = 1) {
     level: lv,
     hpMult: 1 + bonus * 0.012,
     dmgMult: 1 + bonus * 0.010,
-    speedMult: 1 + bonus * 0.002,
+    speedMult: Math.min(1.28, 1 + bonus * 0.003),
+    fireRateMult: Math.min(1.15, 1 + bonus * 0.0015),
   };
 }
 

@@ -552,7 +552,8 @@ export class PokeStrikeEngine {
     const kit = getHeroKit(megaPoke);
     const lvMult = member.lvMult || getLevelStatMultipliers(member.level || 1);
     const bonusHp = this.runMods ? this.runMods.bonusMaxHp : 0;
-    const newMaxHp = Math.round(kit.maxHp * lvMult.hpMult) + bonusHp;
+    const badgeHpMult = 1 + (this.badgeBonuses?.hpPct || 0);
+    const newMaxHp = Math.round(kit.maxHp * lvMult.hpMult * badgeHpMult) + bonusHp;
     const hpRatio = member.hp / Math.max(1, member.maxHp);
 
     member.id = megaPoke.id;
@@ -1622,7 +1623,7 @@ export class PokeStrikeEngine {
     const wantsFire = this.mouse.down || this.settings.autoFire || touchWantsFire;
     if (wantsFire && p.fireCooldown <= 0) {
       const boost = p.boostTimer > 0 ? 1.45 : 1.0;
-      p.fireCooldown = 1 / (p.kit.fireRate * p.fireRateMult * boost);
+      p.fireCooldown = 1 / (p.kit.fireRate * (p.lvMult?.fireRateMult || 1) * p.fireRateMult * boost);
       this._firePlayerWeapon();
     }
 
