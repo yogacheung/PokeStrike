@@ -58,7 +58,7 @@ export function getTypeColor(type) {
   return TYPE_COLORS[type] || TYPE_COLORS.normal;
 }
 
-export const STARTER_IDS = [25, 6, 9, 3, 94];
+export const STARTER_IDS = [1, 4, 7, 25, 92];
 
 export const DIFFICULTY_ORDER = ['normal', 'hard', 'expert', 'master'];
 
@@ -312,26 +312,41 @@ export function getPokemonRarity(poke) {
   return RARITY_META.common;
 }
 
-export function getExpForNextLevel(level) {
+export function getPokemonMaxLevel(poke) {
+  if (!poke) return MAX_POKEMON_LEVEL;
+  if (Number.isInteger(poke.maxLevel) && poke.maxLevel >= 1 && poke.maxLevel <= MAX_POKEMON_LEVEL) {
+    return poke.maxLevel;
+  }
+  return MAX_POKEMON_LEVEL;
+}
+
+export function getNextEvolutionsFor(poke, pokemonMap) {
+  if (!poke || !Array.isArray(poke.evolvesTo) || !pokemonMap) return [];
+  return poke.evolvesTo.map((id) => pokemonMap.get(id)).filter(Boolean);
+}
+
+export function getExpForNextLevel(level, maxLevel = MAX_POKEMON_LEVEL) {
   const lv = Math.max(1, Math.floor(level || 1));
-  if (lv >= MAX_POKEMON_LEVEL) return 0;
+  const cap = Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(maxLevel || MAX_POKEMON_LEVEL)));
+  if (lv >= cap) return 0;
   const n = lv - 1;
   return Math.round(60 + 22 * n + 1.15 * n * n);
 }
 
-export function applyPokemonExp(currentLevel, currentExp, gainedExp) {
-  let level = Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(currentLevel || 1)));
+export function applyPokemonExp(currentLevel, currentExp, gainedExp, maxLevel = MAX_POKEMON_LEVEL) {
+  const cap = Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(maxLevel || MAX_POKEMON_LEVEL)));
+  let level = Math.max(1, Math.min(cap, Math.floor(currentLevel || 1)));
   let exp = Math.max(0, Math.floor(currentExp || 0));
   const prevLevel = level;
   const gain = Math.max(0, Math.floor(gainedExp || 0));
 
-  if (level >= MAX_POKEMON_LEVEL) {
-    return { level: MAX_POKEMON_LEVEL, exp: 0, nextExp: 0, levelsGained: 0, prevLevel, gainedExp: gain, isMax: true };
+  if (level >= cap) {
+    return { level: cap, exp: 0, nextExp: 0, maxLevel: cap, levelsGained: 0, prevLevel, gainedExp: gain, isMax: true };
   }
 
   exp += gain;
-  while (level < MAX_POKEMON_LEVEL) {
-    const needed = getExpForNextLevel(level);
+  while (level < cap) {
+    const needed = getExpForNextLevel(level, cap);
     if (exp >= needed) {
       exp -= needed;
       level += 1;
@@ -339,19 +354,20 @@ export function applyPokemonExp(currentLevel, currentExp, gainedExp) {
       break;
     }
   }
-  if (level >= MAX_POKEMON_LEVEL) {
-    level = MAX_POKEMON_LEVEL;
+  if (level >= cap) {
+    level = cap;
     exp = 0;
   }
 
   return {
     level,
     exp,
-    nextExp: getExpForNextLevel(level),
+    nextExp: getExpForNextLevel(level, cap),
+    maxLevel: cap,
     levelsGained: level - prevLevel,
     prevLevel,
     gainedExp: gain,
-    isMax: level >= MAX_POKEMON_LEVEL,
+    isMax: level >= cap,
   };
 }
 
@@ -419,6 +435,98 @@ export function getUnlockCost(poke) {
 }
 
 export const HERO_KITS = {
+  1: { // Bulbasaur
+    title: 'Sprout Seeker',
+    weaponName: 'Vine Razor Leaf',
+    weaponDesc: 'Twin seeking grass blades that curve toward targets.',
+    firePattern: 'standard',
+    ultName: 'Solar Beam Bloom',
+    ultIcon: '🌿',
+    ultArchetype: 'solar_beam',
+    ultDesc: 'Aimed piercing Solar Beam laser + restores 35 HP.',
+    attackType: 'grass',
+    fireRate: 4.0,
+    projectileSpeed: 590,
+    projectileCount: 2,
+    spread: 0.22,
+    damageMult: 0.96,
+    pierce: 1,
+    chain: 0,
+    homing: 3.2,
+    knockback: 75,
+    maxHp: 128,
+    moveSpeed: 278,
+    dashCooldown: 1.75,
+  },
+  4: { // Charmander
+    title: 'Ember Striker',
+    weaponName: 'Ember Burst',
+    weaponDesc: 'Piercing ember fireballs that detonate in AoE blasts.',
+    firePattern: 'explosive',
+    ultName: 'Blast Burn Inferno',
+    ultIcon: '🔥',
+    ultArchetype: 'fire_zone',
+    ultDesc: '3 expanding fireball rings + burning lava zones on the floor.',
+    attackType: 'fire',
+    fireRate: 3.8,
+    projectileSpeed: 640,
+    projectileCount: 1,
+    spread: 0.08,
+    damageMult: 1.48,
+    pierce: 2,
+    chain: 0,
+    homing: 0,
+    knockback: 100,
+    maxHp: 120,
+    moveSpeed: 295,
+    dashCooldown: 1.65,
+  },
+  7: { // Squirtle
+    title: 'Aqua Shell',
+    weaponName: 'Water Gun Spread',
+    weaponDesc: '3-way pressurized water volley with strong knockback.',
+    firePattern: 'standard',
+    ultName: 'Hydro Vortex Beam',
+    ultIcon: '💧',
+    ultArchetype: 'hydro_vortex',
+    ultDesc: '360° rotating twin water beams + protective Water Shell shield.',
+    attackType: 'water',
+    fireRate: 3.1,
+    projectileSpeed: 610,
+    projectileCount: 3,
+    spread: 0.26,
+    damageMult: 0.94,
+    pierce: 0,
+    chain: 0,
+    homing: 0,
+    knockback: 185,
+    maxHp: 136,
+    moveSpeed: 272,
+    dashCooldown: 1.8,
+  },
+  92: { // Gastly
+    title: 'Wisp Phantom',
+    weaponName: 'Shadow Wisp Helix',
+    weaponDesc: 'Twin weaving spectral orbs with ultra-low Phantom Dash CD.',
+    firePattern: 'wave_sine',
+    ultName: 'Nightmare Black Hole',
+    ultIcon: '👻',
+    ultArchetype: 'black_hole',
+    ultDesc: 'Spawns a gravity vortex at cursor that pulls & detonates foes.',
+    attackType: 'ghost',
+    fireRate: 4.8,
+    projectileSpeed: 720,
+    projectileCount: 2,
+    spread: 0.14,
+    damageMult: 1.05,
+    pierce: 1,
+    chain: 0,
+    homing: 0.8,
+    knockback: 60,
+    maxHp: 108,
+    moveSpeed: 315,
+    dashCooldown: 1.2,
+  },
   25: { // Pikachu
     title: 'Volt Striker',
     weaponName: 'Twin Volt Bolt',

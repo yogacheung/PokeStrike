@@ -17,6 +17,8 @@ import {
   getHeroKit,
   getMegaEvolutionsFor,
   getMegaRequirement,
+  getNextEvolutionsFor,
+  getPokemonMaxLevel,
   getPokemonRarity,
   getTypeColor,
   getUnlockCost,
@@ -265,19 +267,49 @@ function isCompactMobile() {
   return Boolean(window.matchMedia && window.matchMedia('(max-width: 640px)').matches);
 }
 
+function getPokeMaxLevelById(id) {
+  const p = pokemonMap.get(id);
+  return p ? getPokemonMaxLevel(p) : MAX_POKEMON_LEVEL;
+}
+
 function getPokeProgress(id) {
+  const maxLv = getPokeMaxLevelById(id);
   const rec = pokemonProgress[id];
-  if (!rec) return { level: 1, exp: 0 };
+  if (!rec) return { level: 1, exp: 0, maxLevel: maxLv };
+  const lv = Math.max(1, Math.min(maxLv, Math.floor(rec.level || 1)));
   return {
-    level: Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(rec.level || 1))),
-    exp: Math.max(0, Math.floor(rec.exp || 0)),
+    level: lv,
+    exp: lv >= maxLv ? 0 : Math.max(0, Math.floor(rec.exp || 0)),
+    maxLevel: maxLv,
   };
 }
 
 function setPokeProgress(id, level, exp) {
-  const lv = Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(level || 1)));
-  const xp = lv >= MAX_POKEMON_LEVEL ? 0 : Math.max(0, Math.floor(exp || 0));
+  const maxLv = getPokeMaxLevelById(id);
+  const lv = Math.max(1, Math.min(maxLv, Math.floor(level || 1)));
+  const xp = lv >= maxLv ? 0 : Math.max(0, Math.floor(exp || 0));
   pokemonProgress[id] = { level: lv, exp: xp };
+}
+
+function evolveStandardPokemon(basePoke, targetPoke) {
+  if (!basePoke || !targetPoke || !unlockedIds.has(basePoke.id) || unlockedIds.has(targetPoke.id)) return false;
+  const maxLv = getPokemonMaxLevel(basePoke);
+  const prog = getPokeProgress(basePoke.id);
+  if (prog.level < maxLv) return false;
+  unlockedIds.add(targetPoke.id);
+  // If branching evolution (e.g. Eevee) still has locked branches, reset base to LV 1 to evolve another branch
+  const nextEvos = getNextEvolutionsFor(basePoke, pokemonMap);
+  if (nextEvos.some((ev) => !unlockedIds.has(ev.id))) {
+    setPokeProgress(basePoke.id, 1, 0);
+  }
+  selectedHeroId = targetPoke.id;
+  saveProgress(true);
+  sound.unlock();
+  sound.playGiftFanfare?.() || sound.playWaveClear();
+  sound.playCry(targetPoke.assets.cry, 0.5);
+  syncProgressUI();
+  renderHeroCards();
+  return true;
 }
 
 function toggleFavorite(id) {
@@ -804,11 +836,13 @@ function openPokemonDetailModal(poke) {
   const isMega = isMegaPokemon(poke);
   const megaReq = isMega ? getMegaRequirement(poke, pokemonMap, getPokeProgress, unlockedIds) : null;
   const megaForms = !isMega ? getMegaEvolutionsFor(poke.id, allPokemon) : [];
+  const nextEvos = !isMega ? getNextEvolutionsFor(poke, pokemonMap) : [];
   const cost = getUnlockCost(poke);
+  const maxLv = getPokemonMaxLevel(poke);
   const prog = getPokeProgress(poke.id);
   const eff = getEffectivePokemonStats(poke, prog.level);
-  const nextExp = getExpForNextLevel(prog.level);
-  const expPct = prog.level >= MAX_POKEMON_LEVEL ? 100 : Math.min(100, Math.round((prog.exp / Math.max(1, nextExp)) * 100));
+  const nextExp = getExpForNextLevel(prog.level, maxLv);
+  const expPct = prog.level >= maxLv ? 100 : Math.min(100, Math.round((prog.exp / Math.max(1, nextExp)) * 100));
 
   const maxHpRef = 220;
   const maxStatRef = 190;
@@ -825,7 +859,7 @@ function openPokemonDetailModal(poke) {
       <div class="detail-meta-left">
         <span class="dex-num">#${String(poke.id).padStart(3, '0')}</span>
         ${createRarityBadge(poke)}
-        <span class="level-pill">LV ${prog.level}${prog.level >= MAX_POKEMON_LEVEL ? ' MAX' : ''}</span>
+        <span class="level-pill">LV ${prog.level}/${maxLv}${prog.level >= maxLv ? ' MAX' : ''}</span>
       </div>
       <button type="button" class="detail-fav-btn${isFav ? ' active' : ''}" id="btn-detail-fav" title="Toggle Favourite">
         ${isFav ? '♥ Favourited' : '♡ Favourite'}
@@ -843,8 +877,8 @@ function openPokemonDetailModal(poke) {
         <div class="type-row">${createTypePills(poke.types)}</div>
         <div class="detail-exp-block">
           <div class="detail-exp-top">
-            <span>EXP · LV ${prog.level}/${MAX_POKEMON_LEVEL}</span>
-            <span>${prog.level >= MAX_POKEMON_LEVEL ? 'MAX LEVEL' : `${prog.exp.toLocaleString()} / ${nextExp.toLocaleString()}`}</span>
+            <span>EXP · LV ${prog.level}/${maxLv}</span>
+            <span>${prog.level >= maxLv ? (nextEvos.length > 0 ? 'READY TO EVOLVE!' : 'MAX LEVEL') : `${prog.exp.toLocaleString()} / ${nextExp.toLocaleString()}`}</span>
           </div>
           <div class="detail-exp-bar"><div style="width:${expPct}%"></div></div>
           <div class="detail-bonus-note">Level Bonus: +${hpBonusPct}% HP · +${dmgBonusPct}% ATK · +${spdBonusPct}% SPD</div>
@@ -870,6 +904,49 @@ function openPokemonDetailModal(poke) {
         <span>${kit.ultDesc}</span>
       </div>
     </div>
+
+    ${
+      nextEvos.length > 0
+        ? `
+          <div class="detail-mega-box detail-evo-box">
+            <div class="detail-mega-head">
+              <span>🧬 EVOLUTION (${nextEvos.filter((ev) => unlockedIds.has(ev.id)).length}/${nextEvos.length})</span>
+              <span class="mega-gate-pill${isUnlocked && prog.level >= maxLv ? ' ready' : ''}">
+                ${
+                  nextEvos.every((ev) => unlockedIds.has(ev.id))
+                    ? 'ALL EVOLVED'
+                    : (isUnlocked && prog.level >= maxLv
+                        ? `LV ${maxLv} READY!`
+                        : `Requires LV ${maxLv} (${prog.level}/${maxLv})`)
+                }
+              </span>
+            </div>
+            <div class="detail-mega-list">
+              ${nextEvos
+                .map((ev) => {
+                  const evUnlocked = unlockedIds.has(ev.id);
+                  const canEv = isUnlocked && prog.level >= maxLv;
+                  return `
+                    <div class="detail-mega-item">
+                      <img alt="${ev.name}" class="mega-mini-art" data-evo-id="${ev.id}" />
+                      <div class="mega-mini-info">
+                        <strong>${ev.name}</strong>
+                        <span>Max LV ${getPokemonMaxLevel(ev)} · BST ${ev.bst}</span>
+                      </div>
+                      ${
+                        evUnlocked
+                          ? `<button type="button" class="secondary-btn mega-mini-btn" data-select-evo="${ev.id}">SELECT</button>`
+                          : `<button type="button" class="mega-evolve-btn mega-mini-btn" data-evolve-std="${ev.id}" ${canEv ? '' : 'disabled'}>${canEv ? '🧬 EVOLVE' : `🔒 LV ${maxLv}`}</button>`
+                      }
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+        `
+        : ''
+    }
 
     ${
       megaForms.length > 0
@@ -946,8 +1023,31 @@ function openPokemonDetailModal(poke) {
   if (imgEl) bindImageFallback(imgEl, poke);
 
   dom.detailContent.querySelectorAll('.mega-mini-art').forEach((mImg) => {
-    const mf = pokemonMap.get(Number(mImg.dataset.megaId));
+    const id = Number(mImg.dataset.megaId || mImg.dataset.evoId);
+    const mf = pokemonMap.get(id);
     if (mf) bindImageFallback(mImg, mf);
+  });
+
+  dom.detailContent.querySelectorAll('[data-evolve-std]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = pokemonMap.get(Number(btn.dataset.evolveStd));
+      if (target && evolveStandardPokemon(poke, target)) {
+        openPokemonDetailModal(target);
+      }
+    });
+  });
+
+  dom.detailContent.querySelectorAll('[data-select-evo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = pokemonMap.get(Number(btn.dataset.selectEvo));
+      if (target && unlockedIds.has(target.id)) {
+        selectedHeroId = target.id;
+        sound.unlock();
+        sound.playCry(target.assets.cry, 0.4);
+        renderHeroCards();
+        openPokemonDetailModal(target);
+      }
+    });
   });
 
   dom.detailContent.querySelectorAll('[data-evolve-mega]').forEach((btn) => {
@@ -1068,7 +1168,9 @@ function renderHeroCards() {
     const isMega = isMegaPokemon(poke);
     const megaReq = isMega ? getMegaRequirement(poke, pokemonMap, getPokeProgress, unlockedIds) : null;
     const cost = getUnlockCost(poke);
+    const maxLv = getPokemonMaxLevel(poke);
     const prog = getPokeProgress(poke.id);
+    const lvLabel = maxLv < MAX_POKEMON_LEVEL ? `LV ${prog.level}/${maxLv}` : `LV ${prog.level}`;
     const eff = getEffectivePokemonStats(poke, prog.level);
 
     const card = document.createElement('div');
@@ -1085,7 +1187,7 @@ function renderHeroCards() {
       <div class="hero-card-top">
         <span class="dex-num">#${String(poke.id).padStart(3, '0')}</span>
         <div class="card-top-right">
-          <span class="level-pill">LV ${prog.level}</span>
+          <span class="level-pill">${lvLabel}</span>
           <button type="button" class="fav-btn${isFav ? ' active' : ''}" title="${isFav ? 'Remove Favourite' : 'Add Favourite'}" aria-label="Toggle favourite">${isFav ? '♥' : '♡'}</button>
         </div>
       </div>
@@ -1413,15 +1515,17 @@ function awardRunProgress(summary, isVictory = false, isEarlyExit = false) {
 
   const heroId = summary.expHeroId || summary.hero?.id || selectedHeroId;
   const expPoke = pokemonMap.get(heroId) || summary.hero;
+  const heroMaxLv = getPokemonMaxLevel(expPoke);
   const prevHeroProg = getPokeProgress(heroId);
-  const heroRes = applyPokemonExp(prevHeroProg.level, prevHeroProg.exp, baseExp);
+  const heroRes = applyPokemonExp(prevHeroProg.level, prevHeroProg.exp, baseExp, heroMaxLv);
   setPokeProgress(heroId, heroRes.level, heroRes.exp);
 
   const teammates = (summary.participatedHeroIds || []).filter((id) => id !== heroId);
   const allyExp = Math.max(5, Math.round(baseExp * 0.5));
   for (const tid of teammates) {
+    const tMaxLv = getPokeMaxLevelById(tid);
     const p = getPokeProgress(tid);
-    const r = applyPokemonExp(p.level, p.exp, allyExp);
+    const r = applyPokemonExp(p.level, p.exp, allyExp, tMaxLv);
     setPokeProgress(tid, r.level, r.exp);
   }
 
@@ -1474,9 +1578,10 @@ function showResult(isVictory, summary) {
   if (dom.resultExpCard && awarded?.expPoke) {
     const { baseExp, heroRes, expPoke, teammates, allyExp } = awarded;
     const expPct = heroRes.isMax ? 100 : Math.min(100, Math.round((heroRes.exp / Math.max(1, heroRes.nextExp)) * 100));
+    const hasEvo = getNextEvolutionsFor(expPoke, pokemonMap).some((ev) => !unlockedIds.has(ev.id));
     const lvUpBadge = heroRes.levelsGained > 0
       ? `<span class="levelup-badge">⬆ LEVEL UP! +${heroRes.levelsGained}</span>`
-      : (heroRes.isMax ? '<span class="levelup-badge max">★ MAX LV 100</span>' : '');
+      : (heroRes.isMax ? `<span class="levelup-badge max">${hasEvo ? '🧬 READY TO EVOLVE!' : `★ MAX LV ${heroRes.maxLevel}`}</span>` : '');
     let statGainLine = '';
     if (heroRes.levelsGained > 0) {
       const beforeS = getEffectivePokemonStats(expPoke, heroRes.prevLevel);
@@ -1502,7 +1607,7 @@ function showResult(isVictory, summary) {
       </div>
       <div class="detail-exp-bar"><div style="width:${expPct}%"></div></div>
       <div class="exp-card-foot">
-        <span>${heroRes.isMax ? 'MAX LEVEL REACHED (100)' : `${heroRes.exp.toLocaleString()} / ${heroRes.nextExp.toLocaleString()} EXP to LV ${heroRes.level + 1}`}</span>
+        <span>${heroRes.isMax ? (hasEvo ? `MAX LV ${heroRes.maxLevel} — Open Pokédex to Evolve!` : `MAX LEVEL REACHED (${heroRes.maxLevel})`) : `${heroRes.exp.toLocaleString()} / ${heroRes.nextExp.toLocaleString()} EXP to LV ${heroRes.level + 1}`}</span>
         <span>${expPct}%</span>
       </div>
       ${statGainLine}

@@ -17,7 +17,7 @@ CRIES_DIR = BASE_DIR / "assets" / "pokemon" / "cries"
 CSV_BASE = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv"
 HEADERS = {"User-Agent": "PokeStrike-Elemental-Arena/3.0"}
 
-STARTER_IDS = {25, 6, 9, 3, 94}
+STARTER_IDS = {1, 4, 7, 25, 92}
 BOSS_IDS = {130, 149, 150, 248, 384, 487, 493}
 
 STAT_ID_MAP = {
@@ -176,9 +176,35 @@ def main() -> int:
 
     type_names = {int(r["id"]): r["identifier"] for r in types_rows}
     species_flags: dict[int, tuple[bool, bool]] = {}
+    evolves_from_map: dict[int, int] = {}
+    evolves_to_map: dict[int, list[int]] = {}
     for r in species_rows:
         sid = int(r["id"])
         species_flags[sid] = (r.get("is_legendary") == "1", r.get("is_mythical") == "1")
+        parent_raw = (r.get("evolves_from_species_id") or "").strip()
+        if parent_raw.isdigit():
+            parent_id = int(parent_raw)
+            evolves_from_map[sid] = parent_id
+            evolves_to_map.setdefault(parent_id, []).append(sid)
+
+    for k in evolves_to_map:
+        evolves_to_map[k].sort()
+
+    def get_stage_and_max_level(pid: int, sid: int, is_mega: bool) -> tuple[int, int]:
+        if is_mega or pid > 1025:
+            return (3 if is_mega else 1, 100)
+        parent = evolves_from_map.get(sid)
+        grandparent = evolves_from_map.get(parent) if parent else None
+        stage = 3 if grandparent else (2 if parent else 1)
+        children = evolves_to_map.get(sid, [])
+        if not children:
+            return (stage, 100)
+        has_grandchildren = any(bool(evolves_to_map.get(c)) for c in children)
+        if has_grandchildren:
+            return (stage, 20)   # Stage 1 of 3-stage line (e.g. Charmander -> LV 20)
+        if parent:
+            return (stage, 50)   # Stage 2 of 3-stage line (e.g. Charmeleon -> LV 50)
+        return (stage, 40)       # Stage 1 of 2-stage line (e.g. Riolu/Eevee -> LV 40)
 
     included_rows = []
     included_ids = set()
@@ -256,6 +282,7 @@ def main() -> int:
             else f"https://cdn.jsdelivr.net/gh/PokeAPI/cries@main/cries/pokemon/latest/{pid}.ogg"
         )
 
+        stage, max_lv = get_stage_and_max_level(pid, sid, is_mega)
         role = "heroes" if pid in STARTER_IDS else ("bosses" if pid in BOSS_IDS else ("mega" if is_mega else "wild"))
         entry = {
             "id": pid,
@@ -263,6 +290,8 @@ def main() -> int:
             "name": name,
             "role": role,
             "rarity": rarity,
+            "stage": stage,
+            "maxLevel": max_lv,
             "types": tlist,
             "stats": stats,
             "bst": bst,
@@ -272,6 +301,10 @@ def main() -> int:
                 "cry": cry_url,
             },
         }
+        if pid <= 1025 and sid in evolves_from_map:
+            entry["evolvesFrom"] = evolves_from_map[sid]
+        if pid <= 1025 and sid in evolves_to_map:
+            entry["evolvesTo"] = evolves_to_map[sid]
         if is_mega:
             entry["isMega"] = True
         pokemon_list.append(entry)
