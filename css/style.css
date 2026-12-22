@@ -3053,6 +3053,77 @@ body.touch-mode .hud-vitals .sub-meters {
   }
 }
 
+/* ===== Trainer Level Pill, Post-Game Trainer EXP & Mega Skill Polish ===== */
+.trainer-lv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(168, 85, 247, 0.18));
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #e0f2fe;
+}
+
+.trainer-lv-text strong {
+  color: #fde047;
+}
+
+.trainer-mini-bar {
+  width: 48px;
+  height: 5px;
+  background: rgba(2, 6, 23, 0.8);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.trainer-mini-bar > div {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8, #a855f7, #fde047);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.result-trainer-exp {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  text-align: left;
+}
+
+.trainer-exp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #e2e8f0;
+  margin-bottom: 5px;
+  flex-wrap: wrap;
+}
+
+.trainer-exp-gain {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #c084fc;
+}
+
+.hero-skill.mega-skill {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.14), rgba(168, 85, 247, 0.16), rgba(56, 189, 248, 0.14));
+  border: 1px solid rgba(244, 114, 182, 0.48);
+  border-left: 3px solid #f472b6;
+  box-shadow: 0 0 12px rgba(244, 114, 182, 0.22);
+}
+
+.hero-skill.mega-skill .skill-tag {
+  color: #fde047;
+}
+
 /* ===== Post-Game EXP & Level-Up Card ===== */
 .result-exp-card {
   background: rgba(2, 6, 23, 0.62);

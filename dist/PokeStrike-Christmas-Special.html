@@ -3063,6 +3063,77 @@ body.touch-mode .hud-vitals .sub-meters {
   }
 }
 
+/* ===== Trainer Level Pill, Post-Game Trainer EXP & Mega Skill Polish ===== */
+.trainer-lv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(168, 85, 247, 0.18));
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #e0f2fe;
+}
+
+.trainer-lv-text strong {
+  color: #fde047;
+}
+
+.trainer-mini-bar {
+  width: 48px;
+  height: 5px;
+  background: rgba(2, 6, 23, 0.8);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.trainer-mini-bar > div {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8, #a855f7, #fde047);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.result-trainer-exp {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  text-align: left;
+}
+
+.trainer-exp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #e2e8f0;
+  margin-bottom: 5px;
+  flex-wrap: wrap;
+}
+
+.trainer-exp-gain {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #c084fc;
+}
+
+.hero-skill.mega-skill {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.14), rgba(168, 85, 247, 0.16), rgba(56, 189, 248, 0.14));
+  border: 1px solid rgba(244, 114, 182, 0.48);
+  border-left: 3px solid #f472b6;
+  box-shadow: 0 0 12px rgba(244, 114, 182, 0.22);
+}
+
+.hero-skill.mega-skill .skill-tag {
+  color: #fde047;
+}
+
 /* ===== Post-Game EXP & Level-Up Card ===== */
 .result-exp-card {
   background: rgba(2, 6, 23, 0.62);
@@ -3398,6 +3469,10 @@ body.touch-mode .hud-vitals .sub-meters {
 
         <div class="pokedex-toolbar">
           <div class="points-chip">⭐ <strong id="points-balance">0</strong> PTS <span id="save-status" class="save-badge">✓ Saved</span></div>
+          <div id="trainer-level-chip" class="trainer-lv-chip" title="Trainer Level grants +0.5% PTS & EXP per level">
+            <span class="trainer-lv-text">🎓 LV <strong id="trainer-level-val">1</strong></span>
+            <div class="trainer-mini-bar"><div id="trainer-exp-fill"></div></div>
+          </div>
           <div class="filter-tabs" role="tablist">
             <button type="button" class="filter-tab active" data-filter="unlocked">Unlocked (<span id="unlocked-count">5</span>)</button>
             <button type="button" class="filter-tab" data-filter="favorites">♥ Favs (<span id="fav-count">0</span>)</button>
@@ -3565,6 +3640,7 @@ body.touch-mode .hud-vitals .sub-meters {
         <p id="result-desc" class="subtitle"></p>
         <div id="result-diff-unlock" class="result-diff-unlock hidden"></div>
         <div id="result-badge-unlock" class="result-badge-unlock hidden"></div>
+        <div id="result-trainer-exp" class="result-trainer-exp hidden"></div>
         <div id="result-exp-card" class="result-exp-card hidden"></div>
         <div id="result-stats" class="result-stats"></div>
         <div class="modal-actions">
@@ -3896,6 +3972,54 @@ function computeBadgeBonuses(earnedBadgeIds) {
   return totals;
 }
 const MAX_POKEMON_LEVEL = 100;
+const MAX_TRAINER_LEVEL = 100;
+function getTrainerExpForNextLevel(level) {
+  const lv = Math.max(1, Math.floor(level || 1));
+  if (lv >= MAX_TRAINER_LEVEL) return 0;
+  const n = lv - 1;
+  return Math.round(120 + 45 * n + 2.0 * n * n);
+}
+function applyTrainerExp(currentLevel, currentExp, gainedExp) {
+  let level = Math.max(1, Math.min(MAX_TRAINER_LEVEL, Math.floor(currentLevel || 1)));
+  let exp = Math.max(0, Math.floor(currentExp || 0));
+  const prevLevel = level;
+  const gain = Math.max(0, Math.floor(gainedExp || 0));
+  if (level >= MAX_TRAINER_LEVEL) {
+    return { level: MAX_TRAINER_LEVEL, exp: 0, nextExp: 0, levelsGained: 0, prevLevel, gainedExp: gain, isMax: true };
+  }
+  exp += gain;
+  while (level < MAX_TRAINER_LEVEL) {
+    const needed = getTrainerExpForNextLevel(level);
+    if (exp >= needed) {
+      exp -= needed;
+      level += 1;
+    } else {
+      break;
+    }
+  }
+  if (level >= MAX_TRAINER_LEVEL) {
+    level = MAX_TRAINER_LEVEL;
+    exp = 0;
+  }
+  return {
+    level,
+    exp,
+    nextExp: getTrainerExpForNextLevel(level),
+    levelsGained: level - prevLevel,
+    prevLevel,
+    gainedExp: gain,
+    isMax: level >= MAX_TRAINER_LEVEL,
+  };
+}
+function getTrainerLevelBonuses(trainerLevel = 1) {
+  const lv = Math.max(1, Math.min(MAX_TRAINER_LEVEL, Math.floor(trainerLevel || 1)));
+  const bonus = Math.min(0.50, (lv - 1) * 0.005);
+  return {
+    level: lv,
+    ptsPct: bonus,
+    expPct: bonus,
+  };
+}
 const RARITY_META = {
   common:    { key: 'common',    label: 'Common',    rank: 1, color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.18)', cost: 250 },
   uncommon:  { key: 'uncommon',  label: 'Uncommon',  rank: 2, color: '#4ade80', bg: 'rgba(74, 222, 128, 0.18)',  cost: 400 },
@@ -4240,24 +4364,24 @@ const HERO_KITS = {
 };
 
 const TYPE_KIT_TEMPLATES = {
-  electric: { title: 'Volt Striker',     weaponName: 'Volt Discharge',     firePattern: 'standard',        ultName: 'Thunderbolt Storm',  ultIcon: '⚡', ultArchetype: 'thunder_storm',    chain: 1, pierce: 0, homing: 0,   count: 2, spread: 0.12 },
-  fire:     { title: 'Flame Blaster',    weaponName: 'Explosive Flare',    firePattern: 'explosive',       ultName: 'Blast Burn Inferno', ultIcon: '🔥', ultArchetype: 'fire_zone',        chain: 0, pierce: 1, homing: 0,   count: 1, spread: 0.08 },
-  water:    { title: 'Tidal Cannon',     weaponName: 'Aqua Shotgun',       firePattern: 'standard',        ultName: 'Hydro Vortex Beam',  ultIcon: '💧', ultArchetype: 'hydro_vortex',     chain: 0, pierce: 0, homing: 0,   count: 3, spread: 0.28 },
-  grass:    { title: 'Verdant Seeker',   weaponName: 'Homing Leaf Storm',  firePattern: 'standard',        ultName: 'Solar Beam Bloom',   ultIcon: '🌿', ultArchetype: 'solar_beam',       chain: 0, pierce: 1, homing: 3.4, count: 2, spread: 0.22 },
-  ghost:    { title: 'Spectral Striker', weaponName: 'Helix Shadow Wave',  firePattern: 'wave_sine',       ultName: 'Nightmare Black Hole', ultIcon: '👻', ultArchetype: 'black_hole',     chain: 0, pierce: 1, homing: 0,   count: 2, spread: 0.10 },
-  psychic:  { title: 'Psionic Weaver',   weaponName: 'Psybeam Seekers',    firePattern: 'standard',        ultName: 'Starlight Barrage',  ultIcon: '🔮', ultArchetype: 'starlight_barrage', chain: 0, pierce: 1, homing: 2.8, count: 2, spread: 0.18 },
-  dragon:   { title: 'Draco Sovereign',  weaponName: 'Dragon Nova Shells', firePattern: 'explosive',       ultName: 'Draco Tempest',      ultIcon: '🐉', ultArchetype: 'draco_tempest',    chain: 0, pierce: 1, homing: 0.6, count: 2, spread: 0.16 },
-  ice:      { title: 'Frost Lancer',     weaponName: 'Chilling Ice Shards', firePattern: 'frost_chill',    ultName: 'Glacial Frost Nova', ultIcon: '❄️', ultArchetype: 'frost_nova',       chain: 0, pierce: 1, homing: 0,   count: 3, spread: 0.22 },
-  dark:     { title: 'Umbral Hunter',    weaponName: 'Twin Helix Pulse',   firePattern: 'wave_sine',       ultName: 'Abyss Black Hole',   ultIcon: '🌑', ultArchetype: 'black_hole',       chain: 0, pierce: 2, homing: 0,   count: 2, spread: 0.12 },
-  fairy:    { title: 'Radiant Caster',   weaponName: 'Moonblast Seekers',  firePattern: 'standard',        ultName: 'Starlight Barrage',  ultIcon: '✨', ultArchetype: 'starlight_barrage', chain: 0, pierce: 0, homing: 3.6, count: 3, spread: 0.24 },
-  fighting: { title: 'Aura Brawler',     weaponName: 'Aura Boomerang',     firePattern: 'boomerang',       ultName: 'Thunder Rush',       ultIcon: '🥊', ultArchetype: 'thunder_storm',    chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.22 },
-  steel:    { title: 'Iron Fortress',    weaponName: 'Explosive Flash Cannon', firePattern: 'explosive',   ultName: 'Orbital Steel Beam', ultIcon: '⚙️', ultArchetype: 'solar_beam',       chain: 0, pierce: 1, homing: 0,   count: 1, spread: 0.08 },
-  rock:     { title: 'Stone Juggernaut', weaponName: 'Shrapnel Rock Blast', firePattern: 'explosive',      ultName: 'Meteor Floor',       ultIcon: '🪨', ultArchetype: 'fire_zone',        chain: 0, pierce: 0, homing: 0,   count: 2, spread: 0.24 },
-  ground:   { title: 'Quake Breaker',    weaponName: 'Earth Boomerang',    firePattern: 'boomerang',       ultName: 'Magma Fissure',      ultIcon: '🏜️', ultArchetype: 'fire_zone',        chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.20 },
-  flying:   { title: 'Sky Ace',          weaponName: 'Air Boomerang Blades', firePattern: 'boomerang',     ultName: 'Draco Tempest',      ultIcon: '🪶', ultArchetype: 'draco_tempest',    chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.24 },
-  poison:   { title: 'Venom Alchemist',  weaponName: 'Venom Helix',        firePattern: 'wave_sine',       ultName: 'Toxic Singularity',  ultIcon: '☠️', ultArchetype: 'black_hole',       chain: 0, pierce: 1, homing: 0,   count: 2, spread: 0.12 },
-  bug:      { title: 'Swarm Ranger',     weaponName: 'Scythe Boomerang',   firePattern: 'boomerang',       ultName: 'Draco Tempest',      ultIcon: '🦋', ultArchetype: 'draco_tempest',    chain: 0, pierce: 2, homing: 0,   count: 3, spread: 0.26 },
-  normal:   { title: 'All-Rounder',      weaponName: 'Swift Star Volley',  firePattern: 'standard',        ultName: 'Starlight Barrage',  ultIcon: '⭐', ultArchetype: 'starlight_barrage', chain: 0, pierce: 1, homing: 1.5, count: 3, spread: 0.20 },
+  electric: { title: 'Volt Striker',     weaponName: 'Volt Discharge',         firePattern: 'standard',    ultName: 'Thunderbolt Storm',    ultIcon: '⚡', ultArchetype: 'thunder_storm',     ultDesc: 'Calls down 8 sky lightning strikes that paralyze foes & clear bullets.', chain: 1, pierce: 0, homing: 0,   count: 2, spread: 0.12 },
+  fire:     { title: 'Flame Blaster',    weaponName: 'Explosive Flare',        firePattern: 'explosive',   ultName: 'Blast Burn Inferno',   ultIcon: '🔥', ultArchetype: 'fire_zone',         ultDesc: '3 expanding fireball rings + persistent burning lava floor zones.',      chain: 0, pierce: 1, homing: 0,   count: 1, spread: 0.08 },
+  water:    { title: 'Tidal Cannon',     weaponName: 'Aqua Shotgun',           firePattern: 'standard',    ultName: 'Hydro Vortex Beam',    ultIcon: '💧', ultArchetype: 'hydro_vortex',      ultDesc: '360° rotating twin water beams + protective Water Shell shield.',        chain: 0, pierce: 0, homing: 0,   count: 3, spread: 0.28 },
+  grass:    { title: 'Verdant Seeker',   weaponName: 'Homing Leaf Storm',      firePattern: 'standard',    ultName: 'Solar Beam Bloom',     ultIcon: '🌿', ultArchetype: 'solar_beam',        ultDesc: 'Aimed piercing Solar Beam laser + restores +35 HP.',                     chain: 0, pierce: 1, homing: 3.4, count: 2, spread: 0.22 },
+  ghost:    { title: 'Spectral Striker', weaponName: 'Helix Shadow Wave',      firePattern: 'wave_sine',   ultName: 'Nightmare Black Hole', ultIcon: '👻', ultArchetype: 'black_hole',        ultDesc: 'Spawns a gravity vortex at cursor that pulls & detonates foes.',         chain: 0, pierce: 1, homing: 0,   count: 2, spread: 0.10 },
+  psychic:  { title: 'Psionic Weaver',   weaponName: 'Psybeam Seekers',        firePattern: 'standard',    ultName: 'Psyshock Nova',        ultIcon: '🔮', ultArchetype: 'psychic_pulse',     ultDesc: 'Twin telekinetic shock-rings that stun foes, erase bullets & fire psy-orbs.', chain: 0, pierce: 1, homing: 2.8, count: 2, spread: 0.18 },
+  dragon:   { title: 'Draco Sovereign',  weaponName: 'Dragon Nova Shells',     firePattern: 'explosive',   ultName: 'Draco Tempest',        ultIcon: '🐉', ultArchetype: 'draco_tempest',     ultDesc: 'Unleashes 12 homing dragon meteors with arena-wide shockwaves.',         chain: 0, pierce: 1, homing: 0.6, count: 2, spread: 0.16 },
+  ice:      { title: 'Frost Lancer',     weaponName: 'Chilling Ice Shards',    firePattern: 'frost_chill', ultName: 'Glacial Frost Nova',   ultIcon: '❄️', ultArchetype: 'frost_nova',        ultDesc: 'Freezes nearby enemies in a glacial nova + shattering ice shard burst.', chain: 0, pierce: 1, homing: 0,   count: 3, spread: 0.22 },
+  dark:     { title: 'Umbral Hunter',    weaponName: 'Twin Helix Pulse',       firePattern: 'wave_sine',   ultName: 'Dark Pulse Eclipse',   ultIcon: '🌑', ultArchetype: 'dark_eclipse',      ultDesc: 'Twin dark void rings that drain HP from every enemy hit + shadow burst.', chain: 0, pierce: 2, homing: 0,   count: 2, spread: 0.12 },
+  fairy:    { title: 'Radiant Caster',   weaponName: 'Moonblast Seekers',      firePattern: 'standard',    ultName: 'Moonblast Blossom',    ultIcon: '✨', ultArchetype: 'fairy_blossom',     ultDesc: 'Radiant fairy starlight ring + restores +28 HP & +2.5s haste.',          chain: 0, pierce: 0, homing: 3.6, count: 3, spread: 0.24 },
+  fighting: { title: 'Aura Brawler',     weaponName: 'Aura Boomerang',         firePattern: 'boomerang',   ultName: 'Aura Sphere Barrage',  ultIcon: '🥊', ultArchetype: 'aura_barrage',      ultDesc: 'Fires 10 piercing high-knockback Aura Spheres + brief invulnerability.', chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.22 },
+  steel:    { title: 'Iron Fortress',    weaponName: 'Explosive Flash Cannon', firePattern: 'explosive',   ultName: 'Iron Meteor Fortress', ultIcon: '⚙️', ultArchetype: 'steel_fortress',    ultDesc: '2.8s Iron Aegis Shield + 3 orbiting steel saw-blades that erase bullets.', chain: 0, pierce: 1, homing: 0,   count: 1, spread: 0.08 },
+  rock:     { title: 'Stone Juggernaut', weaponName: 'Shrapnel Rock Blast',    firePattern: 'explosive',   ultName: 'Stone Edge Cataclysm', ultIcon: '🪨', ultArchetype: 'rock_cataclysm',    ultDesc: '3 concentric jagged rock-spike eruptions with heavy AoE knockback.',     chain: 0, pierce: 0, homing: 0,   count: 2, spread: 0.24 },
+  ground:   { title: 'Quake Breaker',    weaponName: 'Earth Boomerang',        firePattern: 'boomerang',   ultName: 'Earthquake Fissure',   ultIcon: '🏜️', ultArchetype: 'quake_fissure',     ultDesc: '4 seismic shockwave fissures across the arena that crush & slow foes.',  chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.20 },
+  flying:   { title: 'Sky Ace',          weaponName: 'Air Boomerang Blades',   firePattern: 'boomerang',   ultName: 'Sky Hurricane',        ultIcon: '🪶', ultArchetype: 'sky_hurricane',     ultDesc: 'Summons 4 sweeping wind cyclones that shred enemies & erase bullets.',   chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.24 },
+  poison:   { title: 'Venom Alchemist',  weaponName: 'Venom Helix',            firePattern: 'wave_sine',   ultName: 'Venom Miasma',         ultIcon: '☠️', ultArchetype: 'venom_miasma',      ultDesc: 'Spawns 3 persistent toxic cloud zones that dissolve & slow enemies.',    chain: 0, pierce: 1, homing: 0,   count: 2, spread: 0.12 },
+  bug:      { title: 'Swarm Ranger',     weaponName: 'Scythe Boomerang',       firePattern: 'boomerang',   ultName: 'Swarm X-Scissor',      ultIcon: '🦋', ultArchetype: 'swarm_blades',      ultDesc: 'Launches 16 razor-sharp returning boomerang scythes in a spiral.',       chain: 0, pierce: 2, homing: 0,   count: 3, spread: 0.26 },
+  normal:   { title: 'All-Rounder',      weaponName: 'Swift Star Volley',      firePattern: 'standard',    ultName: 'Giga Starlight',       ultIcon: '⭐', ultArchetype: 'starlight_barrage', ultDesc: 'Fires 18 multi-directional Swift Stars + grants 3.0s Overdrive haste.',  chain: 0, pierce: 1, homing: 1.5, count: 3, spread: 0.20 },
 };
 
 const PATTERN_DESCS = {
@@ -4276,29 +4400,34 @@ function getHeroKit(poke) {
   const s = poke.stats || { hp: 70, attack: 75, defense: 70, spAttack: 75, spDefense: 70, speed: 75 };
   const atk = Math.max(s.attack, s.spAttack);
   const spd = s.speed;
+  const mega = isMegaPokemon(poke);
 
   return {
-    title: tpl.title,
-    weaponName: tpl.weaponName,
+    title: mega ? `Mega ${tpl.title}` : tpl.title,
+    weaponName: mega ? `Mega ${tpl.weaponName}` : tpl.weaponName,
     firePattern: tpl.firePattern || 'standard',
     weaponDesc: PATTERN_DESCS[tpl.firePattern] || `${primaryType.toUpperCase()} elemental volley scaled from real PokéAPI stats.`,
-    ultName: tpl.ultName,
-    ultIcon: tpl.ultIcon,
-    ultArchetype: tpl.ultArchetype,
-    ultDesc: `Signature ${primaryType.toUpperCase()} Special Skill (${tpl.ultName}).`,
+    ultName: mega ? `Mega ${tpl.ultName}` : tpl.ultName,
+    ultIcon: mega ? '✨' : tpl.ultIcon,
+    ultArchetype: mega ? 'mega_cataclysm' : tpl.ultArchetype,
+    megaBaseArchetype: mega ? tpl.ultArchetype : null,
+    isMegaSkill: mega,
+    ultDesc: mega
+      ? `MEGA SIGNATURE: Clears all enemy bullets, heals +25 HP, fires a 16-star Prismatic Ring + unleashes ${tpl.ultName}!`
+      : tpl.ultDesc,
     attackType: primaryType,
-    fireRate: Math.max(2.7, Math.min(6.0, 2.8 + spd * 0.024)),
-    projectileSpeed: Math.max(560, Math.min(790, 560 + spd * 1.6)),
+    fireRate: Math.max(2.7, Math.min(6.2, 2.8 + spd * 0.024 + (mega ? 0.35 : 0))),
+    projectileSpeed: Math.max(560, Math.min(820, 560 + spd * 1.6 + (mega ? 35 : 0))),
     projectileCount: tpl.count,
     spread: tpl.spread,
-    damageMult: Math.max(0.82, Math.min(1.42, 0.78 + atk * 0.004)),
-    pierce: tpl.pierce,
+    damageMult: Math.max(0.82, Math.min(1.52, 0.78 + atk * 0.004 + (mega ? 0.08 : 0))),
+    pierce: tpl.pierce + (mega ? 1 : 0),
     chain: tpl.chain,
     homing: tpl.homing,
     knockback: tpl.count >= 3 ? 160 : 90,
     maxHp: Math.round(92 + s.hp * 0.72),
-    moveSpeed: Math.max(245, Math.min(340, 235 + spd * 0.85)),
-    dashCooldown: Math.max(1.1, Math.min(1.95, 2.05 - spd * 0.0065)),
+    moveSpeed: Math.max(245, Math.min(350, 235 + spd * 0.85)),
+    dashCooldown: Math.max(1.05, Math.min(1.95, 2.05 - spd * 0.0065)),
   };
 }
 const SECOND_SKILL_POOL = [
@@ -5064,6 +5193,7 @@ class PokeStrikeEngine {
       hpPct: 0, dmgPct: 0, speedPct: 0, armorPct: 0,
       skillPct: 0, bossDmgPct: 0, ptsPct: 0, expPct: 0,
     };
+    this.trainerBonuses = { ptsPct: 0, expPct: 0 };
     this.participatedHeroIds = new Set();
     this.bossesDefeated = 0;
     this.secondSkill = null;
@@ -5376,6 +5506,10 @@ class PokeStrikeEngine {
       skillPct: 0, bossDmgPct: 0, ptsPct: 0, expPct: 0,
       ...(bonuses || {}),
     };
+  }
+
+  setTrainerBonuses(bonuses) {
+    this.trainerBonuses = { ptsPct: 0, expPct: 0, ...(bonuses || {}) };
   }
 
   _getWaveEnemyLevel(wave = this.wave, isBoss = false, isSpecial = false) {
@@ -6045,6 +6179,46 @@ class PokeStrikeEngine {
     const baseDmg = this._calcBaseDamage();
     const arch = p.kit.ultArchetype || 'thunder_storm';
 
+    if (arch === 'mega_cataclysm') {
+      // MEGA SIGNATURE SKILL: Prismatic Ring + Heal + Invuln + Base Elemental Ultimate
+      p.invuln = Math.max(p.invuln, 1.6);
+      p.hp = Math.min(p.maxHp, p.hp + 25);
+      this.skillFlash = { alpha: 0.52, color: '#f472b6' };
+      this._addShockwave(p.x, p.y, 260, '#f472b6', 0.48, 7);
+      this._addShockwave(p.x, p.y, 200, '#38bdf8', 0.40, 5);
+      this._addShockwave(p.x, p.y, 140, '#fde047', 0.34, 4);
+      for (let i = 0; i < 16; i++) {
+        const ang = (Math.PI * 2 * i) / 16;
+        this.projectiles.push({
+          x: p.x,
+          y: p.y,
+          vx: Math.cos(ang) * 480,
+          vy: Math.sin(ang) * 480,
+          radius: 11,
+          type: p.kit.attackType,
+          pattern: 'explosive',
+          damage: baseDmg * 1.45,
+          pierce: 1,
+          chain: 0,
+          homing: 5.5,
+          knockback: 130,
+          life: 1.9,
+          age: 0,
+          hitIds: new Set(),
+          isUlt: true,
+        });
+      }
+      this._executeSkillArchetype(p.kit.megaBaseArchetype || 'draco_tempest', p, baseDmg * 1.12);
+    } else {
+      this._executeSkillArchetype(arch, p, baseDmg);
+    }
+
+    this._burstParticles(p.x, p.y, col, 36, 320);
+    this._addFloatingText(p.x, p.y - 46, `${p.kit.ultIcon || ''} ${p.kit.ultName.toUpperCase()}!`, col, 18);
+    this._syncHud();
+  }
+
+  _executeSkillArchetype(arch, p, baseDmg) {
     if (arch === 'thunder_storm') {
       // Targeted 8 sky-to-ground lightning strikes + Paralysis
       this.skillEffects.push({
@@ -6153,10 +6327,170 @@ class PokeStrikeEngine {
           isUlt: true,
         });
       }
-    } else if (arch === 'starlight_barrage') {
-      // STARLIGHT BARRAGE: 16 aggressive homing starlight/psionic missiles
+    } else if (arch === 'psychic_pulse') {
+      this._addShockwave(p.x, p.y, 320, '#ec4899', 0.5, 6);
+      for (const e of [...this.enemies]) {
+        if (e.hp <= 0) continue;
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < 340) {
+          e.paralyzeTimer = Math.max(e.paralyzeTimer || 0, 2.2);
+          this._damageEnemy(e, baseDmg * 1.9, 'psychic', (dx / d) * 380, (dy / d) * 380, true);
+        }
+      }
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 460, vy: Math.sin(ang) * 460,
+          radius: 10, type: 'psychic', pattern: 'standard', damage: baseDmg * 1.65,
+          pierce: 1, chain: 0, homing: 5.5, knockback: 120, life: 1.9, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'dark_eclipse') {
+      this._addShockwave(p.x, p.y, 300, '#64748b', 0.5, 6);
+      let drained = 0;
+      for (const e of [...this.enemies]) {
+        if (e.hp <= 0) continue;
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d < 320) {
+          this._damageEnemy(e, baseDmg * 2.0, 'dark', 0, 0, true);
+          drained += 4;
+        }
+      }
+      if (drained > 0) {
+        const heal = Math.min(40, drained);
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        this._addFloatingText(p.x, p.y - 34, `+${heal} HP DRAIN`, '#c084fc', 15);
+      }
+      for (let i = 0; i < 10; i++) {
+        const ang = (Math.PI * 2 * i) / 10;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 560, vy: Math.sin(ang) * 560,
+          baseAngle: ang, waveSign: i % 2 === 0 ? 1 : -1, pattern: 'wave_sine',
+          radius: 11, type: 'dark', damage: baseDmg * 1.75, pierce: 3, chain: 0, homing: 0,
+          knockback: 110, life: 1.6, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'fairy_blossom') {
+      p.hp = Math.min(p.maxHp, p.hp + 28);
+      p.boostTimer = Math.max(p.boostTimer || 0, 2.5);
+      this._addFloatingText(p.x, p.y - 34, '+28 HP MOONBLAST', '#f472b6', 15);
+      for (let i = 0; i < 14; i++) {
+        const ang = (Math.PI * 2 * i) / 14;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 450, vy: Math.sin(ang) * 450,
+          radius: 10, type: 'fairy', pattern: 'standard', damage: baseDmg * 1.7,
+          pierce: 0, chain: 0, homing: 6.0, knockback: 100, life: 2.0, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'aura_barrage') {
+      p.invuln = Math.max(p.invuln, 1.5);
+      const aim = Math.atan2(this.mouse.y - p.y, this.mouse.x - p.x);
+      for (let i = 0; i < 10; i++) {
+        const off = (i / 9 - 0.5) * 0.7;
+        const ang = aim + off;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 720, vy: Math.sin(ang) * 720,
+          radius: 12, type: 'fighting', pattern: 'standard', damage: baseDmg * 2.1,
+          pierce: 4, chain: 0, homing: 1.5, knockback: 260, life: 1.4, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'steel_fortress') {
+      p.invuln = Math.max(p.invuln, 2.8);
+      this._addFloatingText(p.x, p.y - 34, '⚙️ IRON AEGIS!', '#cbd5e1', 15);
+      this.skillEffects.push({
+        kind: 'hurricane_cyclone', angle: 0, radius: 115, damage: baseDmg * 1.2,
+        tickTimer: 0, life: 3.4, maxLife: 3.4,
+      });
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 540, vy: Math.sin(ang) * 540,
+          radius: 12, type: 'steel', pattern: 'explosive', damage: baseDmg * 1.7,
+          pierce: 2, chain: 0, homing: 0, knockback: 200, life: 1.3, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'rock_cataclysm') {
+      [150, 230, 310].forEach((rad, idx) => {
+        setTimeout(() => {
+          if (!this.player || this.state === 'menu') return;
+          this._addShockwave(this.player.x, this.player.y, rad, '#ca8a04', 0.42, 6);
+          for (const e of [...this.enemies]) {
+            if (e.hp <= 0) continue;
+            const dx = e.x - this.player.x;
+            const dy = e.y - this.player.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d <= rad + 20) {
+              this._damageEnemy(e, baseDmg * 1.35, 'rock', (dx / d) * 320, (dy / d) * 320, true);
+            }
+          }
+        }, idx * 180);
+      });
+    } else if (arch === 'quake_fissure') {
+      this._addShake(14, 0.5);
+      this._addShockwave(p.x, p.y, 380, '#d97706', 0.55, 8);
+      for (const e of [...this.enemies]) {
+        if (e.hp <= 0) continue;
+        e.paralyzeTimer = Math.max(e.paralyzeTimer || 0, 2.2);
+        this._damageEnemy(e, baseDmg * 1.85, 'ground', 0, 0, true);
+      }
+      for (let i = 0; i < 4; i++) {
+        const ang = (Math.PI * 2 * i) / 4 + 0.4;
+        this.skillEffects.push({
+          kind: 'fire_zone',
+          x: Math.max(70, Math.min(this.width - 70, p.x + Math.cos(ang) * 145)),
+          y: Math.max(70, Math.min(this.height - 70, p.y + Math.sin(ang) * 145)),
+          radius: 74, damage: baseDmg * 0.8, tickTimer: 0.1, life: 4.0, maxLife: 4.0,
+        });
+      }
+    } else if (arch === 'sky_hurricane') {
+      this.skillEffects.push({
+        kind: 'hurricane_cyclone', angle: 0, radius: 130, damage: baseDmg * 1.25,
+        tickTimer: 0, life: 4.0, maxLife: 4.0,
+      });
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 600, vy: Math.sin(ang) * 600,
+          baseAngle: ang, pattern: 'boomerang', returned: false,
+          radius: 10, type: 'flying', damage: baseDmg * 1.5, pierce: 4, chain: 0, homing: 0,
+          knockback: 140, life: 1.6, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'venom_miasma') {
+      for (let i = 0; i < 3; i++) {
+        const ang = (Math.PI * 2 * i) / 3;
+        this.skillEffects.push({
+          kind: 'fire_zone',
+          x: Math.max(70, Math.min(this.width - 70, p.x + Math.cos(ang) * 130)),
+          y: Math.max(70, Math.min(this.height - 70, p.y + Math.sin(ang) * 130)),
+          radius: 82, damage: baseDmg * 0.82, tickTimer: 0.1, life: 5.0, maxLife: 5.0,
+        });
+      }
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520,
+          baseAngle: ang, waveSign: i % 2 === 0 ? 1 : -1, pattern: 'wave_sine',
+          radius: 10, type: 'poison', damage: baseDmg * 1.65, pierce: 3, chain: 0, homing: 0,
+          knockback: 90, life: 1.6, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'swarm_blades') {
       for (let i = 0; i < 16; i++) {
         const ang = (Math.PI * 2 * i) / 16;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620,
+          baseAngle: ang, pattern: 'boomerang', returned: false,
+          radius: 10, type: 'bug', damage: baseDmg * 1.55, pierce: 4, chain: 0, homing: 0,
+          knockback: 110, life: 1.6, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'starlight_barrage') {
+      p.boostTimer = Math.max(p.boostTimer || 0, 3.0);
+      for (let i = 0; i < 18; i++) {
+        const ang = (Math.PI * 2 * i) / 18;
         this.projectiles.push({
           x: p.x,
           y: p.y,
@@ -6165,7 +6499,7 @@ class PokeStrikeEngine {
           radius: 10,
           type: p.kit.attackType,
           pattern: 'explosive',
-          damage: baseDmg * 1.75,
+          damage: baseDmg * 1.7,
           pierce: 0,
           chain: 0,
           homing: 6.0,
@@ -6177,7 +6511,6 @@ class PokeStrikeEngine {
         });
       }
     } else if (arch === 'draco_tempest') {
-      // DRACO TEMPEST: 7 cosmic meteors + 3 orbiting wind cyclones
       this.skillEffects.push({
         kind: 'draco_meteors',
         strikesLeft: 7,
@@ -6213,10 +6546,6 @@ class PokeStrikeEngine {
         maxLife: 2.6,
       });
     }
-
-    this._burstParticles(p.x, p.y, col, 36, 320);
-    this._addFloatingText(p.x, p.y - 46, `${p.kit.ultIcon || ''} ${p.kit.ultName.toUpperCase()}!`, col, 18);
-    this._syncHud();
   }
 
   triggerSecondSkill() {
@@ -6910,9 +7239,9 @@ class PokeStrikeEngine {
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      // Reduced long-term PokePoints progression scaled by Difficulty, Badges & Ultimate Mode
+      // Reduced long-term PokePoints progression scaled by Difficulty, Badges, Trainer Level & Ultimate Mode
       const diffPtsMult = this.difficulty?.ptsMult || 1.0;
-      const badgePtsMult = 1 + (this.badgeBonuses?.ptsPct || 0);
+      const badgePtsMult = 1 + (this.badgeBonuses?.ptsPct || 0) + (this.trainerBonuses?.ptsPct || 0);
       const ultPtsMult = this.ultimateMode ? 1.35 : 1.0;
       const pts = enemy.isBoss
         ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * badgePtsMult * ultPtsMult))
@@ -9065,6 +9394,7 @@ const STORAGE_PROGRESS_KEY = 'pokestrike_poke_progress_v1';
 const STORAGE_DIFF_KEY = 'pokestrike_difficulties_v1';
 const STORAGE_BADGES_KEY = 'pokestrike_badges_v1';
 const STORAGE_STATS_KEY = 'pokestrike_trainer_stats_v1';
+const STORAGE_TRAINER_KEY = 'pokestrike_trainer_profile_v1';
 const STORAGE_NAME_KEY = 'pokestrike_player_name_v1';
 
 const dom = {
@@ -9098,7 +9428,11 @@ const dom = {
   difficultyDesc: $('#difficulty-desc'),
   resultDiffUnlock: $('#result-diff-unlock'),
   resultBadgeUnlock: $('#result-badge-unlock'),
+  resultTrainerExp: $('#result-trainer-exp'),
   resultExpCard: $('#result-exp-card'),
+  trainerLevelChip: $('#trainer-level-chip'),
+  trainerLevelVal: $('#trainer-level-val'),
+  trainerExpFill: $('#trainer-exp-fill'),
   btnBadges: $('#btn-badges'),
   badgesCount: $('#badges-count'),
   badgesModal: $('#badges-modal'),
@@ -9216,13 +9550,9 @@ function updateGiftForPill() {
     }
   }
   if (dom.hudTrainerRow && dom.hudTrainerName) {
-    if (activeName) {
-      dom.hudTrainerName.textContent = activeName;
-      dom.hudTrainerRow.classList.remove('hidden');
-    } else {
-      dom.hudTrainerName.textContent = '';
-      dom.hudTrainerRow.classList.add('hidden');
-    }
+    const lvTag = `LV ${trainerProfile.level}`;
+    dom.hudTrainerName.textContent = activeName ? `${activeName} · ${lvTag}` : lvTag;
+    dom.hudTrainerRow.classList.remove('hidden');
   }
 }
 
@@ -9284,6 +9614,7 @@ let unlockedDifficulties = new Set(['normal']);
 let clearedDifficulties = new Set();
 let earnedBadges = new Set();
 let trainerStats = { totalBossesDefeated: 0, highestUltimateWave: 0 };
+let trainerProfile = { level: 1, exp: 0 };
 let selectedDifficulty = 'normal';
 let activeFilter = 'unlocked';
 let rarityFilter = 'all';
@@ -9459,6 +9790,15 @@ function loadProgressSync() {
         }
       }
     }
+    const savedTrainer = JSON.parse(localStorage.getItem(STORAGE_TRAINER_KEY) || '{}');
+    if (savedTrainer && typeof savedTrainer === 'object') {
+      if (Number.isFinite(savedTrainer.level)) {
+        trainerProfile.level = Math.max(1, Math.min(MAX_TRAINER_LEVEL, Math.floor(savedTrainer.level)));
+      }
+      if (Number.isFinite(savedTrainer.exp)) {
+        trainerProfile.exp = trainerProfile.level >= MAX_TRAINER_LEVEL ? 0 : Math.max(0, Math.floor(savedTrainer.exp));
+      }
+    }
   } catch {
     // Ignore storage restriction in private/sandboxed browsing
   }
@@ -9629,6 +9969,14 @@ async function hydrateProgressFromIDB() {
       }
     }
   }
+  if (rec.trainerProfile && typeof rec.trainerProfile === 'object') {
+    const incLv = Math.max(1, Math.min(MAX_TRAINER_LEVEL, Math.floor(rec.trainerProfile.level || 1)));
+    const incXp = Math.max(0, Math.floor(rec.trainerProfile.exp || 0));
+    if (incLv > trainerProfile.level || (incLv === trainerProfile.level && incXp > trainerProfile.exp)) {
+      trainerProfile = { level: incLv, exp: incLv >= MAX_TRAINER_LEVEL ? 0 : incXp };
+      changed = true;
+    }
+  }
   if (changed) {
     evaluateBadges(false);
     saveProgress();
@@ -9655,6 +10003,7 @@ function saveProgressNow() {
     difficulties: Array.from(unlockedDifficulties),
     badges: Array.from(earnedBadges),
     trainerStats: statsPayload,
+    trainerProfile: { ...trainerProfile },
     updatedAt: Date.now(),
   };
   try {
@@ -9665,6 +10014,7 @@ function saveProgressNow() {
     localStorage.setItem(STORAGE_DIFF_KEY, JSON.stringify(payload.difficulties));
     localStorage.setItem(STORAGE_BADGES_KEY, JSON.stringify(payload.badges));
     localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(statsPayload));
+    localStorage.setItem(STORAGE_TRAINER_KEY, JSON.stringify(trainerProfile));
   } catch {
     // Safe fallback
   }
@@ -9735,9 +10085,27 @@ function syncProgressUI() {
   if (dom.allCount && allPokemon.length > 0) dom.allCount.textContent = allPokemon.length.toLocaleString();
   const lockedAvailable = allPokemon.some((p) => !unlockedIds.has(p.id) && !isMegaPokemon(p));
   dom.btnRandomUnlock.disabled = pokePoints < 500 || !lockedAvailable;
+  if (dom.trainerLevelVal) {
+    dom.trainerLevelVal.textContent = String(trainerProfile.level);
+  }
+  if (dom.trainerExpFill) {
+    const nextT = getTrainerExpForNextLevel(trainerProfile.level);
+    const tPct = trainerProfile.level >= MAX_TRAINER_LEVEL ? 100 : Math.min(100, Math.round((trainerProfile.exp / Math.max(1, nextT)) * 100));
+    dom.trainerExpFill.style.width = `${tPct}%`;
+  }
+  if (dom.trainerLevelChip) {
+    const tBon = getTrainerLevelBonuses(trainerProfile.level);
+    const nextT = getTrainerExpForNextLevel(trainerProfile.level);
+    const bonPct = Math.round(tBon.ptsPct * 100);
+    dom.trainerLevelChip.title = trainerProfile.level >= MAX_TRAINER_LEVEL
+      ? `Trainer MAX LV 100 · +${bonPct}% PTS & EXP`
+      : `Trainer LV ${trainerProfile.level} (${trainerProfile.exp}/${nextT} EXP) · +${bonPct}% PTS & EXP`;
+  }
+  updateGiftForPill();
   if (engine) {
     engine.setUnlockedHeroIds(Array.from(unlockedIds));
     engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
+    engine.setTrainerBonuses(getTrainerLevelBonuses(trainerProfile.level));
   }
   evaluateBadges(false);
 }
@@ -9930,8 +10298,8 @@ function openPokemonDetailModal(poke) {
         <strong>${kit.weaponName}</strong>
         <span>${kit.weaponDesc}</span>
       </div>
-      <div class="hero-skill" style="--skill-accent:${col.main}">
-        <span class="skill-tag">${kit.ultIcon || '★'} SPECIAL: ${kit.ultName}</span>
+      <div class="hero-skill${kit.isMegaSkill ? ' mega-skill' : ''}" style="--skill-accent:${col.main}">
+        <span class="skill-tag">${kit.ultIcon || '★'} ${kit.isMegaSkill ? 'MEGA SPECIAL' : 'SPECIAL'}: ${kit.ultName}</span>
         <span>${kit.ultDesc}</span>
       </div>
     </div>
@@ -10238,8 +10606,8 @@ function renderHeroCards() {
         <strong>${kit.weaponName}</strong>
         <span>${kit.weaponDesc}</span>
       </div>
-      <div class="hero-skill" style="--skill-accent:${col.main}">
-        <span class="skill-tag">${kit.ultIcon || '★'} SPECIAL: ${kit.ultName}</span>
+      <div class="hero-skill${kit.isMegaSkill ? ' mega-skill' : ''}" style="--skill-accent:${col.main}">
+        <span class="skill-tag">${kit.ultIcon || '★'} ${kit.isMegaSkill ? 'MEGA SPECIAL' : 'SPECIAL'}: ${kit.ultName}</span>
         <span>${kit.ultDesc}</span>
       </div>
       <div class="hero-stats">
@@ -10535,14 +10903,20 @@ function awardRunProgress(summary, isVictory = false, isEarlyExit = false) {
 
   // Award EXP for every kill + every cleared wave + bosses defeated (no need to finish the whole wave!)
   const badgeBonuses = computeBadgeBonuses(earnedBadges);
+  const trainerBonuses = getTrainerLevelBonuses(trainerProfile.level);
   const diffExpMult = runDiffCfg.expMult || 1.0;
-  const badgeExpMult = 1 + (badgeBonuses.expPct || 0);
+  const badgeExpMult = 1 + (badgeBonuses.expPct || 0) + (trainerBonuses.expPct || 0);
   const ultExpMult = summary.ultimateMode ? 1.5 : 1.0;
   const wavesCleared = isVictory ? wave : Math.max(0, wave - 1);
   const rawExp = kills * 5 + wavesCleared * 28 + bosses * 65 + (isVictory ? 350 : 0);
   const baseExp = isEarlyExit
     ? Math.max(5, Math.round(rawExp * diffExpMult * badgeExpMult * ultExpMult))
     : Math.max(15, Math.round(rawExp * diffExpMult * badgeExpMult * ultExpMult));
+
+  // Award Trainer EXP alongside Pokémon EXP
+  const trainerExpGain = Math.max(5, Math.round(baseExp * 0.75));
+  const trainerRes = applyTrainerExp(trainerProfile.level, trainerProfile.exp, trainerExpGain);
+  trainerProfile = { level: trainerRes.level, exp: trainerRes.exp };
 
   const heroId = summary.expHeroId || summary.hero?.id || selectedHeroId;
   const expPoke = pokemonMap.get(heroId) || summary.hero;
@@ -10565,6 +10939,7 @@ function awardRunProgress(summary, isVictory = false, isEarlyExit = false) {
 
   return {
     baseExp,
+    trainerRes,
     heroRes,
     expPoke,
     teammates,
@@ -10599,6 +10974,23 @@ function showResult(isVictory, summary) {
       dom.resultBadgeUnlock.classList.remove('hidden');
     } else {
       dom.resultBadgeUnlock.classList.add('hidden');
+    }
+  }
+  if (dom.resultTrainerExp) {
+    if (awarded?.trainerRes) {
+      const tr = awarded.trainerRes;
+      const tPct = tr.isMax ? 100 : Math.min(100, Math.round((tr.exp / Math.max(1, tr.nextExp)) * 100));
+      const tBon = Math.round(getTrainerLevelBonuses(tr.level).ptsPct * 100);
+      dom.resultTrainerExp.innerHTML = `
+        <div class="trainer-exp-row">
+          <span>🎓 Trainer LV ${tr.prevLevel} → <strong>LV ${tr.level}</strong>${tr.levelsGained > 0 ? ` <span class="levelup-badge">⬆ +${tr.levelsGained}</span>` : ''}</span>
+          <span class="trainer-exp-gain">+${tr.gainedExp.toLocaleString()} EXP · +${tBon}% Bonus</span>
+        </div>
+        <div class="detail-exp-bar"><div style="width:${tPct}%"></div></div>
+      `;
+      dom.resultTrainerExp.classList.remove('hidden');
+    } else {
+      dom.resultTrainerExp.classList.add('hidden');
     }
   }
   renderDifficultyBar();
@@ -10732,6 +11124,7 @@ function startGame() {
 
   engine.setUnlockedHeroIds(Array.from(unlockedIds));
   engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
+  engine.setTrainerBonuses(getTrainerLevelBonuses(trainerProfile.level));
   engine.resize();
   sound.unlock();
   sound.setBgmMode('combat');
@@ -10811,6 +11204,7 @@ async function init() {
   });
   engine.setPokemonLevelGetter((id) => getPokeProgress(id).level);
   engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
+  engine.setTrainerBonuses(getTrainerLevelBonuses(trainerProfile.level));
   if (dom.pageSizeSelect) dom.pageSizeSelect.value = String(pageSize);
 
   syncProgressUI();
@@ -10879,6 +11273,7 @@ async function init() {
       lv: pokemonProgress,
       d: Array.from(unlockedDifficulties),
       b: Array.from(earnedBadges),
+      tp: { ...trainerProfile },
       s: {
         tb: trainerStats.totalBossesDefeated,
         uw: trainerStats.highestUltimateWave,
@@ -10920,6 +11315,11 @@ async function init() {
         for (const b of parsed.b) {
           if (typeof b === 'string') earnedBadges.add(b);
         }
+      }
+      if (parsed.tp && typeof parsed.tp === 'object') {
+        const lv = Math.max(1, Math.min(MAX_TRAINER_LEVEL, Math.floor(parsed.tp.level || 1)));
+        const xp = lv >= MAX_TRAINER_LEVEL ? 0 : Math.max(0, Math.floor(parsed.tp.exp || 0));
+        trainerProfile = { level: lv, exp: xp };
       }
       if (parsed.s && typeof parsed.s === 'object') {
         if (Number.isFinite(parsed.s.tb)) trainerStats.totalBossesDefeated = Math.max(trainerStats.totalBossesDefeated, Math.floor(parsed.s.tb));
@@ -11083,6 +11483,7 @@ async function init() {
     getSelectedDifficulty: () => selectedDifficulty,
     getEarnedBadges: () => Array.from(earnedBadges),
     getBadgeBonuses: () => computeBadgeBonuses(earnedBadges),
+    getTrainerProfile: () => ({ ...trainerProfile }),
     getProgress: (id) => getPokeProgress(id),
     setProgress: (id, level, exp = 0) => {
       setPokeProgress(id, level, exp);

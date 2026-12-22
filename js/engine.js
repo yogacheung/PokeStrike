@@ -175,6 +175,7 @@ export class PokeStrikeEngine {
       hpPct: 0, dmgPct: 0, speedPct: 0, armorPct: 0,
       skillPct: 0, bossDmgPct: 0, ptsPct: 0, expPct: 0,
     };
+    this.trainerBonuses = { ptsPct: 0, expPct: 0 };
     this.participatedHeroIds = new Set();
     this.bossesDefeated = 0;
     this.secondSkill = null;
@@ -487,6 +488,10 @@ export class PokeStrikeEngine {
       skillPct: 0, bossDmgPct: 0, ptsPct: 0, expPct: 0,
       ...(bonuses || {}),
     };
+  }
+
+  setTrainerBonuses(bonuses) {
+    this.trainerBonuses = { ptsPct: 0, expPct: 0, ...(bonuses || {}) };
   }
 
   _getWaveEnemyLevel(wave = this.wave, isBoss = false, isSpecial = false) {
@@ -1156,6 +1161,46 @@ export class PokeStrikeEngine {
     const baseDmg = this._calcBaseDamage();
     const arch = p.kit.ultArchetype || 'thunder_storm';
 
+    if (arch === 'mega_cataclysm') {
+      // MEGA SIGNATURE SKILL: Prismatic Ring + Heal + Invuln + Base Elemental Ultimate
+      p.invuln = Math.max(p.invuln, 1.6);
+      p.hp = Math.min(p.maxHp, p.hp + 25);
+      this.skillFlash = { alpha: 0.52, color: '#f472b6' };
+      this._addShockwave(p.x, p.y, 260, '#f472b6', 0.48, 7);
+      this._addShockwave(p.x, p.y, 200, '#38bdf8', 0.40, 5);
+      this._addShockwave(p.x, p.y, 140, '#fde047', 0.34, 4);
+      for (let i = 0; i < 16; i++) {
+        const ang = (Math.PI * 2 * i) / 16;
+        this.projectiles.push({
+          x: p.x,
+          y: p.y,
+          vx: Math.cos(ang) * 480,
+          vy: Math.sin(ang) * 480,
+          radius: 11,
+          type: p.kit.attackType,
+          pattern: 'explosive',
+          damage: baseDmg * 1.45,
+          pierce: 1,
+          chain: 0,
+          homing: 5.5,
+          knockback: 130,
+          life: 1.9,
+          age: 0,
+          hitIds: new Set(),
+          isUlt: true,
+        });
+      }
+      this._executeSkillArchetype(p.kit.megaBaseArchetype || 'draco_tempest', p, baseDmg * 1.12);
+    } else {
+      this._executeSkillArchetype(arch, p, baseDmg);
+    }
+
+    this._burstParticles(p.x, p.y, col, 36, 320);
+    this._addFloatingText(p.x, p.y - 46, `${p.kit.ultIcon || ''} ${p.kit.ultName.toUpperCase()}!`, col, 18);
+    this._syncHud();
+  }
+
+  _executeSkillArchetype(arch, p, baseDmg) {
     if (arch === 'thunder_storm') {
       // Targeted 8 sky-to-ground lightning strikes + Paralysis
       this.skillEffects.push({
@@ -1264,10 +1309,170 @@ export class PokeStrikeEngine {
           isUlt: true,
         });
       }
-    } else if (arch === 'starlight_barrage') {
-      // STARLIGHT BARRAGE: 16 aggressive homing starlight/psionic missiles
+    } else if (arch === 'psychic_pulse') {
+      this._addShockwave(p.x, p.y, 320, '#ec4899', 0.5, 6);
+      for (const e of [...this.enemies]) {
+        if (e.hp <= 0) continue;
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < 340) {
+          e.paralyzeTimer = Math.max(e.paralyzeTimer || 0, 2.2);
+          this._damageEnemy(e, baseDmg * 1.9, 'psychic', (dx / d) * 380, (dy / d) * 380, true);
+        }
+      }
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 460, vy: Math.sin(ang) * 460,
+          radius: 10, type: 'psychic', pattern: 'standard', damage: baseDmg * 1.65,
+          pierce: 1, chain: 0, homing: 5.5, knockback: 120, life: 1.9, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'dark_eclipse') {
+      this._addShockwave(p.x, p.y, 300, '#64748b', 0.5, 6);
+      let drained = 0;
+      for (const e of [...this.enemies]) {
+        if (e.hp <= 0) continue;
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d < 320) {
+          this._damageEnemy(e, baseDmg * 2.0, 'dark', 0, 0, true);
+          drained += 4;
+        }
+      }
+      if (drained > 0) {
+        const heal = Math.min(40, drained);
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        this._addFloatingText(p.x, p.y - 34, `+${heal} HP DRAIN`, '#c084fc', 15);
+      }
+      for (let i = 0; i < 10; i++) {
+        const ang = (Math.PI * 2 * i) / 10;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 560, vy: Math.sin(ang) * 560,
+          baseAngle: ang, waveSign: i % 2 === 0 ? 1 : -1, pattern: 'wave_sine',
+          radius: 11, type: 'dark', damage: baseDmg * 1.75, pierce: 3, chain: 0, homing: 0,
+          knockback: 110, life: 1.6, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'fairy_blossom') {
+      p.hp = Math.min(p.maxHp, p.hp + 28);
+      p.boostTimer = Math.max(p.boostTimer || 0, 2.5);
+      this._addFloatingText(p.x, p.y - 34, '+28 HP MOONBLAST', '#f472b6', 15);
+      for (let i = 0; i < 14; i++) {
+        const ang = (Math.PI * 2 * i) / 14;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 450, vy: Math.sin(ang) * 450,
+          radius: 10, type: 'fairy', pattern: 'standard', damage: baseDmg * 1.7,
+          pierce: 0, chain: 0, homing: 6.0, knockback: 100, life: 2.0, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'aura_barrage') {
+      p.invuln = Math.max(p.invuln, 1.5);
+      const aim = Math.atan2(this.mouse.y - p.y, this.mouse.x - p.x);
+      for (let i = 0; i < 10; i++) {
+        const off = (i / 9 - 0.5) * 0.7;
+        const ang = aim + off;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 720, vy: Math.sin(ang) * 720,
+          radius: 12, type: 'fighting', pattern: 'standard', damage: baseDmg * 2.1,
+          pierce: 4, chain: 0, homing: 1.5, knockback: 260, life: 1.4, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'steel_fortress') {
+      p.invuln = Math.max(p.invuln, 2.8);
+      this._addFloatingText(p.x, p.y - 34, '⚙️ IRON AEGIS!', '#cbd5e1', 15);
+      this.skillEffects.push({
+        kind: 'hurricane_cyclone', angle: 0, radius: 115, damage: baseDmg * 1.2,
+        tickTimer: 0, life: 3.4, maxLife: 3.4,
+      });
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 540, vy: Math.sin(ang) * 540,
+          radius: 12, type: 'steel', pattern: 'explosive', damage: baseDmg * 1.7,
+          pierce: 2, chain: 0, homing: 0, knockback: 200, life: 1.3, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'rock_cataclysm') {
+      [150, 230, 310].forEach((rad, idx) => {
+        setTimeout(() => {
+          if (!this.player || this.state === 'menu') return;
+          this._addShockwave(this.player.x, this.player.y, rad, '#ca8a04', 0.42, 6);
+          for (const e of [...this.enemies]) {
+            if (e.hp <= 0) continue;
+            const dx = e.x - this.player.x;
+            const dy = e.y - this.player.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d <= rad + 20) {
+              this._damageEnemy(e, baseDmg * 1.35, 'rock', (dx / d) * 320, (dy / d) * 320, true);
+            }
+          }
+        }, idx * 180);
+      });
+    } else if (arch === 'quake_fissure') {
+      this._addShake(14, 0.5);
+      this._addShockwave(p.x, p.y, 380, '#d97706', 0.55, 8);
+      for (const e of [...this.enemies]) {
+        if (e.hp <= 0) continue;
+        e.paralyzeTimer = Math.max(e.paralyzeTimer || 0, 2.2);
+        this._damageEnemy(e, baseDmg * 1.85, 'ground', 0, 0, true);
+      }
+      for (let i = 0; i < 4; i++) {
+        const ang = (Math.PI * 2 * i) / 4 + 0.4;
+        this.skillEffects.push({
+          kind: 'fire_zone',
+          x: Math.max(70, Math.min(this.width - 70, p.x + Math.cos(ang) * 145)),
+          y: Math.max(70, Math.min(this.height - 70, p.y + Math.sin(ang) * 145)),
+          radius: 74, damage: baseDmg * 0.8, tickTimer: 0.1, life: 4.0, maxLife: 4.0,
+        });
+      }
+    } else if (arch === 'sky_hurricane') {
+      this.skillEffects.push({
+        kind: 'hurricane_cyclone', angle: 0, radius: 130, damage: baseDmg * 1.25,
+        tickTimer: 0, life: 4.0, maxLife: 4.0,
+      });
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 600, vy: Math.sin(ang) * 600,
+          baseAngle: ang, pattern: 'boomerang', returned: false,
+          radius: 10, type: 'flying', damage: baseDmg * 1.5, pierce: 4, chain: 0, homing: 0,
+          knockback: 140, life: 1.6, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'venom_miasma') {
+      for (let i = 0; i < 3; i++) {
+        const ang = (Math.PI * 2 * i) / 3;
+        this.skillEffects.push({
+          kind: 'fire_zone',
+          x: Math.max(70, Math.min(this.width - 70, p.x + Math.cos(ang) * 130)),
+          y: Math.max(70, Math.min(this.height - 70, p.y + Math.sin(ang) * 130)),
+          radius: 82, damage: baseDmg * 0.82, tickTimer: 0.1, life: 5.0, maxLife: 5.0,
+        });
+      }
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520,
+          baseAngle: ang, waveSign: i % 2 === 0 ? 1 : -1, pattern: 'wave_sine',
+          radius: 10, type: 'poison', damage: baseDmg * 1.65, pierce: 3, chain: 0, homing: 0,
+          knockback: 90, life: 1.6, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'swarm_blades') {
       for (let i = 0; i < 16; i++) {
         const ang = (Math.PI * 2 * i) / 16;
+        this.projectiles.push({
+          x: p.x, y: p.y, vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620,
+          baseAngle: ang, pattern: 'boomerang', returned: false,
+          radius: 10, type: 'bug', damage: baseDmg * 1.55, pierce: 4, chain: 0, homing: 0,
+          knockback: 110, life: 1.6, age: 0, hitIds: new Set(), isUlt: true,
+        });
+      }
+    } else if (arch === 'starlight_barrage') {
+      p.boostTimer = Math.max(p.boostTimer || 0, 3.0);
+      for (let i = 0; i < 18; i++) {
+        const ang = (Math.PI * 2 * i) / 18;
         this.projectiles.push({
           x: p.x,
           y: p.y,
@@ -1276,7 +1481,7 @@ export class PokeStrikeEngine {
           radius: 10,
           type: p.kit.attackType,
           pattern: 'explosive',
-          damage: baseDmg * 1.75,
+          damage: baseDmg * 1.7,
           pierce: 0,
           chain: 0,
           homing: 6.0,
@@ -1288,7 +1493,6 @@ export class PokeStrikeEngine {
         });
       }
     } else if (arch === 'draco_tempest') {
-      // DRACO TEMPEST: 7 cosmic meteors + 3 orbiting wind cyclones
       this.skillEffects.push({
         kind: 'draco_meteors',
         strikesLeft: 7,
@@ -1324,10 +1528,6 @@ export class PokeStrikeEngine {
         maxLife: 2.6,
       });
     }
-
-    this._burstParticles(p.x, p.y, col, 36, 320);
-    this._addFloatingText(p.x, p.y - 46, `${p.kit.ultIcon || ''} ${p.kit.ultName.toUpperCase()}!`, col, 18);
-    this._syncHud();
   }
 
   triggerSecondSkill() {
@@ -2021,9 +2221,9 @@ export class PokeStrikeEngine {
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      // Reduced long-term PokePoints progression scaled by Difficulty, Badges & Ultimate Mode
+      // Reduced long-term PokePoints progression scaled by Difficulty, Badges, Trainer Level & Ultimate Mode
       const diffPtsMult = this.difficulty?.ptsMult || 1.0;
-      const badgePtsMult = 1 + (this.badgeBonuses?.ptsPct || 0);
+      const badgePtsMult = 1 + (this.badgeBonuses?.ptsPct || 0) + (this.trainerBonuses?.ptsPct || 0);
       const ultPtsMult = this.ultimateMode ? 1.35 : 1.0;
       const pts = enemy.isBoss
         ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * badgePtsMult * ultPtsMult))

@@ -141,6 +141,10 @@
 
         <div class="pokedex-toolbar">
           <div class="points-chip">⭐ <strong id="points-balance">0</strong> PTS <span id="save-status" class="save-badge">✓ Saved</span></div>
+          <div id="trainer-level-chip" class="trainer-lv-chip" title="Trainer Level grants +0.5% PTS & EXP per level">
+            <span class="trainer-lv-text">🎓 LV <strong id="trainer-level-val">1</strong></span>
+            <div class="trainer-mini-bar"><div id="trainer-exp-fill"></div></div>
+          </div>
           <div class="filter-tabs" role="tablist">
             <button type="button" class="filter-tab active" data-filter="unlocked">Unlocked (<span id="unlocked-count">5</span>)</button>
             <button type="button" class="filter-tab" data-filter="favorites">♥ Favs (<span id="fav-count">0</span>)</button>
@@ -308,6 +312,7 @@
         <p id="result-desc" class="subtitle"></p>
         <div id="result-diff-unlock" class="result-diff-unlock hidden"></div>
         <div id="result-badge-unlock" class="result-badge-unlock hidden"></div>
+        <div id="result-trainer-exp" class="result-trainer-exp hidden"></div>
         <div id="result-exp-card" class="result-exp-card hidden"></div>
         <div id="result-stats" class="result-stats"></div>
         <div class="modal-actions">

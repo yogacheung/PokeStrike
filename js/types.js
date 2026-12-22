@@ -287,6 +287,57 @@ export function computeBadgeBonuses(earnedBadgeIds) {
 }
 
 export const MAX_POKEMON_LEVEL = 100;
+export const MAX_TRAINER_LEVEL = 100;
+
+export function getTrainerExpForNextLevel(level) {
+  const lv = Math.max(1, Math.floor(level || 1));
+  if (lv >= MAX_TRAINER_LEVEL) return 0;
+  const n = lv - 1;
+  return Math.round(120 + 45 * n + 2.0 * n * n);
+}
+
+export function applyTrainerExp(currentLevel, currentExp, gainedExp) {
+  let level = Math.max(1, Math.min(MAX_TRAINER_LEVEL, Math.floor(currentLevel || 1)));
+  let exp = Math.max(0, Math.floor(currentExp || 0));
+  const prevLevel = level;
+  const gain = Math.max(0, Math.floor(gainedExp || 0));
+  if (level >= MAX_TRAINER_LEVEL) {
+    return { level: MAX_TRAINER_LEVEL, exp: 0, nextExp: 0, levelsGained: 0, prevLevel, gainedExp: gain, isMax: true };
+  }
+  exp += gain;
+  while (level < MAX_TRAINER_LEVEL) {
+    const needed = getTrainerExpForNextLevel(level);
+    if (exp >= needed) {
+      exp -= needed;
+      level += 1;
+    } else {
+      break;
+    }
+  }
+  if (level >= MAX_TRAINER_LEVEL) {
+    level = MAX_TRAINER_LEVEL;
+    exp = 0;
+  }
+  return {
+    level,
+    exp,
+    nextExp: getTrainerExpForNextLevel(level),
+    levelsGained: level - prevLevel,
+    prevLevel,
+    gainedExp: gain,
+    isMax: level >= MAX_TRAINER_LEVEL,
+  };
+}
+
+export function getTrainerLevelBonuses(trainerLevel = 1) {
+  const lv = Math.max(1, Math.min(MAX_TRAINER_LEVEL, Math.floor(trainerLevel || 1)));
+  const bonus = Math.min(0.50, (lv - 1) * 0.005);
+  return {
+    level: lv,
+    ptsPct: bonus,
+    expPct: bonus,
+  };
+}
 
 export const RARITY_META = {
   common:    { key: 'common',    label: 'Common',    rank: 1, color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.18)', cost: 250 },
@@ -645,24 +696,24 @@ export const HERO_KITS = {
 };
 
 const TYPE_KIT_TEMPLATES = {
-  electric: { title: 'Volt Striker',     weaponName: 'Volt Discharge',     firePattern: 'standard',        ultName: 'Thunderbolt Storm',  ultIcon: '⚡', ultArchetype: 'thunder_storm',    chain: 1, pierce: 0, homing: 0,   count: 2, spread: 0.12 },
-  fire:     { title: 'Flame Blaster',    weaponName: 'Explosive Flare',    firePattern: 'explosive',       ultName: 'Blast Burn Inferno', ultIcon: '🔥', ultArchetype: 'fire_zone',        chain: 0, pierce: 1, homing: 0,   count: 1, spread: 0.08 },
-  water:    { title: 'Tidal Cannon',     weaponName: 'Aqua Shotgun',       firePattern: 'standard',        ultName: 'Hydro Vortex Beam',  ultIcon: '💧', ultArchetype: 'hydro_vortex',     chain: 0, pierce: 0, homing: 0,   count: 3, spread: 0.28 },
-  grass:    { title: 'Verdant Seeker',   weaponName: 'Homing Leaf Storm',  firePattern: 'standard',        ultName: 'Solar Beam Bloom',   ultIcon: '🌿', ultArchetype: 'solar_beam',       chain: 0, pierce: 1, homing: 3.4, count: 2, spread: 0.22 },
-  ghost:    { title: 'Spectral Striker', weaponName: 'Helix Shadow Wave',  firePattern: 'wave_sine',       ultName: 'Nightmare Black Hole', ultIcon: '👻', ultArchetype: 'black_hole',     chain: 0, pierce: 1, homing: 0,   count: 2, spread: 0.10 },
-  psychic:  { title: 'Psionic Weaver',   weaponName: 'Psybeam Seekers',    firePattern: 'standard',        ultName: 'Starlight Barrage',  ultIcon: '🔮', ultArchetype: 'starlight_barrage', chain: 0, pierce: 1, homing: 2.8, count: 2, spread: 0.18 },
-  dragon:   { title: 'Draco Sovereign',  weaponName: 'Dragon Nova Shells', firePattern: 'explosive',       ultName: 'Draco Tempest',      ultIcon: '🐉', ultArchetype: 'draco_tempest',    chain: 0, pierce: 1, homing: 0.6, count: 2, spread: 0.16 },
-  ice:      { title: 'Frost Lancer',     weaponName: 'Chilling Ice Shards', firePattern: 'frost_chill',    ultName: 'Glacial Frost Nova', ultIcon: '❄️', ultArchetype: 'frost_nova',       chain: 0, pierce: 1, homing: 0,   count: 3, spread: 0.22 },
-  dark:     { title: 'Umbral Hunter',    weaponName: 'Twin Helix Pulse',   firePattern: 'wave_sine',       ultName: 'Abyss Black Hole',   ultIcon: '🌑', ultArchetype: 'black_hole',       chain: 0, pierce: 2, homing: 0,   count: 2, spread: 0.12 },
-  fairy:    { title: 'Radiant Caster',   weaponName: 'Moonblast Seekers',  firePattern: 'standard',        ultName: 'Starlight Barrage',  ultIcon: '✨', ultArchetype: 'starlight_barrage', chain: 0, pierce: 0, homing: 3.6, count: 3, spread: 0.24 },
-  fighting: { title: 'Aura Brawler',     weaponName: 'Aura Boomerang',     firePattern: 'boomerang',       ultName: 'Thunder Rush',       ultIcon: '🥊', ultArchetype: 'thunder_storm',    chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.22 },
-  steel:    { title: 'Iron Fortress',    weaponName: 'Explosive Flash Cannon', firePattern: 'explosive',   ultName: 'Orbital Steel Beam', ultIcon: '⚙️', ultArchetype: 'solar_beam',       chain: 0, pierce: 1, homing: 0,   count: 1, spread: 0.08 },
-  rock:     { title: 'Stone Juggernaut', weaponName: 'Shrapnel Rock Blast', firePattern: 'explosive',      ultName: 'Meteor Floor',       ultIcon: '🪨', ultArchetype: 'fire_zone',        chain: 0, pierce: 0, homing: 0,   count: 2, spread: 0.24 },
-  ground:   { title: 'Quake Breaker',    weaponName: 'Earth Boomerang',    firePattern: 'boomerang',       ultName: 'Magma Fissure',      ultIcon: '🏜️', ultArchetype: 'fire_zone',        chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.20 },
-  flying:   { title: 'Sky Ace',          weaponName: 'Air Boomerang Blades', firePattern: 'boomerang',     ultName: 'Draco Tempest',      ultIcon: '🪶', ultArchetype: 'draco_tempest',    chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.24 },
-  poison:   { title: 'Venom Alchemist',  weaponName: 'Venom Helix',        firePattern: 'wave_sine',       ultName: 'Toxic Singularity',  ultIcon: '☠️', ultArchetype: 'black_hole',       chain: 0, pierce: 1, homing: 0,   count: 2, spread: 0.12 },
-  bug:      { title: 'Swarm Ranger',     weaponName: 'Scythe Boomerang',   firePattern: 'boomerang',       ultName: 'Draco Tempest',      ultIcon: '🦋', ultArchetype: 'draco_tempest',    chain: 0, pierce: 2, homing: 0,   count: 3, spread: 0.26 },
-  normal:   { title: 'All-Rounder',      weaponName: 'Swift Star Volley',  firePattern: 'standard',        ultName: 'Starlight Barrage',  ultIcon: '⭐', ultArchetype: 'starlight_barrage', chain: 0, pierce: 1, homing: 1.5, count: 3, spread: 0.20 },
+  electric: { title: 'Volt Striker',     weaponName: 'Volt Discharge',         firePattern: 'standard',    ultName: 'Thunderbolt Storm',    ultIcon: '⚡', ultArchetype: 'thunder_storm',     ultDesc: 'Calls down 8 sky lightning strikes that paralyze foes & clear bullets.', chain: 1, pierce: 0, homing: 0,   count: 2, spread: 0.12 },
+  fire:     { title: 'Flame Blaster',    weaponName: 'Explosive Flare',        firePattern: 'explosive',   ultName: 'Blast Burn Inferno',   ultIcon: '🔥', ultArchetype: 'fire_zone',         ultDesc: '3 expanding fireball rings + persistent burning lava floor zones.',      chain: 0, pierce: 1, homing: 0,   count: 1, spread: 0.08 },
+  water:    { title: 'Tidal Cannon',     weaponName: 'Aqua Shotgun',           firePattern: 'standard',    ultName: 'Hydro Vortex Beam',    ultIcon: '💧', ultArchetype: 'hydro_vortex',      ultDesc: '360° rotating twin water beams + protective Water Shell shield.',        chain: 0, pierce: 0, homing: 0,   count: 3, spread: 0.28 },
+  grass:    { title: 'Verdant Seeker',   weaponName: 'Homing Leaf Storm',      firePattern: 'standard',    ultName: 'Solar Beam Bloom',     ultIcon: '🌿', ultArchetype: 'solar_beam',        ultDesc: 'Aimed piercing Solar Beam laser + restores +35 HP.',                     chain: 0, pierce: 1, homing: 3.4, count: 2, spread: 0.22 },
+  ghost:    { title: 'Spectral Striker', weaponName: 'Helix Shadow Wave',      firePattern: 'wave_sine',   ultName: 'Nightmare Black Hole', ultIcon: '👻', ultArchetype: 'black_hole',        ultDesc: 'Spawns a gravity vortex at cursor that pulls & detonates foes.',         chain: 0, pierce: 1, homing: 0,   count: 2, spread: 0.10 },
+  psychic:  { title: 'Psionic Weaver',   weaponName: 'Psybeam Seekers',        firePattern: 'standard',    ultName: 'Psyshock Nova',        ultIcon: '🔮', ultArchetype: 'psychic_pulse',     ultDesc: 'Twin telekinetic shock-rings that stun foes, erase bullets & fire psy-orbs.', chain: 0, pierce: 1, homing: 2.8, count: 2, spread: 0.18 },
+  dragon:   { title: 'Draco Sovereign',  weaponName: 'Dragon Nova Shells',     firePattern: 'explosive',   ultName: 'Draco Tempest',        ultIcon: '🐉', ultArchetype: 'draco_tempest',     ultDesc: 'Unleashes 12 homing dragon meteors with arena-wide shockwaves.',         chain: 0, pierce: 1, homing: 0.6, count: 2, spread: 0.16 },
+  ice:      { title: 'Frost Lancer',     weaponName: 'Chilling Ice Shards',    firePattern: 'frost_chill', ultName: 'Glacial Frost Nova',   ultIcon: '❄️', ultArchetype: 'frost_nova',        ultDesc: 'Freezes nearby enemies in a glacial nova + shattering ice shard burst.', chain: 0, pierce: 1, homing: 0,   count: 3, spread: 0.22 },
+  dark:     { title: 'Umbral Hunter',    weaponName: 'Twin Helix Pulse',       firePattern: 'wave_sine',   ultName: 'Dark Pulse Eclipse',   ultIcon: '🌑', ultArchetype: 'dark_eclipse',      ultDesc: 'Twin dark void rings that drain HP from every enemy hit + shadow burst.', chain: 0, pierce: 2, homing: 0,   count: 2, spread: 0.12 },
+  fairy:    { title: 'Radiant Caster',   weaponName: 'Moonblast Seekers',      firePattern: 'standard',    ultName: 'Moonblast Blossom',    ultIcon: '✨', ultArchetype: 'fairy_blossom',     ultDesc: 'Radiant fairy starlight ring + restores +28 HP & +2.5s haste.',          chain: 0, pierce: 0, homing: 3.6, count: 3, spread: 0.24 },
+  fighting: { title: 'Aura Brawler',     weaponName: 'Aura Boomerang',         firePattern: 'boomerang',   ultName: 'Aura Sphere Barrage',  ultIcon: '🥊', ultArchetype: 'aura_barrage',      ultDesc: 'Fires 10 piercing high-knockback Aura Spheres + brief invulnerability.', chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.22 },
+  steel:    { title: 'Iron Fortress',    weaponName: 'Explosive Flash Cannon', firePattern: 'explosive',   ultName: 'Iron Meteor Fortress', ultIcon: '⚙️', ultArchetype: 'steel_fortress',    ultDesc: '2.8s Iron Aegis Shield + 3 orbiting steel saw-blades that erase bullets.', chain: 0, pierce: 1, homing: 0,   count: 1, spread: 0.08 },
+  rock:     { title: 'Stone Juggernaut', weaponName: 'Shrapnel Rock Blast',    firePattern: 'explosive',   ultName: 'Stone Edge Cataclysm', ultIcon: '🪨', ultArchetype: 'rock_cataclysm',    ultDesc: '3 concentric jagged rock-spike eruptions with heavy AoE knockback.',     chain: 0, pierce: 0, homing: 0,   count: 2, spread: 0.24 },
+  ground:   { title: 'Quake Breaker',    weaponName: 'Earth Boomerang',        firePattern: 'boomerang',   ultName: 'Earthquake Fissure',   ultIcon: '🏜️', ultArchetype: 'quake_fissure',     ultDesc: '4 seismic shockwave fissures across the arena that crush & slow foes.',  chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.20 },
+  flying:   { title: 'Sky Ace',          weaponName: 'Air Boomerang Blades',   firePattern: 'boomerang',   ultName: 'Sky Hurricane',        ultIcon: '🪶', ultArchetype: 'sky_hurricane',     ultDesc: 'Summons 4 sweeping wind cyclones that shred enemies & erase bullets.',   chain: 0, pierce: 3, homing: 0,   count: 2, spread: 0.24 },
+  poison:   { title: 'Venom Alchemist',  weaponName: 'Venom Helix',            firePattern: 'wave_sine',   ultName: 'Venom Miasma',         ultIcon: '☠️', ultArchetype: 'venom_miasma',      ultDesc: 'Spawns 3 persistent toxic cloud zones that dissolve & slow enemies.',    chain: 0, pierce: 1, homing: 0,   count: 2, spread: 0.12 },
+  bug:      { title: 'Swarm Ranger',     weaponName: 'Scythe Boomerang',       firePattern: 'boomerang',   ultName: 'Swarm X-Scissor',      ultIcon: '🦋', ultArchetype: 'swarm_blades',      ultDesc: 'Launches 16 razor-sharp returning boomerang scythes in a spiral.',       chain: 0, pierce: 2, homing: 0,   count: 3, spread: 0.26 },
+  normal:   { title: 'All-Rounder',      weaponName: 'Swift Star Volley',      firePattern: 'standard',    ultName: 'Giga Starlight',       ultIcon: '⭐', ultArchetype: 'starlight_barrage', ultDesc: 'Fires 18 multi-directional Swift Stars + grants 3.0s Overdrive haste.',  chain: 0, pierce: 1, homing: 1.5, count: 3, spread: 0.20 },
 };
 
 const PATTERN_DESCS = {
@@ -682,29 +733,34 @@ export function getHeroKit(poke) {
   const s = poke.stats || { hp: 70, attack: 75, defense: 70, spAttack: 75, spDefense: 70, speed: 75 };
   const atk = Math.max(s.attack, s.spAttack);
   const spd = s.speed;
+  const mega = isMegaPokemon(poke);
 
   return {
-    title: tpl.title,
-    weaponName: tpl.weaponName,
+    title: mega ? `Mega ${tpl.title}` : tpl.title,
+    weaponName: mega ? `Mega ${tpl.weaponName}` : tpl.weaponName,
     firePattern: tpl.firePattern || 'standard',
     weaponDesc: PATTERN_DESCS[tpl.firePattern] || `${primaryType.toUpperCase()} elemental volley scaled from real PokéAPI stats.`,
-    ultName: tpl.ultName,
-    ultIcon: tpl.ultIcon,
-    ultArchetype: tpl.ultArchetype,
-    ultDesc: `Signature ${primaryType.toUpperCase()} Special Skill (${tpl.ultName}).`,
+    ultName: mega ? `Mega ${tpl.ultName}` : tpl.ultName,
+    ultIcon: mega ? '✨' : tpl.ultIcon,
+    ultArchetype: mega ? 'mega_cataclysm' : tpl.ultArchetype,
+    megaBaseArchetype: mega ? tpl.ultArchetype : null,
+    isMegaSkill: mega,
+    ultDesc: mega
+      ? `MEGA SIGNATURE: Clears all enemy bullets, heals +25 HP, fires a 16-star Prismatic Ring + unleashes ${tpl.ultName}!`
+      : tpl.ultDesc,
     attackType: primaryType,
-    fireRate: Math.max(2.7, Math.min(6.0, 2.8 + spd * 0.024)),
-    projectileSpeed: Math.max(560, Math.min(790, 560 + spd * 1.6)),
+    fireRate: Math.max(2.7, Math.min(6.2, 2.8 + spd * 0.024 + (mega ? 0.35 : 0))),
+    projectileSpeed: Math.max(560, Math.min(820, 560 + spd * 1.6 + (mega ? 35 : 0))),
     projectileCount: tpl.count,
     spread: tpl.spread,
-    damageMult: Math.max(0.82, Math.min(1.42, 0.78 + atk * 0.004)),
-    pierce: tpl.pierce,
+    damageMult: Math.max(0.82, Math.min(1.52, 0.78 + atk * 0.004 + (mega ? 0.08 : 0))),
+    pierce: tpl.pierce + (mega ? 1 : 0),
     chain: tpl.chain,
     homing: tpl.homing,
     knockback: tpl.count >= 3 ? 160 : 90,
     maxHp: Math.round(92 + s.hp * 0.72),
-    moveSpeed: Math.max(245, Math.min(340, 235 + spd * 0.85)),
-    dashCooldown: Math.max(1.1, Math.min(1.95, 2.05 - spd * 0.0065)),
+    moveSpeed: Math.max(245, Math.min(350, 235 + spd * 0.85)),
+    dashCooldown: Math.max(1.05, Math.min(1.95, 2.05 - spd * 0.0065)),
   };
 }
 

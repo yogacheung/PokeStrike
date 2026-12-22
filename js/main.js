@@ -6,9 +6,11 @@ import {
   DIFFICULTY_MODES,
   DIFFICULTY_ORDER,
   MAX_POKEMON_LEVEL,
+  MAX_TRAINER_LEVEL,
   STARTER_IDS,
   TRAINER_BADGES,
   applyPokemonExp,
+  applyTrainerExp,
   bindImageFallback,
   computeBadgeBonuses,
   getDifficultyConfig,
@@ -20,6 +22,8 @@ import {
   getNextEvolutionsFor,
   getPokemonMaxLevel,
   getPokemonRarity,
+  getTrainerExpForNextLevel,
+  getTrainerLevelBonuses,
   getTypeColor,
   getUnlockCost,
   isMegaPokemon,
@@ -34,6 +38,7 @@ const STORAGE_PROGRESS_KEY = 'pokestrike_poke_progress_v1';
 const STORAGE_DIFF_KEY = 'pokestrike_difficulties_v1';
 const STORAGE_BADGES_KEY = 'pokestrike_badges_v1';
 const STORAGE_STATS_KEY = 'pokestrike_trainer_stats_v1';
+const STORAGE_TRAINER_KEY = 'pokestrike_trainer_profile_v1';
 const STORAGE_NAME_KEY = 'pokestrike_player_name_v1';
 
 const dom = {
@@ -67,7 +72,11 @@ const dom = {
   difficultyDesc: $('#difficulty-desc'),
   resultDiffUnlock: $('#result-diff-unlock'),
   resultBadgeUnlock: $('#result-badge-unlock'),
+  resultTrainerExp: $('#result-trainer-exp'),
   resultExpCard: $('#result-exp-card'),
+  trainerLevelChip: $('#trainer-level-chip'),
+  trainerLevelVal: $('#trainer-level-val'),
+  trainerExpFill: $('#trainer-exp-fill'),
   btnBadges: $('#btn-badges'),
   badgesCount: $('#badges-count'),
   badgesModal: $('#badges-modal'),
@@ -185,13 +194,9 @@ function updateGiftForPill() {
     }
   }
   if (dom.hudTrainerRow && dom.hudTrainerName) {
-    if (activeName) {
-      dom.hudTrainerName.textContent = activeName;
-      dom.hudTrainerRow.classList.remove('hidden');
-    } else {
-      dom.hudTrainerName.textContent = '';
-      dom.hudTrainerRow.classList.add('hidden');
-    }
+    const lvTag = `LV ${trainerProfile.level}`;
+    dom.hudTrainerName.textContent = activeName ? `${activeName} · ${lvTag}` : lvTag;
+    dom.hudTrainerRow.classList.remove('hidden');
   }
 }
 
@@ -253,6 +258,7 @@ let unlockedDifficulties = new Set(['normal']);
 let clearedDifficulties = new Set();
 let earnedBadges = new Set();
 let trainerStats = { totalBossesDefeated: 0, highestUltimateWave: 0 };
+let trainerProfile = { level: 1, exp: 0 };
 let selectedDifficulty = 'normal';
 let activeFilter = 'unlocked';
 let rarityFilter = 'all';
@@ -428,6 +434,15 @@ function loadProgressSync() {
         }
       }
     }
+    const savedTrainer = JSON.parse(localStorage.getItem(STORAGE_TRAINER_KEY) || '{}');
+    if (savedTrainer && typeof savedTrainer === 'object') {
+      if (Number.isFinite(savedTrainer.level)) {
+        trainerProfile.level = Math.max(1, Math.min(MAX_TRAINER_LEVEL, Math.floor(savedTrainer.level)));
+      }
+      if (Number.isFinite(savedTrainer.exp)) {
+        trainerProfile.exp = trainerProfile.level >= MAX_TRAINER_LEVEL ? 0 : Math.max(0, Math.floor(savedTrainer.exp));
+      }
+    }
   } catch {
     // Ignore storage restriction in private/sandboxed browsing
   }
@@ -598,6 +613,14 @@ async function hydrateProgressFromIDB() {
       }
     }
   }
+  if (rec.trainerProfile && typeof rec.trainerProfile === 'object') {
+    const incLv = Math.max(1, Math.min(MAX_TRAINER_LEVEL, Math.floor(rec.trainerProfile.level || 1)));
+    const incXp = Math.max(0, Math.floor(rec.trainerProfile.exp || 0));
+    if (incLv > trainerProfile.level || (incLv === trainerProfile.level && incXp > trainerProfile.exp)) {
+      trainerProfile = { level: incLv, exp: incLv >= MAX_TRAINER_LEVEL ? 0 : incXp };
+      changed = true;
+    }
+  }
   if (changed) {
     evaluateBadges(false);
     saveProgress();
@@ -624,6 +647,7 @@ function saveProgressNow() {
     difficulties: Array.from(unlockedDifficulties),
     badges: Array.from(earnedBadges),
     trainerStats: statsPayload,
+    trainerProfile: { ...trainerProfile },
     updatedAt: Date.now(),
   };
   try {
@@ -634,6 +658,7 @@ function saveProgressNow() {
     localStorage.setItem(STORAGE_DIFF_KEY, JSON.stringify(payload.difficulties));
     localStorage.setItem(STORAGE_BADGES_KEY, JSON.stringify(payload.badges));
     localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(statsPayload));
+    localStorage.setItem(STORAGE_TRAINER_KEY, JSON.stringify(trainerProfile));
   } catch {
     // Safe fallback
   }
@@ -704,9 +729,27 @@ function syncProgressUI() {
   if (dom.allCount && allPokemon.length > 0) dom.allCount.textContent = allPokemon.length.toLocaleString();
   const lockedAvailable = allPokemon.some((p) => !unlockedIds.has(p.id) && !isMegaPokemon(p));
   dom.btnRandomUnlock.disabled = pokePoints < 500 || !lockedAvailable;
+  if (dom.trainerLevelVal) {
+    dom.trainerLevelVal.textContent = String(trainerProfile.level);
+  }
+  if (dom.trainerExpFill) {
+    const nextT = getTrainerExpForNextLevel(trainerProfile.level);
+    const tPct = trainerProfile.level >= MAX_TRAINER_LEVEL ? 100 : Math.min(100, Math.round((trainerProfile.exp / Math.max(1, nextT)) * 100));
+    dom.trainerExpFill.style.width = `${tPct}%`;
+  }
+  if (dom.trainerLevelChip) {
+    const tBon = getTrainerLevelBonuses(trainerProfile.level);
+    const nextT = getTrainerExpForNextLevel(trainerProfile.level);
+    const bonPct = Math.round(tBon.ptsPct * 100);
+    dom.trainerLevelChip.title = trainerProfile.level >= MAX_TRAINER_LEVEL
+      ? `Trainer MAX LV 100 · +${bonPct}% PTS & EXP`
+      : `Trainer LV ${trainerProfile.level} (${trainerProfile.exp}/${nextT} EXP) · +${bonPct}% PTS & EXP`;
+  }
+  updateGiftForPill();
   if (engine) {
     engine.setUnlockedHeroIds(Array.from(unlockedIds));
     engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
+    engine.setTrainerBonuses(getTrainerLevelBonuses(trainerProfile.level));
   }
   evaluateBadges(false);
 }
@@ -899,8 +942,8 @@ function openPokemonDetailModal(poke) {
         <strong>${kit.weaponName}</strong>
         <span>${kit.weaponDesc}</span>
       </div>
-      <div class="hero-skill" style="--skill-accent:${col.main}">
-        <span class="skill-tag">${kit.ultIcon || '★'} SPECIAL: ${kit.ultName}</span>
+      <div class="hero-skill${kit.isMegaSkill ? ' mega-skill' : ''}" style="--skill-accent:${col.main}">
+        <span class="skill-tag">${kit.ultIcon || '★'} ${kit.isMegaSkill ? 'MEGA SPECIAL' : 'SPECIAL'}: ${kit.ultName}</span>
         <span>${kit.ultDesc}</span>
       </div>
     </div>
@@ -1207,8 +1250,8 @@ function renderHeroCards() {
         <strong>${kit.weaponName}</strong>
         <span>${kit.weaponDesc}</span>
       </div>
-      <div class="hero-skill" style="--skill-accent:${col.main}">
-        <span class="skill-tag">${kit.ultIcon || '★'} SPECIAL: ${kit.ultName}</span>
+      <div class="hero-skill${kit.isMegaSkill ? ' mega-skill' : ''}" style="--skill-accent:${col.main}">
+        <span class="skill-tag">${kit.ultIcon || '★'} ${kit.isMegaSkill ? 'MEGA SPECIAL' : 'SPECIAL'}: ${kit.ultName}</span>
         <span>${kit.ultDesc}</span>
       </div>
       <div class="hero-stats">
@@ -1504,14 +1547,20 @@ function awardRunProgress(summary, isVictory = false, isEarlyExit = false) {
 
   // Award EXP for every kill + every cleared wave + bosses defeated (no need to finish the whole wave!)
   const badgeBonuses = computeBadgeBonuses(earnedBadges);
+  const trainerBonuses = getTrainerLevelBonuses(trainerProfile.level);
   const diffExpMult = runDiffCfg.expMult || 1.0;
-  const badgeExpMult = 1 + (badgeBonuses.expPct || 0);
+  const badgeExpMult = 1 + (badgeBonuses.expPct || 0) + (trainerBonuses.expPct || 0);
   const ultExpMult = summary.ultimateMode ? 1.5 : 1.0;
   const wavesCleared = isVictory ? wave : Math.max(0, wave - 1);
   const rawExp = kills * 5 + wavesCleared * 28 + bosses * 65 + (isVictory ? 350 : 0);
   const baseExp = isEarlyExit
     ? Math.max(5, Math.round(rawExp * diffExpMult * badgeExpMult * ultExpMult))
     : Math.max(15, Math.round(rawExp * diffExpMult * badgeExpMult * ultExpMult));
+
+  // Award Trainer EXP alongside Pokémon EXP
+  const trainerExpGain = Math.max(5, Math.round(baseExp * 0.75));
+  const trainerRes = applyTrainerExp(trainerProfile.level, trainerProfile.exp, trainerExpGain);
+  trainerProfile = { level: trainerRes.level, exp: trainerRes.exp };
 
   const heroId = summary.expHeroId || summary.hero?.id || selectedHeroId;
   const expPoke = pokemonMap.get(heroId) || summary.hero;
@@ -1534,6 +1583,7 @@ function awardRunProgress(summary, isVictory = false, isEarlyExit = false) {
 
   return {
     baseExp,
+    trainerRes,
     heroRes,
     expPoke,
     teammates,
@@ -1568,6 +1618,23 @@ function showResult(isVictory, summary) {
       dom.resultBadgeUnlock.classList.remove('hidden');
     } else {
       dom.resultBadgeUnlock.classList.add('hidden');
+    }
+  }
+  if (dom.resultTrainerExp) {
+    if (awarded?.trainerRes) {
+      const tr = awarded.trainerRes;
+      const tPct = tr.isMax ? 100 : Math.min(100, Math.round((tr.exp / Math.max(1, tr.nextExp)) * 100));
+      const tBon = Math.round(getTrainerLevelBonuses(tr.level).ptsPct * 100);
+      dom.resultTrainerExp.innerHTML = `
+        <div class="trainer-exp-row">
+          <span>🎓 Trainer LV ${tr.prevLevel} → <strong>LV ${tr.level}</strong>${tr.levelsGained > 0 ? ` <span class="levelup-badge">⬆ +${tr.levelsGained}</span>` : ''}</span>
+          <span class="trainer-exp-gain">+${tr.gainedExp.toLocaleString()} EXP · +${tBon}% Bonus</span>
+        </div>
+        <div class="detail-exp-bar"><div style="width:${tPct}%"></div></div>
+      `;
+      dom.resultTrainerExp.classList.remove('hidden');
+    } else {
+      dom.resultTrainerExp.classList.add('hidden');
     }
   }
   renderDifficultyBar();
@@ -1701,6 +1768,7 @@ function startGame() {
 
   engine.setUnlockedHeroIds(Array.from(unlockedIds));
   engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
+  engine.setTrainerBonuses(getTrainerLevelBonuses(trainerProfile.level));
   engine.resize();
   sound.unlock();
   sound.setBgmMode('combat');
@@ -1781,6 +1849,7 @@ async function init() {
   });
   engine.setPokemonLevelGetter((id) => getPokeProgress(id).level);
   engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
+  engine.setTrainerBonuses(getTrainerLevelBonuses(trainerProfile.level));
   if (dom.pageSizeSelect) dom.pageSizeSelect.value = String(pageSize);
 
   syncProgressUI();
@@ -1849,6 +1918,7 @@ async function init() {
       lv: pokemonProgress,
       d: Array.from(unlockedDifficulties),
       b: Array.from(earnedBadges),
+      tp: { ...trainerProfile },
       s: {
         tb: trainerStats.totalBossesDefeated,
         uw: trainerStats.highestUltimateWave,
@@ -1890,6 +1960,11 @@ async function init() {
         for (const b of parsed.b) {
           if (typeof b === 'string') earnedBadges.add(b);
         }
+      }
+      if (parsed.tp && typeof parsed.tp === 'object') {
+        const lv = Math.max(1, Math.min(MAX_TRAINER_LEVEL, Math.floor(parsed.tp.level || 1)));
+        const xp = lv >= MAX_TRAINER_LEVEL ? 0 : Math.max(0, Math.floor(parsed.tp.exp || 0));
+        trainerProfile = { level: lv, exp: xp };
       }
       if (parsed.s && typeof parsed.s === 'object') {
         if (Number.isFinite(parsed.s.tb)) trainerStats.totalBossesDefeated = Math.max(trainerStats.totalBossesDefeated, Math.floor(parsed.s.tb));
@@ -2053,6 +2128,7 @@ async function init() {
     getSelectedDifficulty: () => selectedDifficulty,
     getEarnedBadges: () => Array.from(earnedBadges),
     getBadgeBonuses: () => computeBadgeBonuses(earnedBadges),
+    getTrainerProfile: () => ({ ...trainerProfile }),
     getProgress: (id) => getPokeProgress(id),
     setProgress: (id, level, exp = 0) => {
       setPokeProgress(id, level, exp);
