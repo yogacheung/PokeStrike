@@ -9192,6 +9192,8 @@ const IDB_NAME = 'PokeStrikeSaveDB';
 const IDB_STORE = 'kv';
 let cachedDbPromise = null;
 let saveDebounceTimer = null;
+let idbHydrated = false;
+let hasUnsavedChanges = false;
 
 function openSaveDB() {
   if (cachedDbPromise) return cachedDbPromise;
@@ -9386,6 +9388,7 @@ function renderBadgesModal() {
 
 async function hydrateProgressFromIDB() {
   const rec = await idbReadProgress();
+  idbHydrated = true;
   if (!rec) return;
   let changed = false;
   if (Number.isFinite(rec.points) && rec.points > pokePoints) {
@@ -9467,6 +9470,7 @@ async function hydrateProgressFromIDB() {
 function saveProgressNow() {
   clearTimeout(saveDebounceTimer);
   saveDebounceTimer = null;
+  hasUnsavedChanges = false;
   const statsPayload = {
     totalBossesDefeated: trainerStats.totalBossesDefeated,
     highestUltimateWave: trainerStats.highestUltimateWave,
@@ -9493,7 +9497,9 @@ function saveProgressNow() {
   } catch {
     // Safe fallback
   }
-  idbWriteProgress(payload);
+  if (idbHydrated) {
+    idbWriteProgress(payload);
+  }
   if (dom.saveStatus) {
     dom.saveStatus.textContent = '✓ Saved';
   }
@@ -9535,6 +9541,7 @@ function renderDifficultyBar() {
 }
 
 function saveProgress(immediate = false) {
+  hasUnsavedChanges = true;
   if (immediate) {
     saveProgressNow();
     return;
@@ -10471,12 +10478,15 @@ async function init() {
   sound = new SoundEngine();
   loadProgressSync();
 
-  // Flush save & pause/resume Christmas BGM cleanly on tab hide/show
-  window.addEventListener('pagehide', () => saveProgress(true));
-  window.addEventListener('beforeunload', () => saveProgress(true));
+  // Flush save only when dirty & pause/resume Christmas BGM cleanly on tab hide/show
+  const flushIfDirty = () => {
+    if (hasUnsavedChanges || saveDebounceTimer) saveProgress(true);
+  };
+  window.addEventListener('pagehide', flushIfDirty);
+  window.addEventListener('beforeunload', flushIfDirty);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      saveProgress(true);
+      flushIfDirty();
       sound.stopBgm();
     } else if (!sound.muted && sound.bgmEnabled && sound.ctx) {
       sound.unlock();
