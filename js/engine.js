@@ -30,14 +30,29 @@ const ENEMY_BEHAVIOR = {
 };
 
 const BOSS_CONFIG = {
-  3:  { id: 130, title: 'RAGING SEA SERPENT',    hp: 3600,  speed: 134, radius: 52, score: 1800,  accent: '#38bdf8' }, // Gyarados
-  6:  { id: 149, title: 'SKY STORM JUGGERNAUT',  hp: 6800,  speed: 148, radius: 54, score: 3000,  accent: '#f59e0b' }, // Dragonite
-  9:  { id: 150, title: 'PSYCHIC SINGULARITY',   hp: 11000, speed: 142, radius: 56, score: 4800,  accent: '#ec4899' }, // Mewtwo
-  12: { id: 248, title: 'SANDSTORM TITAN',       hp: 16500, speed: 138, radius: 56, score: 6500,  accent: '#ca8a04' }, // Tyranitar
-  15: { id: 384, title: 'SKY HIGH EMPEROR',      hp: 23500, speed: 158, radius: 58, score: 8500,  accent: '#22c55e' }, // Rayquaza
-  18: { id: 487, title: 'DISTORTION SOVEREIGN',  hp: 32000, speed: 150, radius: 58, score: 11000, accent: '#a855f7' }, // Giratina
-  19: { id: 493, title: 'ALPHA CREATOR',         hp: 44000, speed: 156, radius: 60, score: 15000, accent: '#fbbf24' }, // Arceus
+  3:  { id: 130,   title: 'RAGING SEA SERPENT',      hp: 3600,   speed: 134, radius: 52, score: 1800,  accent: '#38bdf8' }, // Gyarados
+  6:  { id: 149,   title: 'SKY STORM JUGGERNAUT',    hp: 6800,   speed: 146, radius: 54, score: 3000,  accent: '#f59e0b' }, // Dragonite
+  9:  { id: 150,   title: 'PSYCHIC SINGULARITY',     hp: 11000,  speed: 142, radius: 56, score: 4800,  accent: '#ec4899' }, // Mewtwo
+  12: { id: 248,   title: 'SANDSTORM TITAN',         hp: 16500,  speed: 138, radius: 56, score: 6500,  accent: '#ca8a04' }, // Tyranitar
+  15: { id: 384,   title: 'SKY HIGH EMPEROR',        hp: 23500,  speed: 154, radius: 58, score: 8500,  accent: '#22c55e' }, // Rayquaza
+  18: { id: 487,   title: 'DISTORTION SOVEREIGN',    hp: 30000,  speed: 148, radius: 58, score: 10500, accent: '#a855f7' }, // Giratina
+  19: { id: 493,   title: 'ALPHA CREATOR',           hp: 36000,  speed: 152, radius: 60, score: 12500, accent: '#fbbf24' }, // Arceus
+  // 10 Additional High-Tier Boss Waves (Waves 21–39)
+  21: { id: 376,   title: 'TITANIUM SUPERCOMPUTER',  hp: 42000,  speed: 144, radius: 58, score: 14000, accent: '#94a3b8' }, // Metagross
+  23: { id: 445,   title: 'MACH LAND SHARK',         hp: 48000,  speed: 158, radius: 58, score: 15500, accent: '#6366f1' }, // Garchomp
+  25: { id: 483,   title: 'TEMPORAL SOVEREIGN',      hp: 55000,  speed: 148, radius: 60, score: 17000, accent: '#38bdf8' }, // Dialga
+  27: { id: 484,   title: 'SPATIAL ARCHITECT',       hp: 62000,  speed: 152, radius: 60, score: 18500, accent: '#f472b6' }, // Palkia
+  29: { id: 10077, title: 'ABYSSAL LEVIATHAN',       hp: 70000,  speed: 150, radius: 62, score: 20500, accent: '#0ea5e9' }, // Primal Kyogre
+  31: { id: 10078, title: 'CONTINENTAL CATACLYSM',   hp: 78000,  speed: 148, radius: 62, score: 22500, accent: '#f97316' }, // Primal Groudon
+  33: { id: 10034, title: 'AZURE INFERNO APEX',      hp: 86000,  speed: 160, radius: 60, score: 25000, accent: '#38bdf8' }, // Mega Charizard X
+  35: { id: 10044, title: 'ASTRAL MIND OVERLORD',    hp: 94000,  speed: 162, radius: 60, score: 27500, accent: '#ec4899' }, // Mega Mewtwo Y
+  37: { id: 10079, title: 'EMERALD SKY EMPEROR',     hp: 102000, speed: 166, radius: 62, score: 30000, accent: '#22c55e' }, // Mega Rayquaza
+  39: { id: 10301, title: 'OMEGA ORDER APEX',        hp: 112000, speed: 164, radius: 64, score: 35000, accent: '#fde047' }, // Mega Zygarde
 };
+
+const ULTIMATE_BOSS_ROTATION = [
+  BOSS_CONFIG[29], BOSS_CONFIG[31], BOSS_CONFIG[33], BOSS_CONFIG[35], BOSS_CONFIG[37], BOSS_CONFIG[39],
+];
 
 const WAVE_SPAWNS = {
   1:  [41, 19, 92],
@@ -49,16 +64,37 @@ const WAVE_SPAWNS = {
   7:  [74, 67, 93, 123, 63],
   8:  [67, 93, 123, 81, 37, 63],
   9:  [93, 63, 123], // + Mewtwo Boss
-  10: [212, 197, 229, 214, 196], // Johto Elite (Scizor, Umbreon, Houndoom, Heracross, Espeon) -> Unlocks 2nd Skill!
-  11: [282, 306, 330, 359, 257], // Hoenn (Gardevoir, Aggron, Flygon, Absol, Blaziken)
+  10: [212, 197, 229, 214, 196], // Johto Elite -> Unlocks 2nd Skill!
+  11: [282, 306, 330, 359, 257], // Hoenn
   12: [212, 229, 306], // + Tyranitar Boss
-  13: [448, 445, 461, 475, 405], // Sinnoh (Lucario, Garchomp, Weavile, Gallade, Luxray)
-  14: [571, 609, 612, 635, 530], // Unova (Zoroark, Chandelure, Haxorus, Hydreigon, Excadrill)
+  13: [448, 445, 461, 475, 405], // Sinnoh
+  14: [571, 609, 612, 635, 530], // Unova
   15: [330, 445, 635], // + Rayquaza Boss
-  16: [658, 681, 700, 715, 778], // Kalos/Alola (Greninja, Aegislash, Sylveon, Noivern, Mimikyu)
-  17: [887, 823, 849, 937, 959], // Galar/Paldea (Dragapult, Corviknight, Toxtricity, Ceruledge, Tinkaton)
+  16: [658, 681, 700, 715, 778], // Kalos/Alola
+  17: [887, 823, 849, 937, 959], // Galar/Paldea
   18: [609, 778, 887], // + Giratina Boss
-  19: [448, 658, 887, 937], // + Arceus Final Boss
+  19: [448, 658, 887, 937], // + Arceus Boss
+  // Waves 20–39: Champion, Legendary & Mega Gauntlet
+  20: [373, 376, 350, 306, 282],
+  21: [373, 306, 448], // + Metagross Boss
+  22: [445, 461, 474, 467, 466],
+  23: [461, 448, 475], // + Garchomp Boss
+  24: [635, 637, 612, 609, 571],
+  25: [609, 635, 448], // + Dialga Boss
+  26: [658, 681, 706, 715, 784],
+  27: [658, 681, 784], // + Palkia Boss
+  28: [791, 792, 778, 745, 768],
+  29: [658, 706, 887], // + Primal Kyogre Boss
+  30: [887, 823, 849, 861, 884],
+  31: [887, 823, 937], // + Primal Groudon Boss
+  32: [937, 936, 959, 998, 1000],
+  33: [937, 998, 887], // + Mega Charizard X Boss
+  34: [998, 1000, 987, 988, 991],
+  35: [987, 998, 937], // + Mega Mewtwo Y Boss
+  36: [1005, 1006, 1009, 1010, 998],
+  37: [1005, 1006, 998], // + Mega Rayquaza Boss
+  38: [1005, 1006, 987, 998, 887],
+  39: [1005, 1006, 998, 937], // + Mega Zygarde Final Boss
 };
 
 export class PokeStrikeEngine {
@@ -122,8 +158,9 @@ export class PokeStrikeEngine {
     this._initSnow();
 
     this.wave = 1;
-    this.maxWaves = 19;
+    this.maxWaves = 39;
     this.endless = false;
+    this.ultimateMode = false;
     this.score = 0;
     this.kills = 0;
     this.combo = 0;
@@ -621,6 +658,7 @@ export class PokeStrikeEngine {
 
     this.wave = 1;
     this.endless = false;
+    this.ultimateMode = false;
     this.score = 0;
     this.pointsEarned = 0;
     this.upgradeStacks = {};
@@ -658,15 +696,22 @@ export class PokeStrikeEngine {
     this.aimTouchId = null;
   }
 
-  continueEndless() {
+  startUltimateMode() {
     this.endless = true;
+    this.ultimateMode = true;
     if (this.player) {
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 35);
+      this.player.hp = this.player.maxHp;
+      this.player.ult = 100;
+      if (this.secondSkill) this.secondSkillCharge = 100;
     }
     this._clearInputs();
     this.state = 'playing';
     this.lastFrame = performance.now();
     this._startWave(this.wave + 1);
+  }
+
+  continueEndless() {
+    this.startUltimateMode();
   }
 
   setPaused(paused) {
@@ -829,9 +874,16 @@ export class PokeStrikeEngine {
     this.activeBoss = null;
     this.callbacks.onBossChange?.(null);
 
-    const bossInfo = BOSS_CONFIG[waveNum] || (waveNum > this.maxWaves && waveNum % 3 === 0 ? BOSS_CONFIG[19] : null);
-    const pool = WAVE_SPAWNS[waveNum] || WAVE_SPAWNS[17];
-    const count = bossInfo ? 6 + Math.floor(waveNum * 0.65) : 9 + Math.min(24, waveNum * 2);
+    const isUlt = this.ultimateMode || waveNum > this.maxWaves;
+    const bossInfo = BOSS_CONFIG[waveNum] || (
+      isUlt && waveNum % 2 === 0
+        ? ULTIMATE_BOSS_ROTATION[Math.floor((waveNum - this.maxWaves) / 2) % ULTIMATE_BOSS_ROTATION.length]
+        : null
+    );
+    const pool = WAVE_SPAWNS[waveNum] || WAVE_SPAWNS[38];
+    const count = bossInfo
+      ? Math.min(18, 6 + Math.floor(waveNum * 0.45))
+      : Math.min(34, 9 + Math.floor(waveNum * 1.35));
 
     this.spawnQueue = [];
     for (let i = 0; i < count; i++) {
@@ -842,13 +894,15 @@ export class PokeStrikeEngine {
       this.spawnQueue.unshift({ id: bossInfo.id, isBoss: true, bossInfo });
       this.sound.playBossWarning();
       const bossPoke = this.pokemonMap.get(bossInfo.id);
+      const label = isUlt ? `🔥 ULTIMATE BOSS W${waveNum}` : `BOSS WAVE ${waveNum}`;
       this.callbacks.onBanner?.(
-        `BOSS WAVE ${waveNum}`,
+        label,
         `${bossPoke.name.toUpperCase()} — ${bossInfo.title}`,
         bossInfo.accent
       );
     } else {
-      this.callbacks.onBanner?.(`WAVE ${waveNum}`, `Defeat ${count} Wild Pokémon`, '#38bdf8');
+      const label = isUlt ? `🔥 ULTIMATE WAVE ${waveNum}` : `WAVE ${waveNum}`;
+      this.callbacks.onBanner?.(label, `Defeat ${count} Wild Pokémon`, isUlt ? '#f43f5e' : '#38bdf8');
     }
 
     this.spawnTimer = 0.6;
@@ -870,16 +924,17 @@ export class PokeStrikeEngine {
     else if (edge === 2) { x = margin + Math.random() * (this.width - margin * 2); y = this.height + 30; }
     else { x = -30; y = margin + Math.random() * (this.height - margin * 2); }
 
-    // Wave-scaled HP, Attack, and Projectile Speed so every wave meaningfully ramps up
-    const hpScale = 1 + (this.wave - 1) * 0.22 + Math.pow(Math.max(0, this.wave - 5), 1.35) * 0.05;
-    const atkScale = 1 + (this.wave - 1) * 0.085;
-    const shotSpeedScale = 1 + Math.min(0.35, (this.wave - 1) * 0.018);
+    // Wave-scaled HP, Attack, and Projectile Speed balanced across all 39 waves + Ultimate Mode
+    const ultOver = Math.max(0, this.wave - this.maxWaves);
+    const hpScale = (1 + (this.wave - 1) * 0.20 + Math.pow(Math.max(0, this.wave - 5), 1.32) * 0.045) * (this.ultimateMode ? 1 + ultOver * 0.14 : 1);
+    const atkScale = 1 + Math.min(2.6, (this.wave - 1) * 0.068) + (this.ultimateMode ? Math.min(1.2, ultOver * 0.06) : 0);
+    const shotSpeedScale = 1 + Math.min(0.42, (this.wave - 1) * 0.014);
 
     if (entry.isBoss) {
       const b = entry.bossInfo;
       const bossLevel = this._getWaveEnemyLevel(this.wave, true, false);
       const bossHp = this.wave > this.maxWaves
-        ? Math.round(b.hp * (1 + (this.wave - this.maxWaves) * 0.34))
+        ? Math.round(b.hp * (1 + ultOver * 0.22))
         : b.hp;
       const boss = {
         id: poke.id,
@@ -896,10 +951,10 @@ export class PokeStrikeEngine {
         radius: b.radius,
         hp: bossHp,
         maxHp: bossHp,
-        speed: b.speed,
+        speed: b.speed * (this.ultimateMode ? 1.1 : 1),
         score: b.score,
-        contactDmg: Math.round((20 + this.wave * 1.1) * (this.wave > this.maxWaves ? 1.15 : 1)),
-        shotDmg: Math.round(14 * atkScale),
+        contactDmg: Math.round(18 * atkScale),
+        shotDmg: Math.round(13 * atkScale),
         shotSpeedScale,
         facing: -1,
         hitFlash: 0,
@@ -936,7 +991,8 @@ export class PokeStrikeEngine {
     // Promote a wave-scaled fraction of enemies (Wave 2+) into Special Skill enemies (Multi-Shoot, Burst, Nova, Sniper)
     let ai = cfg.ai;
     let specialSkill = null;
-    const specialChance = this.wave >= 2 ? Math.min(0.48, 0.14 + (this.wave - 2) * 0.032) : 0;
+    const specialCap = this.ultimateMode ? 0.65 : 0.48;
+    const specialChance = this.wave >= 2 ? Math.min(specialCap, 0.14 + (this.wave - 2) * 0.025) : 0;
     if (Math.random() < specialChance) {
       const specialPool = this.wave >= 6
         ? ['multishot', 'multishot', 'burst', 'nova', 'sniper']
@@ -1858,8 +1914,8 @@ export class PokeStrikeEngine {
     const mult = getTypeEffectiveness(attackType, enemy.poke.types);
     let dmg = Math.max(1, Math.round(rawDmg * mult));
     if (enemy.isBoss) {
-      // Wave-scaled boss armor (25% at W3 -> 50% at W19) + skill burst damping
-      const waveArmor = Math.min(0.50, 0.20 + (enemy.bossWave || this.wave) * 0.016);
+      // Wave-scaled boss armor (22% at W3 -> 55% cap at W39+) + skill burst damping
+      const waveArmor = Math.min(0.55, 0.18 + (enemy.bossWave || this.wave) * 0.011);
       dmg = Math.max(1, Math.round(dmg * (1 - waveArmor)));
       if (fromSkill) dmg = Math.max(1, Math.round(dmg * 0.72));
       // Per-hit cap (6% maxHp) + per-second DPS soft-cap (10% maxHp/sec) prevents instant boss melt
@@ -1912,10 +1968,11 @@ export class PokeStrikeEngine {
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      // Reduced long-term PokePoints progression decoupled from combo inflation
+      // Reduced long-term PokePoints progression decoupled from combo inflation (+35% in Ultimate Mode)
+      const ultPtsMult = this.ultimateMode ? 1.35 : 1.0;
       const pts = enemy.isBoss
-        ? Math.max(15, Math.round(enemy.score * 0.012))
-        : Math.max(1, Math.round(enemy.score * 0.016));
+        ? Math.max(15, Math.round(enemy.score * 0.012 * ultPtsMult))
+        : Math.max(1, Math.round(enemy.score * 0.016 * ultPtsMult));
       this.pointsEarned += pts;
       this.callbacks.onPointsEarned?.(pts);
 
@@ -2401,7 +2458,7 @@ export class PokeStrikeEngine {
     }
 
     const type = b.poke.types[0];
-    const shotDmg = 15 + Math.floor((b.bossWave || this.wave) * 0.45);
+    const shotDmg = b.shotDmg || Math.round(13 + Math.min(28, (b.bossWave || this.wave) * 0.55));
     const cdScale = b.phase2 ? 0.72 : 1.0;
 
     if (b.chargeTimer > 0) {
@@ -2432,7 +2489,7 @@ export class PokeStrikeEngine {
       const pattern = b.patternIndex % 4;
       b.patternIndex += 1;
       const aim = Math.atan2(dy, dx);
-      const isTeleporter = b.id === 150 || b.id === 487 || b.id === 493;
+      const isTeleporter = b.id === 150 || b.id === 487 || b.id === 493 || b.id === 483 || b.id === 484 || b.id === 10044;
 
       if (pattern === 0) {
         // Staggered Spiral Nova Ring (double counter-ring in Phase 2)
@@ -2633,6 +2690,7 @@ export class PokeStrikeEngine {
         bossesDefeated: this.bossesDefeated,
         participatedHeroIds: Array.from(this.participatedHeroIds),
         expHeroId: p.baseHeroId || p.poke.id,
+        ultimateMode: this.ultimateMode,
         wave: this.wave,
         hero: p.poke,
       });
@@ -2813,6 +2871,7 @@ export class PokeStrikeEngine {
       })),
       wave: this.wave,
       maxWaves: this.maxWaves,
+      ultimateMode: this.ultimateMode,
       score: this.score,
       pointsEarned: this.pointsEarned,
       boostTimer: Math.ceil(this.player.boostTimer || 0),

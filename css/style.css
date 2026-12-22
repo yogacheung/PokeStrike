@@ -2754,6 +2754,17 @@ body.touch-mode .hud-vitals .sub-meters {
   white-space: nowrap;
 }
 
+.ultimate-btn {
+  background: linear-gradient(135deg, #f43f5e, #f97316, #fbbf24) !important;
+  color: #0b1020 !important;
+  box-shadow: 0 0 18px rgba(244, 63, 94, 0.5);
+}
+
+.wave-badge.ultimate {
+  color: #fde047;
+  text-shadow: 0 0 10px rgba(244, 63, 94, 0.8);
+}
+
 /* ===== Post-Game EXP & Level-Up Card ===== */
 .result-exp-card {
   background: rgba(2, 6, 23, 0.62);

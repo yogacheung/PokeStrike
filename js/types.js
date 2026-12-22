@@ -475,25 +475,25 @@ export const UPGRADE_POOL = [
     name: 'Choice Specs',
     badge: 'OFFENSE',
     color: '#f97316',
-    maxStacks: 5,
-    desc: '+24% Attack Damage on all elemental shots.',
-    apply: (p) => { p.damageBonus += 0.24; },
+    maxStacks: 7,
+    desc: '+22% Attack Damage on all elemental shots.',
+    apply: (p) => { p.damageBonus += 0.22; },
   },
   {
     id: 'quick-claw',
     name: 'Quick Claw',
     badge: 'SPEED',
     color: '#facc15',
-    maxStacks: 4,
-    desc: '+18% Fire Rate for faster elemental volleys.',
-    apply: (p) => { p.fireRateMult *= 1.18; },
+    maxStacks: 5,
+    desc: '+15% Fire Rate for faster elemental volleys.',
+    apply: (p) => { p.fireRateMult *= 1.15; },
   },
   {
     id: 'scope-lens',
     name: 'Scope Lens',
     badge: 'MULTISHOT',
     color: '#38bdf8',
-    maxStacks: 3,
+    maxStacks: 4,
     desc: '+1 Extra Projectile per shot & tighter focus.',
     apply: (p) => { p.extraProjectiles += 1; },
   },
@@ -502,11 +502,11 @@ export const UPGRADE_POOL = [
     name: 'Choice Scarf',
     badge: 'MOBILITY',
     color: '#a855f7',
-    maxStacks: 4,
-    desc: '+12% Move Speed & -15% Dash Cooldown.',
+    maxStacks: 5,
+    desc: '+10% Move Speed & -12% Dash Cooldown.',
     apply: (p) => {
-      p.moveSpeed *= 1.12;
-      p.dashCooldown = Math.max(0.65, p.dashCooldown * 0.85);
+      p.moveSpeed *= 1.10;
+      p.dashCooldown = Math.max(0.60, p.dashCooldown * 0.88);
     },
   },
   {
@@ -514,11 +514,11 @@ export const UPGRADE_POOL = [
     name: 'Leftovers',
     badge: 'SURVIVAL',
     color: '#22c55e',
-    maxStacks: 5,
-    desc: '+35 Max HP and immediately restore 50 HP.',
+    maxStacks: 8,
+    desc: '+35 Max HP and immediately restore 55 HP.',
     apply: (p) => {
       p.maxHp += 35;
-      p.hp = Math.min(p.maxHp, p.hp + 50);
+      p.hp = Math.min(p.maxHp, p.hp + 55);
     },
   },
   {
@@ -526,12 +526,12 @@ export const UPGRADE_POOL = [
     name: 'Assault Vest',
     badge: 'DEFENSE',
     color: '#6366f1',
-    maxStacks: 4,
-    isAvailable: (p) => p.armor < 0.55,
-    desc: '+14% Damage Reduction (max 56%) & restore 25 HP.',
+    maxStacks: 5,
+    isAvailable: (p) => p.armor < 0.62,
+    desc: '+13% Damage Reduction (max 62%) & restore 30 HP.',
     apply: (p) => {
-      p.armor = Math.min(0.56, p.armor + 0.14);
-      p.hp = Math.min(p.maxHp, p.hp + 25);
+      p.armor = Math.min(0.62, p.armor + 0.13);
+      p.hp = Math.min(p.maxHp, p.hp + 30);
     },
   },
   {
@@ -539,11 +539,11 @@ export const UPGRADE_POOL = [
     name: 'Power Herb',
     badge: 'SKILL',
     color: '#ec4899',
-    maxStacks: 3,
-    desc: '+20% Skill Charge Rate & +20% instant charge.',
+    maxStacks: 4,
+    desc: '+18% Skill Charge Rate & +18% instant charge.',
     apply: (p) => {
-      p.ultChargeMult *= 1.20;
-      p.ult = Math.min(100, p.ult + 20);
+      p.ultChargeMult *= 1.18;
+      p.ult = Math.min(100, p.ult + 18);
     },
   },
   {
@@ -551,11 +551,11 @@ export const UPGRADE_POOL = [
     name: 'Razor Fang',
     badge: 'PIERCE',
     color: '#ef4444',
-    maxStacks: 3,
-    desc: '+1 Projectile Pierce & +18% Projectile Velocity.',
+    maxStacks: 4,
+    desc: '+1 Projectile Pierce & +15% Projectile Velocity.',
     apply: (p) => {
       p.bonusPierce += 1;
-      p.projSpeedMult *= 1.18;
+      p.projSpeedMult *= 1.15;
     },
   },
   {

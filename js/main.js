@@ -1063,7 +1063,9 @@ function updateHud(data) {
   dom.btnTouchDash.style.setProperty('--dash-pct', `${dashPct}%`);
   dom.btnTouchDash.classList.toggle('ready', data.dashReady);
 
-  dom.hudWave.textContent = data.wave > data.maxWaves ? `ENDLESS ${data.wave}` : `WAVE ${data.wave}/${data.maxWaves}`;
+  const isUlt = Boolean(data.ultimateMode || data.wave > data.maxWaves);
+  dom.hudWave.textContent = isUlt ? `🔥 ULTIMATE W${data.wave}` : `WAVE ${data.wave}/${data.maxWaves}`;
+  dom.hudWave.classList.toggle('ultimate', isUlt);
   dom.hudRemaining.textContent = `${data.remaining} LEFT`;
   dom.hudScore.textContent = data.score.toLocaleString();
   if (data.boostTimer > 0) {
@@ -1139,14 +1141,15 @@ function openLearnSecondSkillModal(choices) {
 }
 
 function showResult(isVictory, summary) {
-  // Award post-game EXP to participating Pokémon (max Lv 100, escalating EXP curve)
+  // Award post-game EXP to participating Pokémon (max Lv 100, escalating EXP curve; +50% in Ultimate Mode)
+  const ultExpMult = summary.ultimateMode ? 1.5 : 1.0;
   const baseExp = Math.max(
     15,
     Math.round(
-      (summary.kills || 0) * 4 +
+      ((summary.kills || 0) * 4 +
       (summary.wave || 1) * 28 +
       (summary.bossesDefeated || 0) * 65 +
-      (isVictory ? 250 : 0)
+      (isVictory ? 350 : 0)) * ultExpMult
     )
   );
   const heroId = summary.expHeroId || summary.hero?.id || selectedHeroId;
@@ -1211,11 +1214,11 @@ function showResult(isVictory, summary) {
   `;
 
   if (isVictory) {
-    // Condition 3: Won Final Boss -> Animated Gift Box open + popup Merry Christmas message
+    // Condition 3: Won Final Boss -> Animated Gift Box open + popup Merry Christmas message + Ultimate Mode or Exit
     dom.resultBadge.textContent = '🎄 CHRISTMAS CHAMPION';
     dom.resultBadge.className = 'result-badge win';
-    dom.resultTitle.textContent = `${summary.hero.name} Conquered Arceus!`;
-    dom.resultDesc.textContent = `All 19 waves cleared! Total PokePoints banked: ⭐ ${pokePoints.toLocaleString()} PTS.`;
+    dom.resultTitle.textContent = `${summary.hero.name} Conquered All 39 Waves!`;
+    dom.resultDesc.textContent = `All 39 waves & 17 bosses cleared! Banked: ⭐ ${pokePoints.toLocaleString()} PTS. Challenge 🔥 Ultimate Mode (+50% EXP, +35% PTS) or Exit!`;
 
     dom.xmasNoteCard.classList.add('hidden');
     dom.giftToName.textContent = receiver;
@@ -1225,9 +1228,9 @@ function showResult(isVictory, summary) {
     giftOpenTimer = setTimeout(() => triggerGiftOpen(), 900);
   } else if (summary.wave >= 10) {
     // Condition 2: Reached Level 10+ and lost -> Warm Level 10+ milestone Christmas message
-    dom.resultBadge.textContent = '🎄 LEVEL 10+ MILESTONE';
+    dom.resultBadge.textContent = summary.ultimateMode ? '🔥 ULTIMATE MODE FALLEN' : '🎄 LEVEL 10+ MILESTONE';
     dom.resultBadge.className = 'result-badge milestone';
-    dom.resultTitle.textContent = `Reached Wave ${summary.wave}!`;
+    dom.resultTitle.textContent = summary.ultimateMode ? `Reached Ultimate Wave ${summary.wave}!` : `Reached Wave ${summary.wave}!`;
     dom.resultDesc.textContent = `Total PokePoints banked: ⭐ ${pokePoints.toLocaleString()} PTS.`;
 
     dom.giftStage.classList.add('hidden');
@@ -1235,7 +1238,9 @@ function showResult(isVictory, summary) {
     dom.xmasNoteCard.classList.remove('hidden', 'tier-simple');
     dom.xmasNoteCard.classList.add('tier-level10');
     dom.xmasNoteTitle.textContent = `🎄 Merry Christmas, ${receiver}! 🎄`;
-    dom.xmasNoteBody.textContent = `Awesome run reaching Level ${summary.wave}! Defeat the Final Boss on Level 19 to open your special Christmas Gift Box!`;
+    dom.xmasNoteBody.textContent = summary.ultimateMode
+      ? `Incredible Ultimate Mode run to Wave ${summary.wave}! You're a true PokéStrike Master!`
+      : `Awesome run reaching Wave ${summary.wave}! Defeat the Final Boss on Wave 39 to open your special Christmas Gift Box!`;
     dom.xmasNoteSign.textContent = `To: ${receiver} · From: Jethro Cheung`;
   } else {
     // Condition 1: Lost before Level 10 -> Simple Christmas message
@@ -1254,6 +1259,7 @@ function showResult(isVictory, summary) {
   }
 
   dom.btnEndless.classList.toggle('hidden', !isVictory);
+  dom.btnPlayAgain.classList.toggle('hidden', isVictory);
   dom.resultModal.classList.remove('hidden');
 }
 
@@ -1658,7 +1664,8 @@ async function init() {
 
   dom.btnEndless.addEventListener('click', () => {
     dom.resultModal.classList.add('hidden');
-    engine.continueEndless();
+    sound.setBgmMode('combat');
+    engine.startUltimateMode();
   });
 
   dom.btnBackMenu.addEventListener('click', () => {
