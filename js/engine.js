@@ -7,6 +7,7 @@ import {
   STARTER_IDS,
   UPGRADE_POOL,
   bindImageFallback,
+  getDifficultyConfig,
   getHeroKit,
   getLevelStatMultipliers,
   getTypeColor,
@@ -161,6 +162,8 @@ export class PokeStrikeEngine {
     this.maxWaves = 39;
     this.endless = false;
     this.ultimateMode = false;
+    this.difficultyId = 'normal';
+    this.difficulty = getDifficultyConfig('normal');
     this.score = 0;
     this.kills = 0;
     this.combo = 0;
@@ -616,8 +619,10 @@ export class PokeStrikeEngine {
     member.dashTimer = this.player.dashTimer;
   }
 
-  startRun(heroId) {
+  startRun(heroId, difficultyId = 'normal') {
     this.sound.unlock();
+    this.difficulty = getDifficultyConfig(difficultyId);
+    this.difficultyId = this.difficulty.id;
     this.runMods = {
       armor: 0,
       speedMult: 1,
@@ -924,18 +929,20 @@ export class PokeStrikeEngine {
     else if (edge === 2) { x = margin + Math.random() * (this.width - margin * 2); y = this.height + 30; }
     else { x = -30; y = margin + Math.random() * (this.height - margin * 2); }
 
-    // Wave-scaled HP, Attack, and Projectile Speed balanced across all 39 waves + Ultimate Mode
+    // Wave-scaled HP, Attack, and Projectile Speed balanced across all 39 waves + Difficulty + Ultimate Mode
+    const diff = this.difficulty || getDifficultyConfig('normal');
     const ultOver = Math.max(0, this.wave - this.maxWaves);
-    const hpScale = (1 + (this.wave - 1) * 0.20 + Math.pow(Math.max(0, this.wave - 5), 1.32) * 0.045) * (this.ultimateMode ? 1 + ultOver * 0.14 : 1);
-    const atkScale = 1 + Math.min(2.6, (this.wave - 1) * 0.068) + (this.ultimateMode ? Math.min(1.2, ultOver * 0.06) : 0);
-    const shotSpeedScale = 1 + Math.min(0.42, (this.wave - 1) * 0.014);
+    const hpScale = (1 + (this.wave - 1) * 0.20 + Math.pow(Math.max(0, this.wave - 5), 1.32) * 0.045) * diff.hpMult * (this.ultimateMode ? 1 + ultOver * 0.14 : 1);
+    const atkScale = (1 + Math.min(2.6, (this.wave - 1) * 0.068) + (this.ultimateMode ? Math.min(1.2, ultOver * 0.06) : 0)) * diff.atkMult;
+    const shotSpeedScale = (1 + Math.min(0.42, (this.wave - 1) * 0.014)) * (1 + (diff.speedMult - 1) * 0.6);
 
     if (entry.isBoss) {
       const b = entry.bossInfo;
       const bossLevel = this._getWaveEnemyLevel(this.wave, true, false);
+      const baseBossHp = Math.round(b.hp * diff.bossHpMult);
       const bossHp = this.wave > this.maxWaves
-        ? Math.round(b.hp * (1 + ultOver * 0.22))
-        : b.hp;
+        ? Math.round(baseBossHp * (1 + ultOver * 0.22))
+        : baseBossHp;
       const boss = {
         id: poke.id,
         poke,
@@ -951,10 +958,10 @@ export class PokeStrikeEngine {
         radius: b.radius,
         hp: bossHp,
         maxHp: bossHp,
-        speed: b.speed * (this.ultimateMode ? 1.1 : 1),
+        speed: b.speed * diff.speedMult * (this.ultimateMode ? 1.1 : 1),
         score: b.score,
-        contactDmg: Math.round((11 + Math.min(8, this.wave * 0.35)) * Math.min(2.6, atkScale)),
-        shotDmg: Math.round((8 + Math.min(6, this.wave * 0.25)) * Math.min(2.5, atkScale)),
+        contactDmg: Math.round((11 + Math.min(8, this.wave * 0.35)) * Math.min(3.5, atkScale)),
+        shotDmg: Math.round((8 + Math.min(6, this.wave * 0.25)) * Math.min(3.4, atkScale)),
         shotSpeedScale,
         facing: -1,
         hitFlash: 0,
@@ -991,8 +998,8 @@ export class PokeStrikeEngine {
     // Promote a wave-scaled fraction of enemies (Wave 2+) into Special Skill enemies (Multi-Shoot, Burst, Nova, Sniper)
     let ai = cfg.ai;
     let specialSkill = null;
-    const specialCap = this.ultimateMode ? 0.65 : 0.48;
-    const specialChance = this.wave >= 2 ? Math.min(specialCap, 0.14 + (this.wave - 2) * 0.025) : 0;
+    const specialCap = this.ultimateMode ? 0.70 : Math.min(0.65, 0.48 * diff.specialRateMult);
+    const specialChance = this.wave >= 2 ? Math.min(specialCap, (0.14 + (this.wave - 2) * 0.025) * diff.specialRateMult) : 0;
     if (Math.random() < specialChance) {
       const specialPool = this.wave >= 6
         ? ['multishot', 'multishot', 'burst', 'nova', 'sniper']
@@ -1027,7 +1034,7 @@ export class PokeStrikeEngine {
       radius: isSpecial ? Math.round(cfg.radius * 1.1) : cfg.radius,
       hp,
       maxHp: hp,
-      speed: cfg.speed * (1 + Math.min(0.45, (this.wave - 1) * 0.024)),
+      speed: cfg.speed * diff.speedMult * (1 + Math.min(0.45, (this.wave - 1) * 0.024)),
       score: Math.round(cfg.score * (isSpecial ? 1.35 : 1.0)),
       contactDmg,
       shotDmg,
@@ -1632,6 +1639,7 @@ export class PokeStrikeEngine {
           bossesDefeated: this.bossesDefeated,
           participatedHeroIds: Array.from(this.participatedHeroIds),
           expHeroId: this.party[this.activePartyIndex]?.baseHeroId || p.poke.id,
+          difficultyId: this.difficultyId,
           wave: this.wave,
           hero: p.poke,
         });
@@ -1973,11 +1981,12 @@ export class PokeStrikeEngine {
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      // Reduced long-term PokePoints progression decoupled from combo inflation (+35% in Ultimate Mode)
+      // Reduced long-term PokePoints progression scaled by Difficulty & Ultimate Mode
+      const diffPtsMult = this.difficulty?.ptsMult || 1.0;
       const ultPtsMult = this.ultimateMode ? 1.35 : 1.0;
       const pts = enemy.isBoss
-        ? Math.max(15, Math.round(enemy.score * 0.012 * ultPtsMult))
-        : Math.max(1, Math.round(enemy.score * 0.016 * ultPtsMult));
+        ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * ultPtsMult))
+        : Math.max(1, Math.round(enemy.score * 0.016 * diffPtsMult * ultPtsMult));
       this.pointsEarned += pts;
       this.callbacks.onPointsEarned?.(pts);
 
@@ -2703,6 +2712,7 @@ export class PokeStrikeEngine {
         bossesDefeated: this.bossesDefeated,
         participatedHeroIds: Array.from(this.participatedHeroIds),
         expHeroId: p.baseHeroId || p.poke.id,
+        difficultyId: this.difficultyId,
         ultimateMode: this.ultimateMode,
         wave: this.wave,
         hero: p.poke,
@@ -2884,6 +2894,7 @@ export class PokeStrikeEngine {
       })),
       wave: this.wave,
       maxWaves: this.maxWaves,
+      difficultyId: this.difficultyId,
       ultimateMode: this.ultimateMode,
       score: this.score,
       pointsEarned: this.pointsEarned,

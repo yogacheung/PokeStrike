@@ -2775,6 +2775,98 @@ body.touch-mode .hud-vitals .sub-meters {
   text-shadow: 0 0 10px rgba(244, 63, 94, 0.8);
 }
 
+/* ===== Difficulty Mode Selector & Unlock Banner ===== */
+.difficulty-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: rgba(2, 6, 23, 0.58);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.diff-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.difficulty-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.diff-pill {
+  background: rgba(30, 41, 59, 0.88);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, transform 0.14s;
+}
+
+.diff-pill:hover:not(:disabled) {
+  border-color: var(--diff-color);
+  transform: translateY(-1px);
+}
+
+.diff-pill.active {
+  background: rgba(15, 23, 42, 0.98);
+  border-color: var(--diff-color);
+  color: var(--diff-color);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--diff-color) 40%, transparent);
+}
+
+.diff-pill.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  color: var(--muted);
+}
+
+.difficulty-desc {
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: auto;
+}
+
+.result-diff-unlock {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(168, 85, 247, 0.16));
+  border: 1.5px solid var(--gold);
+  border-radius: 12px;
+  padding: 9px 12px;
+  margin: 8px 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fef08a;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .difficulty-bar {
+    padding: 7px 9px;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .difficulty-desc {
+    margin-left: 0;
+    width: 100%;
+    font-size: 10.5px;
+  }
+  .diff-pill {
+    padding: 4px 9px;
+    font-size: 10px;
+  }
+}
+
 /* ===== Post-Game EXP & Level-Up Card ===== */
 .result-exp-card {
   background: rgba(2, 6, 23, 0.62);
@@ -3157,6 +3249,12 @@ body.touch-mode .hud-vitals .sub-meters {
           </div>
         </nav>
 
+        <div class="difficulty-bar" id="difficulty-bar" role="radiogroup" aria-label="Difficulty mode">
+          <span class="diff-label">DIFFICULTY</span>
+          <div id="difficulty-pills" class="difficulty-pills"></div>
+          <span id="difficulty-desc" class="difficulty-desc">Standard balanced adventure for all LV 1 starters.</span>
+        </div>
+
         <div class="menu-footer">
           <div class="controls-strip">
             <span><kbd>WASD</kbd> Move</span>
@@ -3253,6 +3351,7 @@ body.touch-mode .hud-vitals .sub-meters {
         </div>
 
         <p id="result-desc" class="subtitle"></p>
+        <div id="result-diff-unlock" class="result-diff-unlock hidden"></div>
         <div id="result-exp-card" class="result-exp-card hidden"></div>
         <div id="result-stats" class="result-stats"></div>
         <div class="modal-actions">
@@ -3351,6 +3450,72 @@ function getTypeColor(type) {
   return TYPE_COLORS[type] || TYPE_COLORS.normal;
 }
 const STARTER_IDS = [25, 6, 9, 3, 94];
+const DIFFICULTY_ORDER = ['normal', 'hard', 'expert', 'master'];
+const DIFFICULTY_MODES = {
+  normal: {
+    id: 'normal',
+    label: 'Normal',
+    icon: '🟢',
+    color: '#4ade80',
+    hpMult: 1.0,
+    bossHpMult: 1.0,
+    atkMult: 1.0,
+    speedMult: 1.0,
+    specialRateMult: 1.0,
+    ptsMult: 1.0,
+    expMult: 1.0,
+    nextId: 'hard',
+    desc: 'Standard balanced adventure for all LV 1 starters.',
+  },
+  hard: {
+    id: 'hard',
+    label: 'Hard',
+    icon: '🟡',
+    color: '#fbbf24',
+    hpMult: 1.45,
+    bossHpMult: 1.45,
+    atkMult: 1.25,
+    speedMult: 1.08,
+    specialRateMult: 1.20,
+    ptsMult: 1.35,
+    expMult: 1.40,
+    nextId: 'expert',
+    desc: '+45% Enemy HP · +25% Enemy ATK · +35% PTS · +40% EXP',
+  },
+  expert: {
+    id: 'expert',
+    label: 'Expert',
+    icon: '🔴',
+    color: '#f87171',
+    hpMult: 2.0,
+    bossHpMult: 2.0,
+    atkMult: 1.55,
+    speedMult: 1.15,
+    specialRateMult: 1.35,
+    ptsMult: 1.75,
+    expMult: 1.85,
+    nextId: 'master',
+    desc: '2.0× Enemy HP · +55% Enemy ATK · +75% PTS · +85% EXP',
+  },
+  master: {
+    id: 'master',
+    label: 'Master',
+    icon: '🟣',
+    color: '#c084fc',
+    hpMult: 2.75,
+    bossHpMult: 2.75,
+    atkMult: 1.85,
+    speedMult: 1.22,
+    specialRateMult: 1.50,
+    ptsMult: 2.25,
+    expMult: 2.50,
+    nextId: null,
+    desc: '2.75× Enemy HP · +85% Enemy ATK · 2.25× PTS · 2.5× EXP',
+  },
+};
+function getDifficultyConfig(id) {
+  return DIFFICULTY_MODES[id] || DIFFICULTY_MODES.normal;
+}
 const MAX_POKEMON_LEVEL = 100;
 const RARITY_META = {
   common:    { key: 'common',    label: 'Common',    rank: 1, color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.18)', cost: 250 },
@@ -4400,6 +4565,8 @@ class PokeStrikeEngine {
     this.maxWaves = 39;
     this.endless = false;
     this.ultimateMode = false;
+    this.difficultyId = 'normal';
+    this.difficulty = getDifficultyConfig('normal');
     this.score = 0;
     this.kills = 0;
     this.combo = 0;
@@ -4855,8 +5022,10 @@ class PokeStrikeEngine {
     member.dashTimer = this.player.dashTimer;
   }
 
-  startRun(heroId) {
+  startRun(heroId, difficultyId = 'normal') {
     this.sound.unlock();
+    this.difficulty = getDifficultyConfig(difficultyId);
+    this.difficultyId = this.difficulty.id;
     this.runMods = {
       armor: 0,
       speedMult: 1,
@@ -5163,18 +5332,20 @@ class PokeStrikeEngine {
     else if (edge === 2) { x = margin + Math.random() * (this.width - margin * 2); y = this.height + 30; }
     else { x = -30; y = margin + Math.random() * (this.height - margin * 2); }
 
-    // Wave-scaled HP, Attack, and Projectile Speed balanced across all 39 waves + Ultimate Mode
+    // Wave-scaled HP, Attack, and Projectile Speed balanced across all 39 waves + Difficulty + Ultimate Mode
+    const diff = this.difficulty || getDifficultyConfig('normal');
     const ultOver = Math.max(0, this.wave - this.maxWaves);
-    const hpScale = (1 + (this.wave - 1) * 0.20 + Math.pow(Math.max(0, this.wave - 5), 1.32) * 0.045) * (this.ultimateMode ? 1 + ultOver * 0.14 : 1);
-    const atkScale = 1 + Math.min(2.6, (this.wave - 1) * 0.068) + (this.ultimateMode ? Math.min(1.2, ultOver * 0.06) : 0);
-    const shotSpeedScale = 1 + Math.min(0.42, (this.wave - 1) * 0.014);
+    const hpScale = (1 + (this.wave - 1) * 0.20 + Math.pow(Math.max(0, this.wave - 5), 1.32) * 0.045) * diff.hpMult * (this.ultimateMode ? 1 + ultOver * 0.14 : 1);
+    const atkScale = (1 + Math.min(2.6, (this.wave - 1) * 0.068) + (this.ultimateMode ? Math.min(1.2, ultOver * 0.06) : 0)) * diff.atkMult;
+    const shotSpeedScale = (1 + Math.min(0.42, (this.wave - 1) * 0.014)) * (1 + (diff.speedMult - 1) * 0.6);
 
     if (entry.isBoss) {
       const b = entry.bossInfo;
       const bossLevel = this._getWaveEnemyLevel(this.wave, true, false);
+      const baseBossHp = Math.round(b.hp * diff.bossHpMult);
       const bossHp = this.wave > this.maxWaves
-        ? Math.round(b.hp * (1 + ultOver * 0.22))
-        : b.hp;
+        ? Math.round(baseBossHp * (1 + ultOver * 0.22))
+        : baseBossHp;
       const boss = {
         id: poke.id,
         poke,
@@ -5190,10 +5361,10 @@ class PokeStrikeEngine {
         radius: b.radius,
         hp: bossHp,
         maxHp: bossHp,
-        speed: b.speed * (this.ultimateMode ? 1.1 : 1),
+        speed: b.speed * diff.speedMult * (this.ultimateMode ? 1.1 : 1),
         score: b.score,
-        contactDmg: Math.round((11 + Math.min(8, this.wave * 0.35)) * Math.min(2.6, atkScale)),
-        shotDmg: Math.round((8 + Math.min(6, this.wave * 0.25)) * Math.min(2.5, atkScale)),
+        contactDmg: Math.round((11 + Math.min(8, this.wave * 0.35)) * Math.min(3.5, atkScale)),
+        shotDmg: Math.round((8 + Math.min(6, this.wave * 0.25)) * Math.min(3.4, atkScale)),
         shotSpeedScale,
         facing: -1,
         hitFlash: 0,
@@ -5230,8 +5401,8 @@ class PokeStrikeEngine {
     // Promote a wave-scaled fraction of enemies (Wave 2+) into Special Skill enemies (Multi-Shoot, Burst, Nova, Sniper)
     let ai = cfg.ai;
     let specialSkill = null;
-    const specialCap = this.ultimateMode ? 0.65 : 0.48;
-    const specialChance = this.wave >= 2 ? Math.min(specialCap, 0.14 + (this.wave - 2) * 0.025) : 0;
+    const specialCap = this.ultimateMode ? 0.70 : Math.min(0.65, 0.48 * diff.specialRateMult);
+    const specialChance = this.wave >= 2 ? Math.min(specialCap, (0.14 + (this.wave - 2) * 0.025) * diff.specialRateMult) : 0;
     if (Math.random() < specialChance) {
       const specialPool = this.wave >= 6
         ? ['multishot', 'multishot', 'burst', 'nova', 'sniper']
@@ -5266,7 +5437,7 @@ class PokeStrikeEngine {
       radius: isSpecial ? Math.round(cfg.radius * 1.1) : cfg.radius,
       hp,
       maxHp: hp,
-      speed: cfg.speed * (1 + Math.min(0.45, (this.wave - 1) * 0.024)),
+      speed: cfg.speed * diff.speedMult * (1 + Math.min(0.45, (this.wave - 1) * 0.024)),
       score: Math.round(cfg.score * (isSpecial ? 1.35 : 1.0)),
       contactDmg,
       shotDmg,
@@ -5871,6 +6042,7 @@ class PokeStrikeEngine {
           bossesDefeated: this.bossesDefeated,
           participatedHeroIds: Array.from(this.participatedHeroIds),
           expHeroId: this.party[this.activePartyIndex]?.baseHeroId || p.poke.id,
+          difficultyId: this.difficultyId,
           wave: this.wave,
           hero: p.poke,
         });
@@ -6212,11 +6384,12 @@ class PokeStrikeEngine {
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      // Reduced long-term PokePoints progression decoupled from combo inflation (+35% in Ultimate Mode)
+      // Reduced long-term PokePoints progression scaled by Difficulty & Ultimate Mode
+      const diffPtsMult = this.difficulty?.ptsMult || 1.0;
       const ultPtsMult = this.ultimateMode ? 1.35 : 1.0;
       const pts = enemy.isBoss
-        ? Math.max(15, Math.round(enemy.score * 0.012 * ultPtsMult))
-        : Math.max(1, Math.round(enemy.score * 0.016 * ultPtsMult));
+        ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * ultPtsMult))
+        : Math.max(1, Math.round(enemy.score * 0.016 * diffPtsMult * ultPtsMult));
       this.pointsEarned += pts;
       this.callbacks.onPointsEarned?.(pts);
 
@@ -6942,6 +7115,7 @@ class PokeStrikeEngine {
         bossesDefeated: this.bossesDefeated,
         participatedHeroIds: Array.from(this.participatedHeroIds),
         expHeroId: p.baseHeroId || p.poke.id,
+        difficultyId: this.difficultyId,
         ultimateMode: this.ultimateMode,
         wave: this.wave,
         hero: p.poke,
@@ -7123,6 +7297,7 @@ class PokeStrikeEngine {
       })),
       wave: this.wave,
       maxWaves: this.maxWaves,
+      difficultyId: this.difficultyId,
       ultimateMode: this.ultimateMode,
       score: this.score,
       pointsEarned: this.pointsEarned,
@@ -8360,6 +8535,7 @@ const STORAGE_POINTS_KEY = 'pokestrike_points_v1';
 const STORAGE_UNLOCKED_KEY = 'pokestrike_unlocked_v1';
 const STORAGE_FAVS_KEY = 'pokestrike_favorites_v1';
 const STORAGE_PROGRESS_KEY = 'pokestrike_poke_progress_v1';
+const STORAGE_DIFF_KEY = 'pokestrike_difficulties_v1';
 const STORAGE_NAME_KEY = 'pokestrike_player_name_v1';
 
 const dom = {
@@ -8389,6 +8565,9 @@ const dom = {
   pokemonDetailModal: $('#pokemon-detail-modal'),
   detailContent: $('#detail-content'),
   btnDetailClose: $('#btn-detail-close'),
+  difficultyPills: $('#difficulty-pills'),
+  difficultyDesc: $('#difficulty-desc'),
+  resultDiffUnlock: $('#result-diff-unlock'),
   resultExpCard: $('#result-exp-card'),
   startBtn: $('#start-btn'),
   hud: $('#hud'),
@@ -8564,6 +8743,8 @@ let pokePoints = 0;
 let unlockedIds = new Set(STARTER_IDS);
 let favoriteIds = new Set();
 let pokemonProgress = {}; // { [pokemonId]: { level, exp } }
+let unlockedDifficulties = new Set(['normal']);
+let selectedDifficulty = 'normal';
 let activeFilter = 'unlocked';
 let rarityFilter = 'all';
 let sortBy = 'id';
@@ -8684,9 +8865,16 @@ function loadProgressSync() {
         }
       }
     }
+    const savedDiffs = JSON.parse(localStorage.getItem(STORAGE_DIFF_KEY) || '["normal"]');
+    if (Array.isArray(savedDiffs)) {
+      for (const d of savedDiffs) {
+        if (DIFFICULTY_MODES[d]) unlockedDifficulties.add(d);
+      }
+    }
   } catch {
     // Ignore storage restriction in private/sandboxed browsing
   }
+  unlockedDifficulties.add('normal');
   for (const id of STARTER_IDS) unlockedIds.add(id);
 }
 
@@ -8727,9 +8915,18 @@ async function hydrateProgressFromIDB() {
       }
     }
   }
+  if (Array.isArray(rec.difficulties)) {
+    for (const d of rec.difficulties) {
+      if (DIFFICULTY_MODES[d] && !unlockedDifficulties.has(d)) {
+        unlockedDifficulties.add(d);
+        changed = true;
+      }
+    }
+  }
   if (changed) {
     saveProgress();
     syncProgressUI();
+    renderDifficultyBar();
     renderHeroCards();
   }
 }
@@ -8742,6 +8939,7 @@ function saveProgressNow() {
     unlocked: Array.from(unlockedIds),
     favorites: Array.from(favoriteIds),
     progress: pokemonProgress,
+    difficulties: Array.from(unlockedDifficulties),
     updatedAt: Date.now(),
   };
   try {
@@ -8749,12 +8947,48 @@ function saveProgressNow() {
     localStorage.setItem(STORAGE_UNLOCKED_KEY, JSON.stringify(payload.unlocked));
     localStorage.setItem(STORAGE_FAVS_KEY, JSON.stringify(payload.favorites));
     localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(payload.progress));
+    localStorage.setItem(STORAGE_DIFF_KEY, JSON.stringify(payload.difficulties));
   } catch {
     // Safe fallback
   }
   idbWriteProgress(payload);
   if (dom.saveStatus) {
     dom.saveStatus.textContent = '✓ Saved';
+  }
+}
+
+function renderDifficultyBar() {
+  if (!dom.difficultyPills) return;
+  if (!unlockedDifficulties.has(selectedDifficulty)) selectedDifficulty = 'normal';
+  dom.difficultyPills.innerHTML = '';
+  for (let i = 0; i < DIFFICULTY_ORDER.length; i++) {
+    const id = DIFFICULTY_ORDER[i];
+    const cfg = DIFFICULTY_MODES[id];
+    const isUnlocked = unlockedDifficulties.has(id);
+    const prevCfg = i > 0 ? DIFFICULTY_MODES[DIFFICULTY_ORDER[i - 1]] : null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `diff-pill${selectedDifficulty === id ? ' active' : ''}${isUnlocked ? '' : ' locked'}`;
+    btn.dataset.diff = id;
+    btn.style.setProperty('--diff-color', cfg.color);
+    btn.disabled = !isUnlocked;
+    btn.title = isUnlocked
+      ? `${cfg.label}: ${cfg.desc}`
+      : `Finish ${prevCfg?.label || 'previous'} mode (Wave 39) to unlock ${cfg.label} mode`;
+    btn.innerHTML = isUnlocked
+      ? `${cfg.icon} ${cfg.label.toUpperCase()}`
+      : `🔒 ${cfg.label.toUpperCase()}`;
+    btn.addEventListener('click', () => {
+      if (!unlockedDifficulties.has(id)) return;
+      selectedDifficulty = id;
+      renderDifficultyBar();
+    });
+    dom.difficultyPills.appendChild(btn);
+  }
+  if (dom.difficultyDesc) {
+    const activeCfg = getDifficultyConfig(selectedDifficulty);
+    dom.difficultyDesc.textContent = activeCfg.desc;
+    dom.difficultyDesc.style.color = activeCfg.color;
   }
 }
 
@@ -9400,7 +9634,9 @@ function updateHud(data) {
   dom.btnTouchDash.classList.toggle('ready', data.dashReady);
 
   const isUlt = Boolean(data.ultimateMode || data.wave > data.maxWaves);
-  dom.hudWave.textContent = isUlt ? `🔥 ULTIMATE W${data.wave}` : `WAVE ${data.wave}/${data.maxWaves}`;
+  const diffCfg = getDifficultyConfig(data.difficultyId || selectedDifficulty);
+  const diffPrefix = diffCfg.id !== 'normal' ? `${diffCfg.label.toUpperCase()} · ` : '';
+  dom.hudWave.textContent = isUlt ? `🔥 ULTIMATE W${data.wave}` : `${diffPrefix}WAVE ${data.wave}/${data.maxWaves}`;
   dom.hudWave.classList.toggle('ultimate', isUlt);
   dom.hudRemaining.textContent = `${data.remaining} LEFT`;
   dom.hudScore.textContent = data.score.toLocaleString();
@@ -9477,7 +9713,16 @@ function openLearnSecondSkillModal(choices) {
 }
 
 function showResult(isVictory, summary) {
-  // Award post-game EXP to participating Pokémon (max Lv 100, escalating EXP curve; +50% in Ultimate Mode)
+  // Unlock next difficulty mode when finishing all waves on current difficulty!
+  const runDiffCfg = getDifficultyConfig(summary.difficultyId || selectedDifficulty);
+  let newlyUnlockedDiff = null;
+  if (isVictory && runDiffCfg.nextId && !unlockedDifficulties.has(runDiffCfg.nextId)) {
+    unlockedDifficulties.add(runDiffCfg.nextId);
+    newlyUnlockedDiff = getDifficultyConfig(runDiffCfg.nextId);
+  }
+
+  // Award post-game EXP to participating Pokémon (max Lv 100, escalating EXP curve; scaled by Difficulty & Ultimate Mode)
+  const diffExpMult = runDiffCfg.expMult || 1.0;
   const ultExpMult = summary.ultimateMode ? 1.5 : 1.0;
   const baseExp = Math.max(
     15,
@@ -9485,7 +9730,7 @@ function showResult(isVictory, summary) {
       ((summary.kills || 0) * 4 +
       (summary.wave || 1) * 28 +
       (summary.bossesDefeated || 0) * 65 +
-      (isVictory ? 350 : 0)) * ultExpMult
+      (isVictory ? 350 : 0)) * diffExpMult * ultExpMult
     )
   );
   const heroId = summary.expHeroId || summary.hero?.id || selectedHeroId;
@@ -9507,6 +9752,17 @@ function showResult(isVictory, summary) {
   hideBanner();
   clearTimeout(giftOpenTimer);
   dom.bossBar.classList.add('hidden');
+
+  if (dom.resultDiffUnlock) {
+    if (newlyUnlockedDiff) {
+      dom.resultDiffUnlock.innerHTML = `🔓 NEW DIFFICULTY UNLOCKED: <strong>${newlyUnlockedDiff.icon} ${newlyUnlockedDiff.label.toUpperCase()} MODE</strong> · ${newlyUnlockedDiff.desc}`;
+      dom.resultDiffUnlock.style.borderColor = newlyUnlockedDiff.color;
+      dom.resultDiffUnlock.classList.remove('hidden');
+    } else {
+      dom.resultDiffUnlock.classList.add('hidden');
+    }
+  }
+  renderDifficultyBar();
 
   const receiver = getReceiverName();
 
@@ -9627,7 +9883,7 @@ function startGame() {
   engine.resize();
   sound.unlock();
   sound.setBgmMode('combat');
-  engine.startRun(selectedHeroId);
+  engine.startRun(selectedHeroId, selectedDifficulty);
 }
 
 function syncAudioUI() {
@@ -9702,6 +9958,7 @@ async function init() {
   if (dom.pageSizeSelect) dom.pageSizeSelect.value = String(pageSize);
 
   syncProgressUI();
+  renderDifficultyBar();
   renderHeroCards();
   hydrateProgressFromIDB();
 
@@ -9752,6 +10009,7 @@ async function init() {
       u: Array.from(unlockedIds),
       f: Array.from(favoriteIds),
       lv: pokemonProgress,
+      d: Array.from(unlockedDifficulties),
     }));
     const input = window.prompt(
       'Your PokéStrike Save Code (copy to back up, or paste another Save Code below and click OK to restore):',
@@ -9779,8 +10037,14 @@ async function init() {
           if (Number.isInteger(id) && v) setPokeProgress(id, v.level, v.exp);
         }
       }
+      if (Array.isArray(parsed.d)) {
+        for (const d of parsed.d) {
+          if (DIFFICULTY_MODES[d]) unlockedDifficulties.add(d);
+        }
+      }
       saveProgress(true);
       syncProgressUI();
+      renderDifficultyBar();
       renderHeroCards();
       window.alert(`Save restored! ⭐ ${pokePoints.toLocaleString()} PTS · ${unlockedIds.size} Pokémon unlocked.`);
     } catch {
@@ -9926,6 +10190,8 @@ async function init() {
     addPoints: (n) => addPokePoints(n),
     getUnlocked: () => Array.from(unlockedIds),
     getFavorites: () => Array.from(favoriteIds),
+    getUnlockedDifficulties: () => Array.from(unlockedDifficulties),
+    getSelectedDifficulty: () => selectedDifficulty,
     getProgress: (id) => getPokeProgress(id),
     setProgress: (id, level, exp = 0) => {
       setPokeProgress(id, level, exp);

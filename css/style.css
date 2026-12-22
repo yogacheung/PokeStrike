@@ -2765,6 +2765,98 @@ body.touch-mode .hud-vitals .sub-meters {
   text-shadow: 0 0 10px rgba(244, 63, 94, 0.8);
 }
 
+/* ===== Difficulty Mode Selector & Unlock Banner ===== */
+.difficulty-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: rgba(2, 6, 23, 0.58);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.diff-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.difficulty-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.diff-pill {
+  background: rgba(30, 41, 59, 0.88);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, transform 0.14s;
+}
+
+.diff-pill:hover:not(:disabled) {
+  border-color: var(--diff-color);
+  transform: translateY(-1px);
+}
+
+.diff-pill.active {
+  background: rgba(15, 23, 42, 0.98);
+  border-color: var(--diff-color);
+  color: var(--diff-color);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--diff-color) 40%, transparent);
+}
+
+.diff-pill.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  color: var(--muted);
+}
+
+.difficulty-desc {
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: auto;
+}
+
+.result-diff-unlock {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(168, 85, 247, 0.16));
+  border: 1.5px solid var(--gold);
+  border-radius: 12px;
+  padding: 9px 12px;
+  margin: 8px 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fef08a;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .difficulty-bar {
+    padding: 7px 9px;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .difficulty-desc {
+    margin-left: 0;
+    width: 100%;
+    font-size: 10.5px;
+  }
+  .diff-pill {
+    padding: 4px 9px;
+    font-size: 10px;
+  }
+}
+
 /* ===== Post-Game EXP & Level-Up Card ===== */
 .result-exp-card {
   background: rgba(2, 6, 23, 0.62);

@@ -60,6 +60,75 @@ export function getTypeColor(type) {
 
 export const STARTER_IDS = [25, 6, 9, 3, 94];
 
+export const DIFFICULTY_ORDER = ['normal', 'hard', 'expert', 'master'];
+
+export const DIFFICULTY_MODES = {
+  normal: {
+    id: 'normal',
+    label: 'Normal',
+    icon: '🟢',
+    color: '#4ade80',
+    hpMult: 1.0,
+    bossHpMult: 1.0,
+    atkMult: 1.0,
+    speedMult: 1.0,
+    specialRateMult: 1.0,
+    ptsMult: 1.0,
+    expMult: 1.0,
+    nextId: 'hard',
+    desc: 'Standard balanced adventure for all LV 1 starters.',
+  },
+  hard: {
+    id: 'hard',
+    label: 'Hard',
+    icon: '🟡',
+    color: '#fbbf24',
+    hpMult: 1.45,
+    bossHpMult: 1.45,
+    atkMult: 1.25,
+    speedMult: 1.08,
+    specialRateMult: 1.20,
+    ptsMult: 1.35,
+    expMult: 1.40,
+    nextId: 'expert',
+    desc: '+45% Enemy HP · +25% Enemy ATK · +35% PTS · +40% EXP',
+  },
+  expert: {
+    id: 'expert',
+    label: 'Expert',
+    icon: '🔴',
+    color: '#f87171',
+    hpMult: 2.0,
+    bossHpMult: 2.0,
+    atkMult: 1.55,
+    speedMult: 1.15,
+    specialRateMult: 1.35,
+    ptsMult: 1.75,
+    expMult: 1.85,
+    nextId: 'master',
+    desc: '2.0× Enemy HP · +55% Enemy ATK · +75% PTS · +85% EXP',
+  },
+  master: {
+    id: 'master',
+    label: 'Master',
+    icon: '🟣',
+    color: '#c084fc',
+    hpMult: 2.75,
+    bossHpMult: 2.75,
+    atkMult: 1.85,
+    speedMult: 1.22,
+    specialRateMult: 1.50,
+    ptsMult: 2.25,
+    expMult: 2.50,
+    nextId: null,
+    desc: '2.75× Enemy HP · +85% Enemy ATK · 2.25× PTS · 2.5× EXP',
+  },
+};
+
+export function getDifficultyConfig(id) {
+  return DIFFICULTY_MODES[id] || DIFFICULTY_MODES.normal;
+}
+
 export const MAX_POKEMON_LEVEL = 100;
 
 export const RARITY_META = {

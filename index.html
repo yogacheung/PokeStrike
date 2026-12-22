@@ -203,6 +203,12 @@
           </div>
         </nav>
 
+        <div class="difficulty-bar" id="difficulty-bar" role="radiogroup" aria-label="Difficulty mode">
+          <span class="diff-label">DIFFICULTY</span>
+          <div id="difficulty-pills" class="difficulty-pills"></div>
+          <span id="difficulty-desc" class="difficulty-desc">Standard balanced adventure for all LV 1 starters.</span>
+        </div>
+
         <div class="menu-footer">
           <div class="controls-strip">
             <span><kbd>WASD</kbd> Move</span>
@@ -299,6 +305,7 @@
         </div>
 
         <p id="result-desc" class="subtitle"></p>
+        <div id="result-diff-unlock" class="result-diff-unlock hidden"></div>
         <div id="result-exp-card" class="result-exp-card hidden"></div>
         <div id="result-stats" class="result-stats"></div>
         <div class="modal-actions">
