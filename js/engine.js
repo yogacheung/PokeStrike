@@ -656,6 +656,7 @@ export class PokeStrikeEngine {
 
     this.participatedHeroIds = new Set();
     this.bossesDefeated = 0;
+    this.runRewarded = false;
     this.party = [this._createPartyMember(heroId, 25)];
     this.activePartyIndex = 0;
     this.faintedHeroIds = new Set();
@@ -747,6 +748,22 @@ export class PokeStrikeEngine {
       this.lastFrame = performance.now();
       this.callbacks.onPauseChange?.(false);
     }
+  }
+
+  getRunSummary() {
+    if (!this.player) return null;
+    return {
+      score: this.score,
+      pointsEarned: this.pointsEarned,
+      kills: this.kills,
+      bossesDefeated: this.bossesDefeated,
+      participatedHeroIds: Array.from(this.participatedHeroIds),
+      expHeroId: this.player.baseHeroId || this.player.poke.id,
+      difficultyId: this.difficultyId,
+      ultimateMode: this.ultimateMode,
+      wave: this.wave,
+      hero: this.player.poke,
+    };
   }
 
   returnToMenu() {

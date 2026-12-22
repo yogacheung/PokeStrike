@@ -1371,8 +1371,19 @@ function openLearnSecondSkillModal(choices) {
   dom.upgradeModal.classList.remove('hidden');
 }
 
-function showResult(isVictory, summary) {
-  // Unlock next difficulty mode & track trainer stats for Achievement Badges
+function awardRunProgress(summary, isVictory = false, isEarlyExit = false) {
+  if (!summary || (engine && engine.runRewarded)) return null;
+  const kills = Math.max(0, Math.floor(summary.kills || 0));
+  const wave = Math.max(1, Math.floor(summary.wave || 1));
+  const bosses = Math.max(0, Math.floor(summary.bossesDefeated || 0));
+
+  // If exiting immediately with 0 kills on Wave 1, award 0 EXP (prevents instant enter/exit farming)
+  if (isEarlyExit && kills === 0 && wave <= 1 && bosses === 0) {
+    return null;
+  }
+
+  if (engine) engine.runRewarded = true;
+
   const runDiffCfg = getDifficultyConfig(summary.difficultyId || selectedDifficulty);
   let newlyUnlockedDiff = null;
   if (isVictory) {
@@ -1382,25 +1393,22 @@ function showResult(isVictory, summary) {
       newlyUnlockedDiff = getDifficultyConfig(runDiffCfg.nextId);
     }
   }
-  trainerStats.totalBossesDefeated += Math.max(0, Math.floor(summary.bossesDefeated || 0));
-  if (summary.ultimateMode && summary.wave > trainerStats.highestUltimateWave) {
-    trainerStats.highestUltimateWave = summary.wave;
+  trainerStats.totalBossesDefeated += bosses;
+  if (summary.ultimateMode && wave > trainerStats.highestUltimateWave) {
+    trainerStats.highestUltimateWave = wave;
   }
 
-  // Award post-game EXP to participating Pokémon (scaled by Difficulty, Badges & Ultimate Mode)
+  // Award EXP for every kill + every cleared wave + bosses defeated (no need to finish the whole wave!)
   const badgeBonuses = computeBadgeBonuses(earnedBadges);
   const diffExpMult = runDiffCfg.expMult || 1.0;
   const badgeExpMult = 1 + (badgeBonuses.expPct || 0);
   const ultExpMult = summary.ultimateMode ? 1.5 : 1.0;
-  const baseExp = Math.max(
-    15,
-    Math.round(
-      ((summary.kills || 0) * 4 +
-      (summary.wave || 1) * 28 +
-      (summary.bossesDefeated || 0) * 65 +
-      (isVictory ? 350 : 0)) * diffExpMult * badgeExpMult * ultExpMult
-    )
-  );
+  const wavesCleared = isVictory ? wave : Math.max(0, wave - 1);
+  const rawExp = kills * 5 + wavesCleared * 28 + bosses * 65 + (isVictory ? 350 : 0);
+  const baseExp = isEarlyExit
+    ? Math.max(5, Math.round(rawExp * diffExpMult * badgeExpMult * ultExpMult))
+    : Math.max(15, Math.round(rawExp * diffExpMult * badgeExpMult * ultExpMult));
+
   const heroId = summary.expHeroId || summary.hero?.id || selectedHeroId;
   const expPoke = pokemonMap.get(heroId) || summary.hero;
   const prevHeroProg = getPokeProgress(heroId);
@@ -1408,7 +1416,7 @@ function showResult(isVictory, summary) {
   setPokeProgress(heroId, heroRes.level, heroRes.exp);
 
   const teammates = (summary.participatedHeroIds || []).filter((id) => id !== heroId);
-  const allyExp = Math.max(10, Math.round(baseExp * 0.5));
+  const allyExp = Math.max(5, Math.round(baseExp * 0.5));
   for (const tid of teammates) {
     const p = getPokeProgress(tid);
     const r = applyPokemonExp(p.level, p.exp, allyExp);
@@ -1417,23 +1425,38 @@ function showResult(isVictory, summary) {
 
   const newlyEarnedBadges = evaluateBadges(false);
   saveProgress(true);
+
+  return {
+    baseExp,
+    heroRes,
+    expPoke,
+    teammates,
+    allyExp,
+    newlyUnlockedDiff,
+    newlyEarnedBadges,
+  };
+}
+
+function showResult(isVictory, summary) {
+  const awarded = awardRunProgress(summary, isVictory, false);
   sound.setBgmMode('menu');
   hideBanner();
   clearTimeout(giftOpenTimer);
   dom.bossBar.classList.add('hidden');
 
   if (dom.resultDiffUnlock) {
-    if (newlyUnlockedDiff) {
-      dom.resultDiffUnlock.innerHTML = `🔓 NEW DIFFICULTY UNLOCKED: <strong>${newlyUnlockedDiff.icon} ${newlyUnlockedDiff.label.toUpperCase()} MODE</strong> · ${newlyUnlockedDiff.desc}`;
-      dom.resultDiffUnlock.style.borderColor = newlyUnlockedDiff.color;
+    if (awarded?.newlyUnlockedDiff) {
+      const d = awarded.newlyUnlockedDiff;
+      dom.resultDiffUnlock.innerHTML = `🔓 NEW DIFFICULTY UNLOCKED: <strong>${d.icon} ${d.label.toUpperCase()} MODE</strong> · ${d.desc}`;
+      dom.resultDiffUnlock.style.borderColor = d.color;
       dom.resultDiffUnlock.classList.remove('hidden');
     } else {
       dom.resultDiffUnlock.classList.add('hidden');
     }
   }
   if (dom.resultBadgeUnlock) {
-    if (newlyEarnedBadges.length > 0) {
-      dom.resultBadgeUnlock.innerHTML = newlyEarnedBadges
+    if (awarded?.newlyEarnedBadges?.length > 0) {
+      dom.resultBadgeUnlock.innerHTML = awarded.newlyEarnedBadges
         .map((b) => `<div>🏅 BADGE UNLOCKED: <strong>${b.icon} ${b.name}</strong> (${b.bonusText})</div>`)
         .join('');
       dom.resultBadgeUnlock.classList.remove('hidden');
@@ -1446,7 +1469,8 @@ function showResult(isVictory, summary) {
   const receiver = getReceiverName();
 
   // Render Post-Game EXP & Level-Up Progress Card
-  if (dom.resultExpCard && expPoke) {
+  if (dom.resultExpCard && awarded?.expPoke) {
+    const { baseExp, heroRes, expPoke, teammates, allyExp } = awarded;
     const expPct = heroRes.isMax ? 100 : Math.min(100, Math.round((heroRes.exp / Math.max(1, heroRes.nextExp)) * 100));
     const lvUpBadge = heroRes.levelsGained > 0
       ? `<span class="levelup-badge">⬆ LEVEL UP! +${heroRes.levelsGained}</span>`
@@ -1945,9 +1969,15 @@ async function init() {
     engine.setPaused(false);
   });
 
-  dom.btnRestart.addEventListener('click', startGame);
+  dom.btnRestart.addEventListener('click', () => {
+    const partial = engine.getRunSummary();
+    if (partial) awardRunProgress(partial, false, true);
+    startGame();
+  });
 
   dom.btnQuit.addEventListener('click', () => {
+    const partial = engine.getRunSummary();
+    const awarded = partial ? awardRunProgress(partial, false, true) : null;
     hideBanner();
     sound.setBgmMode('menu');
     engine.returnToMenu();
@@ -1957,8 +1987,15 @@ async function init() {
     dom.partyDock.classList.add('hidden');
     dom.bossBar.classList.add('hidden');
     syncProgressUI();
+    renderDifficultyBar();
     renderHeroCards();
     dom.menuScreen.classList.remove('hidden');
+    if (awarded && awarded.expPoke) {
+      const lvTxt = awarded.heroRes.levelsGained > 0
+        ? `LV ${awarded.heroRes.prevLevel} → LV ${awarded.heroRes.level} (LEVEL UP!)`
+        : `LV ${awarded.heroRes.level} (${awarded.heroRes.exp}/${awarded.heroRes.nextExp || 'MAX'} EXP)`;
+      showBanner(`+${awarded.baseExp.toLocaleString()} EXP EARNED`, `${awarded.expPoke.name} · ${lvTxt}`, '#38bdf8');
+    }
   });
 
   dom.toggleShake.addEventListener('change', (e) => {
