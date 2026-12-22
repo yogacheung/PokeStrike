@@ -171,6 +171,10 @@ export class PokeStrikeEngine {
 
     this.unlockedHeroIds = [...STARTER_IDS];
     this.getPokemonLevel = () => 1;
+    this.badgeBonuses = {
+      hpPct: 0, dmgPct: 0, speedPct: 0, armorPct: 0,
+      skillPct: 0, bossDmgPct: 0, ptsPct: 0, expPct: 0,
+    };
     this.participatedHeroIds = new Set();
     this.bossesDefeated = 0;
     this.secondSkill = null;
@@ -477,6 +481,14 @@ export class PokeStrikeEngine {
     this.getPokemonLevel = typeof fn === 'function' ? fn : () => 1;
   }
 
+  setBadgeBonuses(bonuses) {
+    this.badgeBonuses = {
+      hpPct: 0, dmgPct: 0, speedPct: 0, armorPct: 0,
+      skillPct: 0, bossDmgPct: 0, ptsPct: 0, expPct: 0,
+      ...(bonuses || {}),
+    };
+  }
+
   _getWaveEnemyLevel(wave = this.wave, isBoss = false, isSpecial = false) {
     const base = Math.max(1, Math.round((wave - 1) * 3 + 2));
     return base + (isBoss ? 6 : 0) + (isSpecial ? 3 : 0);
@@ -494,7 +506,8 @@ export class PokeStrikeEngine {
     const lvMult = getLevelStatMultipliers(level);
     this._getImage(poke.id);
     const bonusHp = this.runMods ? this.runMods.bonusMaxHp : 0;
-    const maxHp = Math.round(kit.maxHp * lvMult.hpMult) + bonusHp;
+    const badgeHpMult = 1 + (this.badgeBonuses?.hpPct || 0);
+    const maxHp = Math.round(kit.maxHp * lvMult.hpMult * badgeHpMult) + bonusHp;
     if (this.participatedHeroIds) this.participatedHeroIds.add(poke.id);
     return {
       id: poke.id,
@@ -572,6 +585,10 @@ export class PokeStrikeEngine {
     const facing = preservePos && this.player ? this.player.facing : 1;
     const mods = this.runMods;
 
+    const badgeArmor = this.badgeBonuses?.armorPct || 0;
+    const badgeSpeedMult = 1 + (this.badgeBonuses?.speedPct || 0);
+    const badgeSkillMult = 1 + (this.badgeBonuses?.skillPct || 0);
+
     this.player = {
       id: member.id,
       baseHeroId: member.baseHeroId || member.id,
@@ -588,8 +605,8 @@ export class PokeStrikeEngine {
       facing,
       hp: member.hp,
       maxHp: member.maxHp,
-      armor: mods.armor,
-      moveSpeed: member.kit.moveSpeed * (member.lvMult?.speedMult || 1) * mods.speedMult,
+      armor: Math.min(0.68, mods.armor + badgeArmor),
+      moveSpeed: member.kit.moveSpeed * (member.lvMult?.speedMult || 1) * badgeSpeedMult * mods.speedMult,
       fireCooldown: 0,
       fireRateMult: mods.fireRateMult,
       damageBonus: mods.damageBonus,
@@ -604,7 +621,7 @@ export class PokeStrikeEngine {
       invuln: 0.6,
       hitFlash: 0,
       ult: member.ult,
-      ultChargeMult: mods.ultChargeMult,
+      ultChargeMult: mods.ultChargeMult * badgeSkillMult,
       boostTimer: preservePos && this.player ? this.player.boostTimer : 0,
       upgrades: mods.upgrades,
     };
@@ -1379,7 +1396,8 @@ export class PokeStrikeEngine {
     const p = this.player;
     const statPower = Math.max(p.poke.stats.attack, p.poke.stats.spAttack);
     const lvMult = p.lvMult?.dmgMult || 1;
-    const raw = (16 + statPower * 0.145) * p.kit.damageMult * lvMult;
+    const badgeDmgMult = 1 + (this.badgeBonuses?.dmgPct || 0);
+    const raw = (16 + statPower * 0.145) * p.kit.damageMult * lvMult * badgeDmgMult;
     return raw * (1 + p.damageBonus);
   }
 
@@ -1928,6 +1946,9 @@ export class PokeStrikeEngine {
     }
     let dmg = Math.max(1, Math.round(rawDmg * mult));
     if (enemy.isBoss) {
+      // Apply Boss Slayer badge bonus damage vs bosses
+      const bossBadgeMult = 1 + (this.badgeBonuses?.bossDmgPct || 0);
+      dmg = Math.max(1, Math.round(dmg * bossBadgeMult));
       // Gentle wave-scaled boss armor: 0% at W3 so LV 1 starters can beat early bosses, ramping up to 30% cap by W39+
       const waveArmor = Math.min(0.30, Math.max(0, ((enemy.bossWave || this.wave) - 3) * 0.0085));
       dmg = Math.max(1, Math.round(dmg * (1 - waveArmor)));
@@ -1982,12 +2003,13 @@ export class PokeStrikeEngine {
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      // Reduced long-term PokePoints progression scaled by Difficulty & Ultimate Mode
+      // Reduced long-term PokePoints progression scaled by Difficulty, Badges & Ultimate Mode
       const diffPtsMult = this.difficulty?.ptsMult || 1.0;
+      const badgePtsMult = 1 + (this.badgeBonuses?.ptsPct || 0);
       const ultPtsMult = this.ultimateMode ? 1.35 : 1.0;
       const pts = enemy.isBoss
-        ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * ultPtsMult))
-        : Math.max(1, Math.round(enemy.score * 0.016 * diffPtsMult * ultPtsMult));
+        ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * badgePtsMult * ultPtsMult))
+        : Math.max(1, Math.round(enemy.score * 0.016 * diffPtsMult * badgePtsMult * ultPtsMult));
       this.pointsEarned += pts;
       this.callbacks.onPointsEarned?.(pts);
 

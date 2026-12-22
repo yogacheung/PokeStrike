@@ -175,6 +175,7 @@
               <button id="btn-sort-dir" type="button" class="sort-dir-btn" title="Toggle ascending / descending">↑</button>
             </div>
             <button id="btn-random-unlock" type="button" class="unlock-random-btn">🎲 Random (500)</button>
+            <button id="btn-badges" type="button" class="badges-open-btn" title="View Trainer Achievement Badges & Bonuses">🏅 Badges (<span id="badges-count">0</span>/12)</button>
             <button id="btn-save-io" type="button" class="hud-btn" title="Export or Import Save Code">💾 Backup</button>
           </div>
         </div>
@@ -306,6 +307,7 @@
 
         <p id="result-desc" class="subtitle"></p>
         <div id="result-diff-unlock" class="result-diff-unlock hidden"></div>
+        <div id="result-badge-unlock" class="result-badge-unlock hidden"></div>
         <div id="result-exp-card" class="result-exp-card hidden"></div>
         <div id="result-stats" class="result-stats"></div>
         <div class="modal-actions">
@@ -313,6 +315,17 @@
           <button id="btn-play-again" type="button" class="primary-btn">PLAY AGAIN</button>
           <button id="btn-back-menu" type="button" class="secondary-btn">EXIT</button>
         </div>
+      </div>
+    </section>
+
+    <!-- Trainer Achievement Badges Modal -->
+    <section id="badges-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="badges-modal-title">
+      <div class="modal-panel badges-modal-panel">
+        <button id="btn-badges-close" type="button" class="detail-close-btn" aria-label="Close badges">✕</button>
+        <div class="eyebrow">🏅 TRAINER ACHIEVEMENTS &amp; PASSIVE BONUSES</div>
+        <h2 id="badges-modal-title">Trainer Badges (<span id="badges-modal-count">0/12</span>)</h2>
+        <div id="badges-bonus-summary" class="badges-bonus-summary"></div>
+        <div id="badges-grid" class="badges-grid"></div>
       </div>
     </section>
 

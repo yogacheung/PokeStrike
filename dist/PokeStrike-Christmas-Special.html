@@ -2867,6 +2867,201 @@ body.touch-mode .hud-vitals .sub-meters {
   }
 }
 
+/* ===== Trainer Achievement Badges Button, Modal & Banner ===== */
+.badges-open-btn {
+  background: rgba(30, 41, 59, 0.9);
+  color: #fde047;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  border-radius: 10px;
+  padding: 7px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.badges-open-btn.has-badges {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: #fbbf24;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.25);
+}
+
+.badges-open-btn:hover {
+  border-color: #fde047;
+}
+
+#badges-modal {
+  z-index: 36;
+}
+
+.badges-modal-panel {
+  position: relative;
+  max-width: 780px;
+  width: min(780px, 94vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  text-align: left;
+  padding: 20px;
+}
+
+.badges-bonus-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: rgba(2, 6, 23, 0.58);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 12px;
+  padding: 9px 12px;
+  margin: 10px 0 14px;
+}
+
+.bonus-summary-label {
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  margin-right: 4px;
+}
+
+.bonus-summary-pill {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.bonus-summary-empty {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.badges-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.badge-card {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(148, 163, 184, 0.2);
+  border-radius: 14px;
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.badge-card.unlocked {
+  border-color: var(--badge-color);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.96));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--badge-color) 28%, transparent);
+}
+
+.badge-card.locked {
+  opacity: 0.72;
+}
+
+.badge-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.badge-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.badge-cat {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--badge-color);
+}
+
+.badge-titles h3 {
+  font-size: 13px;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.badge-state {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: var(--muted);
+  background: rgba(2, 6, 23, 0.75);
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.badge-card.unlocked .badge-state {
+  color: #4ade80;
+  border: 1px solid rgba(74, 222, 128, 0.4);
+}
+
+.badge-req {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.3;
+}
+
+.badge-bonus-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.badge-prog-bar {
+  height: 5px;
+  background: rgba(2, 6, 23, 0.88);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: auto;
+}
+
+.badge-prog-bar > div {
+  height: 100%;
+  background: var(--badge-color);
+  border-radius: 999px;
+}
+
+.result-badge-unlock {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.16), rgba(56, 189, 248, 0.16));
+  border: 1.5px solid #4ade80;
+  border-radius: 12px;
+  padding: 9px 12px;
+  margin: 8px 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: #dcfce7;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+@media (max-width: 720px) {
+  .badges-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .badges-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ===== Post-Game EXP & Level-Up Card ===== */
 .result-exp-card {
   background: rgba(2, 6, 23, 0.62);
@@ -3221,6 +3416,7 @@ body.touch-mode .hud-vitals .sub-meters {
               <button id="btn-sort-dir" type="button" class="sort-dir-btn" title="Toggle ascending / descending">↑</button>
             </div>
             <button id="btn-random-unlock" type="button" class="unlock-random-btn">🎲 Random (500)</button>
+            <button id="btn-badges" type="button" class="badges-open-btn" title="View Trainer Achievement Badges & Bonuses">🏅 Badges (<span id="badges-count">0</span>/12)</button>
             <button id="btn-save-io" type="button" class="hud-btn" title="Export or Import Save Code">💾 Backup</button>
           </div>
         </div>
@@ -3352,6 +3548,7 @@ body.touch-mode .hud-vitals .sub-meters {
 
         <p id="result-desc" class="subtitle"></p>
         <div id="result-diff-unlock" class="result-diff-unlock hidden"></div>
+        <div id="result-badge-unlock" class="result-badge-unlock hidden"></div>
         <div id="result-exp-card" class="result-exp-card hidden"></div>
         <div id="result-stats" class="result-stats"></div>
         <div class="modal-actions">
@@ -3359,6 +3556,17 @@ body.touch-mode .hud-vitals .sub-meters {
           <button id="btn-play-again" type="button" class="primary-btn">PLAY AGAIN</button>
           <button id="btn-back-menu" type="button" class="secondary-btn">EXIT</button>
         </div>
+      </div>
+    </section>
+
+    <!-- Trainer Achievement Badges Modal -->
+    <section id="badges-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="badges-modal-title">
+      <div class="modal-panel badges-modal-panel">
+        <button id="btn-badges-close" type="button" class="detail-close-btn" aria-label="Close badges">✕</button>
+        <div class="eyebrow">🏅 TRAINER ACHIEVEMENTS &amp; PASSIVE BONUSES</div>
+        <h2 id="badges-modal-title">Trainer Badges (<span id="badges-modal-count">0/12</span>)</h2>
+        <div id="badges-bonus-summary" class="badges-bonus-summary"></div>
+        <div id="badges-grid" class="badges-grid"></div>
       </div>
     </section>
 
@@ -3515,6 +3723,161 @@ const DIFFICULTY_MODES = {
 };
 function getDifficultyConfig(id) {
   return DIFFICULTY_MODES[id] || DIFFICULTY_MODES.normal;
+}
+const TRAINER_BADGES = [
+  {
+    id: 'badge-normal',
+    name: 'Boulder Champion',
+    icon: '🟢',
+    category: 'MODE',
+    color: '#4ade80',
+    reqText: 'Finish Normal Mode (Wave 39)',
+    bonusText: '+6% Max HP',
+    bonuses: { hpPct: 0.06 },
+    getProgress: (ctx) => ({ cur: ctx.clearedDifficulties.has('normal') ? 1 : 0, max: 1 }),
+  },
+  {
+    id: 'badge-hard',
+    name: 'Cascade Master',
+    icon: '🟡',
+    category: 'MODE',
+    color: '#fbbf24',
+    reqText: 'Finish Hard Mode (Wave 39)',
+    bonusText: '+6% Attack Damage',
+    bonuses: { dmgPct: 0.06 },
+    getProgress: (ctx) => ({ cur: ctx.clearedDifficulties.has('hard') ? 1 : 0, max: 1 }),
+  },
+  {
+    id: 'badge-expert',
+    name: 'Volcano Conqueror',
+    icon: '🔴',
+    category: 'MODE',
+    color: '#f87171',
+    reqText: 'Finish Expert Mode (Wave 39)',
+    bonusText: '+8% Skill Charge Rate',
+    bonuses: { skillPct: 0.08 },
+    getProgress: (ctx) => ({ cur: ctx.clearedDifficulties.has('expert') ? 1 : 0, max: 1 }),
+  },
+  {
+    id: 'badge-master',
+    name: 'League Grandmaster',
+    icon: '🟣',
+    category: 'MODE',
+    color: '#c084fc',
+    reqText: 'Finish Master Mode (Wave 39)',
+    bonusText: '+10% Attack Damage · +10% EXP Gain',
+    bonuses: { dmgPct: 0.10, expPct: 0.10 },
+    getProgress: (ctx) => ({ cur: ctx.clearedDifficulties.has('master') ? 1 : 0, max: 1 }),
+  },
+  {
+    id: 'badge-dex-15',
+    name: 'Field Researcher',
+    icon: '📖',
+    category: 'POKÉDEX',
+    color: '#38bdf8',
+    reqText: 'Unlock 15 Pokémon',
+    bonusText: '+8% PokePoints Earned',
+    bonuses: { ptsPct: 0.08 },
+    getProgress: (ctx) => ({ cur: Math.min(15, ctx.unlockedCount), max: 15 }),
+  },
+  {
+    id: 'badge-dex-50',
+    name: 'Pokédex Collector',
+    icon: '🌟',
+    category: 'POKÉDEX',
+    color: '#facc15',
+    reqText: 'Unlock 50 Pokémon',
+    bonusText: '+12% EXP Gain',
+    bonuses: { expPct: 0.12 },
+    getProgress: (ctx) => ({ cur: Math.min(50, ctx.unlockedCount), max: 50 }),
+  },
+  {
+    id: 'badge-dex-150',
+    name: 'Living Dex Legend',
+    icon: '👑',
+    category: 'POKÉDEX',
+    color: '#f59e0b',
+    reqText: 'Unlock 150 Pokémon',
+    bonusText: '+10% Max HP · +12% PokePoints Earned',
+    bonuses: { hpPct: 0.10, ptsPct: 0.12 },
+    getProgress: (ctx) => ({ cur: Math.min(150, ctx.unlockedCount), max: 150 }),
+  },
+  {
+    id: 'badge-lv50',
+    name: 'Ace Trainer',
+    icon: '⚡',
+    category: 'TRAINING',
+    color: '#fde047',
+    reqText: 'Reach LV 50 with any Pokémon',
+    bonusText: '+5% Move Speed',
+    bonuses: { speedPct: 0.05 },
+    getProgress: (ctx) => ({ cur: Math.min(50, ctx.maxPokemonLevel), max: 50 }),
+  },
+  {
+    id: 'badge-lv100',
+    name: 'Grand Trainer',
+    icon: '💎',
+    category: 'TRAINING',
+    color: '#67e8f9',
+    reqText: 'Reach Max LV 100 with any Pokémon',
+    bonusText: '+8% Attack Damage',
+    bonuses: { dmgPct: 0.08 },
+    getProgress: (ctx) => ({ cur: Math.min(100, ctx.maxPokemonLevel), max: 100 }),
+  },
+  {
+    id: 'badge-mega',
+    name: 'Mega Keystone',
+    icon: '✨',
+    category: 'MEGA',
+    color: '#f472b6',
+    reqText: 'Permanently unlock any Mega Evolution',
+    bonusText: '+10% Skill Charge · +5% Damage Reduction',
+    bonuses: { skillPct: 0.10, armorPct: 0.05 },
+    getProgress: (ctx) => ({ cur: Math.min(1, ctx.unlockedMegaCount), max: 1 }),
+  },
+  {
+    id: 'badge-boss-25',
+    name: 'Boss Slayer',
+    icon: '🐉',
+    category: 'COMBAT',
+    color: '#fb923c',
+    reqText: 'Defeat 25 Bosses total',
+    bonusText: '+6% Damage vs Bosses',
+    bonuses: { bossDmgPct: 0.06 },
+    getProgress: (ctx) => ({ cur: Math.min(25, ctx.totalBossesDefeated), max: 25 }),
+  },
+  {
+    id: 'badge-ultimate',
+    name: 'Ultimate Survivor',
+    icon: '🔥',
+    category: 'ULTIMATE',
+    color: '#f43f5e',
+    reqText: 'Reach Wave 45+ in Ultimate Mode',
+    bonusText: '+15% PokePoints · +15% EXP Gain',
+    bonuses: { ptsPct: 0.15, expPct: 0.15 },
+    getProgress: (ctx) => ({ cur: Math.min(45, ctx.highestUltimateWave), max: 45 }),
+  },
+];
+function computeBadgeBonuses(earnedBadgeIds) {
+  const totals = {
+    hpPct: 0,
+    dmgPct: 0,
+    speedPct: 0,
+    armorPct: 0,
+    skillPct: 0,
+    bossDmgPct: 0,
+    ptsPct: 0,
+    expPct: 0,
+  };
+  if (!earnedBadgeIds) return totals;
+  const set = earnedBadgeIds instanceof Set ? earnedBadgeIds : new Set(earnedBadgeIds);
+  for (const b of TRAINER_BADGES) {
+    if (!set.has(b.id)) continue;
+    for (const [k, v] of Object.entries(b.bonuses || {})) {
+      if (totals[k] !== undefined) totals[k] += v;
+    }
+  }
+  return totals;
 }
 const MAX_POKEMON_LEVEL = 100;
 const RARITY_META = {
@@ -4574,6 +4937,10 @@ class PokeStrikeEngine {
 
     this.unlockedHeroIds = [...STARTER_IDS];
     this.getPokemonLevel = () => 1;
+    this.badgeBonuses = {
+      hpPct: 0, dmgPct: 0, speedPct: 0, armorPct: 0,
+      skillPct: 0, bossDmgPct: 0, ptsPct: 0, expPct: 0,
+    };
     this.participatedHeroIds = new Set();
     this.bossesDefeated = 0;
     this.secondSkill = null;
@@ -4880,6 +5247,14 @@ class PokeStrikeEngine {
     this.getPokemonLevel = typeof fn === 'function' ? fn : () => 1;
   }
 
+  setBadgeBonuses(bonuses) {
+    this.badgeBonuses = {
+      hpPct: 0, dmgPct: 0, speedPct: 0, armorPct: 0,
+      skillPct: 0, bossDmgPct: 0, ptsPct: 0, expPct: 0,
+      ...(bonuses || {}),
+    };
+  }
+
   _getWaveEnemyLevel(wave = this.wave, isBoss = false, isSpecial = false) {
     const base = Math.max(1, Math.round((wave - 1) * 3 + 2));
     return base + (isBoss ? 6 : 0) + (isSpecial ? 3 : 0);
@@ -4897,7 +5272,8 @@ class PokeStrikeEngine {
     const lvMult = getLevelStatMultipliers(level);
     this._getImage(poke.id);
     const bonusHp = this.runMods ? this.runMods.bonusMaxHp : 0;
-    const maxHp = Math.round(kit.maxHp * lvMult.hpMult) + bonusHp;
+    const badgeHpMult = 1 + (this.badgeBonuses?.hpPct || 0);
+    const maxHp = Math.round(kit.maxHp * lvMult.hpMult * badgeHpMult) + bonusHp;
     if (this.participatedHeroIds) this.participatedHeroIds.add(poke.id);
     return {
       id: poke.id,
@@ -4975,6 +5351,10 @@ class PokeStrikeEngine {
     const facing = preservePos && this.player ? this.player.facing : 1;
     const mods = this.runMods;
 
+    const badgeArmor = this.badgeBonuses?.armorPct || 0;
+    const badgeSpeedMult = 1 + (this.badgeBonuses?.speedPct || 0);
+    const badgeSkillMult = 1 + (this.badgeBonuses?.skillPct || 0);
+
     this.player = {
       id: member.id,
       baseHeroId: member.baseHeroId || member.id,
@@ -4991,8 +5371,8 @@ class PokeStrikeEngine {
       facing,
       hp: member.hp,
       maxHp: member.maxHp,
-      armor: mods.armor,
-      moveSpeed: member.kit.moveSpeed * (member.lvMult?.speedMult || 1) * mods.speedMult,
+      armor: Math.min(0.68, mods.armor + badgeArmor),
+      moveSpeed: member.kit.moveSpeed * (member.lvMult?.speedMult || 1) * badgeSpeedMult * mods.speedMult,
       fireCooldown: 0,
       fireRateMult: mods.fireRateMult,
       damageBonus: mods.damageBonus,
@@ -5007,7 +5387,7 @@ class PokeStrikeEngine {
       invuln: 0.6,
       hitFlash: 0,
       ult: member.ult,
-      ultChargeMult: mods.ultChargeMult,
+      ultChargeMult: mods.ultChargeMult * badgeSkillMult,
       boostTimer: preservePos && this.player ? this.player.boostTimer : 0,
       upgrades: mods.upgrades,
     };
@@ -5782,7 +6162,8 @@ class PokeStrikeEngine {
     const p = this.player;
     const statPower = Math.max(p.poke.stats.attack, p.poke.stats.spAttack);
     const lvMult = p.lvMult?.dmgMult || 1;
-    const raw = (16 + statPower * 0.145) * p.kit.damageMult * lvMult;
+    const badgeDmgMult = 1 + (this.badgeBonuses?.dmgPct || 0);
+    const raw = (16 + statPower * 0.145) * p.kit.damageMult * lvMult * badgeDmgMult;
     return raw * (1 + p.damageBonus);
   }
 
@@ -6331,6 +6712,9 @@ class PokeStrikeEngine {
     }
     let dmg = Math.max(1, Math.round(rawDmg * mult));
     if (enemy.isBoss) {
+      // Apply Boss Slayer badge bonus damage vs bosses
+      const bossBadgeMult = 1 + (this.badgeBonuses?.bossDmgPct || 0);
+      dmg = Math.max(1, Math.round(dmg * bossBadgeMult));
       // Gentle wave-scaled boss armor: 0% at W3 so LV 1 starters can beat early bosses, ramping up to 30% cap by W39+
       const waveArmor = Math.min(0.30, Math.max(0, ((enemy.bossWave || this.wave) - 3) * 0.0085));
       dmg = Math.max(1, Math.round(dmg * (1 - waveArmor)));
@@ -6385,12 +6769,13 @@ class PokeStrikeEngine {
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      // Reduced long-term PokePoints progression scaled by Difficulty & Ultimate Mode
+      // Reduced long-term PokePoints progression scaled by Difficulty, Badges & Ultimate Mode
       const diffPtsMult = this.difficulty?.ptsMult || 1.0;
+      const badgePtsMult = 1 + (this.badgeBonuses?.ptsPct || 0);
       const ultPtsMult = this.ultimateMode ? 1.35 : 1.0;
       const pts = enemy.isBoss
-        ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * ultPtsMult))
-        : Math.max(1, Math.round(enemy.score * 0.016 * diffPtsMult * ultPtsMult));
+        ? Math.max(15, Math.round(enemy.score * 0.012 * diffPtsMult * badgePtsMult * ultPtsMult))
+        : Math.max(1, Math.round(enemy.score * 0.016 * diffPtsMult * badgePtsMult * ultPtsMult));
       this.pointsEarned += pts;
       this.callbacks.onPointsEarned?.(pts);
 
@@ -8537,6 +8922,8 @@ const STORAGE_UNLOCKED_KEY = 'pokestrike_unlocked_v1';
 const STORAGE_FAVS_KEY = 'pokestrike_favorites_v1';
 const STORAGE_PROGRESS_KEY = 'pokestrike_poke_progress_v1';
 const STORAGE_DIFF_KEY = 'pokestrike_difficulties_v1';
+const STORAGE_BADGES_KEY = 'pokestrike_badges_v1';
+const STORAGE_STATS_KEY = 'pokestrike_trainer_stats_v1';
 const STORAGE_NAME_KEY = 'pokestrike_player_name_v1';
 
 const dom = {
@@ -8569,7 +8956,15 @@ const dom = {
   difficultyPills: $('#difficulty-pills'),
   difficultyDesc: $('#difficulty-desc'),
   resultDiffUnlock: $('#result-diff-unlock'),
+  resultBadgeUnlock: $('#result-badge-unlock'),
   resultExpCard: $('#result-exp-card'),
+  btnBadges: $('#btn-badges'),
+  badgesCount: $('#badges-count'),
+  badgesModal: $('#badges-modal'),
+  btnBadgesClose: $('#btn-badges-close'),
+  badgesModalCount: $('#badges-modal-count'),
+  badgesBonusSummary: $('#badges-bonus-summary'),
+  badgesGrid: $('#badges-grid'),
   startBtn: $('#start-btn'),
   hud: $('#hud'),
   hudHeroImg: $('#hud-hero-img'),
@@ -8745,6 +9140,9 @@ let unlockedIds = new Set(STARTER_IDS);
 let favoriteIds = new Set();
 let pokemonProgress = {}; // { [pokemonId]: { level, exp } }
 let unlockedDifficulties = new Set(['normal']);
+let clearedDifficulties = new Set();
+let earnedBadges = new Set();
+let trainerStats = { totalBossesDefeated: 0, highestUltimateWave: 0 };
 let selectedDifficulty = 'normal';
 let activeFilter = 'unlocked';
 let rarityFilter = 'all';
@@ -8872,11 +9270,118 @@ function loadProgressSync() {
         if (DIFFICULTY_MODES[d]) unlockedDifficulties.add(d);
       }
     }
+    const savedBadges = JSON.parse(localStorage.getItem(STORAGE_BADGES_KEY) || '[]');
+    if (Array.isArray(savedBadges)) {
+      for (const b of savedBadges) {
+        if (typeof b === 'string') earnedBadges.add(b);
+      }
+    }
+    const savedStats = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY) || '{}');
+    if (savedStats && typeof savedStats === 'object') {
+      if (Number.isFinite(savedStats.totalBossesDefeated)) trainerStats.totalBossesDefeated = Math.max(0, Math.floor(savedStats.totalBossesDefeated));
+      if (Number.isFinite(savedStats.highestUltimateWave)) trainerStats.highestUltimateWave = Math.max(0, Math.floor(savedStats.highestUltimateWave));
+      if (Array.isArray(savedStats.clearedDifficulties)) {
+        for (const cd of savedStats.clearedDifficulties) {
+          if (DIFFICULTY_MODES[cd]) clearedDifficulties.add(cd);
+        }
+      }
+    }
   } catch {
     // Ignore storage restriction in private/sandboxed browsing
   }
   unlockedDifficulties.add('normal');
+  // Backfill clearedDifficulties from already-unlocked higher difficulties
+  if (unlockedDifficulties.has('hard')) clearedDifficulties.add('normal');
+  if (unlockedDifficulties.has('expert')) clearedDifficulties.add('hard');
+  if (unlockedDifficulties.has('master')) clearedDifficulties.add('expert');
   for (const id of STARTER_IDS) unlockedIds.add(id);
+}
+
+function getBadgeEvalContext() {
+  let maxPokemonLevel = 1;
+  for (const rec of Object.values(pokemonProgress)) {
+    if (rec && rec.level > maxPokemonLevel) maxPokemonLevel = rec.level;
+  }
+  let unlockedMegaCount = 0;
+  for (const id of unlockedIds) {
+    const p = pokemonMap.get(id);
+    if (p && isMegaPokemon(p)) unlockedMegaCount += 1;
+  }
+  return {
+    clearedDifficulties,
+    unlockedCount: unlockedIds.size,
+    maxPokemonLevel,
+    unlockedMegaCount,
+    totalBossesDefeated: trainerStats.totalBossesDefeated,
+    highestUltimateWave: trainerStats.highestUltimateWave,
+  };
+}
+
+function evaluateBadges(saveOnNew = true) {
+  const ctx = getBadgeEvalContext();
+  const newlyEarned = [];
+  for (const b of TRAINER_BADGES) {
+    if (earnedBadges.has(b.id)) continue;
+    const prog = b.getProgress(ctx);
+    if (prog.cur >= prog.max) {
+      earnedBadges.add(b.id);
+      newlyEarned.push(b);
+    }
+  }
+  if (dom.badgesCount) dom.badgesCount.textContent = String(earnedBadges.size);
+  if (dom.btnBadges) dom.btnBadges.classList.toggle('has-badges', earnedBadges.size > 0);
+  if (engine) engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
+  if (newlyEarned.length > 0 && saveOnNew) {
+    saveProgress(true);
+  }
+  return newlyEarned;
+}
+
+function renderBadgesModal() {
+  if (!dom.badgesGrid || !dom.badgesBonusSummary) return;
+  evaluateBadges(false);
+  const ctx = getBadgeEvalContext();
+  const totals = computeBadgeBonuses(earnedBadges);
+  if (dom.badgesModalCount) dom.badgesModalCount.textContent = `${earnedBadges.size}/${TRAINER_BADGES.length}`;
+
+  const bonusPills = [
+    ['HP', totals.hpPct],
+    ['ATK', totals.dmgPct],
+    ['BOSS DMG', totals.bossDmgPct],
+    ['SPD', totals.speedPct],
+    ['ARMOR', totals.armorPct],
+    ['SKILL', totals.skillPct],
+    ['PTS', totals.ptsPct],
+    ['EXP', totals.expPct],
+  ]
+    .filter(([, val]) => val > 0)
+    .map(([label, val]) => `<span class="bonus-summary-pill">+${Math.round(val * 100)}% ${label}</span>`)
+    .join('');
+
+  dom.badgesBonusSummary.innerHTML = bonusPills
+    ? `<span class="bonus-summary-label">ACTIVE BONUSES:</span>${bonusPills}`
+    : '<span class="bonus-summary-empty">Earn Trainer Badges below to unlock permanent passive bonuses!</span>';
+
+  dom.badgesGrid.innerHTML = TRAINER_BADGES.map((b) => {
+    const unlocked = earnedBadges.has(b.id);
+    const prog = b.getProgress(ctx);
+    const pct = Math.min(100, Math.round((prog.cur / Math.max(1, prog.max)) * 100));
+    return `
+      <div class="badge-card${unlocked ? ' unlocked' : ' locked'}" style="--badge-color:${b.color}">
+        <div class="badge-card-head">
+          <span class="badge-icon">${b.icon}</span>
+          <div class="badge-titles">
+            <div class="badge-cat">${b.category}</div>
+            <h3>${b.name}</h3>
+          </div>
+          <span class="badge-state">${unlocked ? '✓ EARNED' : `${prog.cur}/${prog.max}`}</span>
+        </div>
+        <div class="badge-req">${b.reqText}</div>
+        <div class="badge-bonus-tag">${b.bonusText}</div>
+        <div class="badge-prog-bar"><div style="width:${unlocked ? 100 : pct}%"></div></div>
+      </div>
+    `;
+  }).join('');
 }
 
 async function hydrateProgressFromIDB() {
@@ -8924,7 +9429,34 @@ async function hydrateProgressFromIDB() {
       }
     }
   }
+  if (Array.isArray(rec.badges)) {
+    for (const b of rec.badges) {
+      if (typeof b === 'string' && !earnedBadges.has(b)) {
+        earnedBadges.add(b);
+        changed = true;
+      }
+    }
+  }
+  if (rec.trainerStats && typeof rec.trainerStats === 'object') {
+    if (Number.isFinite(rec.trainerStats.totalBossesDefeated) && rec.trainerStats.totalBossesDefeated > trainerStats.totalBossesDefeated) {
+      trainerStats.totalBossesDefeated = Math.floor(rec.trainerStats.totalBossesDefeated);
+      changed = true;
+    }
+    if (Number.isFinite(rec.trainerStats.highestUltimateWave) && rec.trainerStats.highestUltimateWave > trainerStats.highestUltimateWave) {
+      trainerStats.highestUltimateWave = Math.floor(rec.trainerStats.highestUltimateWave);
+      changed = true;
+    }
+    if (Array.isArray(rec.trainerStats.clearedDifficulties)) {
+      for (const cd of rec.trainerStats.clearedDifficulties) {
+        if (DIFFICULTY_MODES[cd] && !clearedDifficulties.has(cd)) {
+          clearedDifficulties.add(cd);
+          changed = true;
+        }
+      }
+    }
+  }
   if (changed) {
+    evaluateBadges(false);
     saveProgress();
     syncProgressUI();
     renderDifficultyBar();
@@ -8935,12 +9467,19 @@ async function hydrateProgressFromIDB() {
 function saveProgressNow() {
   clearTimeout(saveDebounceTimer);
   saveDebounceTimer = null;
+  const statsPayload = {
+    totalBossesDefeated: trainerStats.totalBossesDefeated,
+    highestUltimateWave: trainerStats.highestUltimateWave,
+    clearedDifficulties: Array.from(clearedDifficulties),
+  };
   const payload = {
     points: pokePoints,
     unlocked: Array.from(unlockedIds),
     favorites: Array.from(favoriteIds),
     progress: pokemonProgress,
     difficulties: Array.from(unlockedDifficulties),
+    badges: Array.from(earnedBadges),
+    trainerStats: statsPayload,
     updatedAt: Date.now(),
   };
   try {
@@ -8949,6 +9488,8 @@ function saveProgressNow() {
     localStorage.setItem(STORAGE_FAVS_KEY, JSON.stringify(payload.favorites));
     localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(payload.progress));
     localStorage.setItem(STORAGE_DIFF_KEY, JSON.stringify(payload.difficulties));
+    localStorage.setItem(STORAGE_BADGES_KEY, JSON.stringify(payload.badges));
+    localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(statsPayload));
   } catch {
     // Safe fallback
   }
@@ -9018,7 +9559,9 @@ function syncProgressUI() {
   dom.btnRandomUnlock.disabled = pokePoints < 500 || !lockedAvailable;
   if (engine) {
     engine.setUnlockedHeroIds(Array.from(unlockedIds));
+    engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
   }
+  evaluateBadges(false);
 }
 
 function unlockPokemon(poke, cost) {
@@ -9714,16 +10257,25 @@ function openLearnSecondSkillModal(choices) {
 }
 
 function showResult(isVictory, summary) {
-  // Unlock next difficulty mode when finishing all waves on current difficulty!
+  // Unlock next difficulty mode & track trainer stats for Achievement Badges
   const runDiffCfg = getDifficultyConfig(summary.difficultyId || selectedDifficulty);
   let newlyUnlockedDiff = null;
-  if (isVictory && runDiffCfg.nextId && !unlockedDifficulties.has(runDiffCfg.nextId)) {
-    unlockedDifficulties.add(runDiffCfg.nextId);
-    newlyUnlockedDiff = getDifficultyConfig(runDiffCfg.nextId);
+  if (isVictory) {
+    clearedDifficulties.add(runDiffCfg.id);
+    if (runDiffCfg.nextId && !unlockedDifficulties.has(runDiffCfg.nextId)) {
+      unlockedDifficulties.add(runDiffCfg.nextId);
+      newlyUnlockedDiff = getDifficultyConfig(runDiffCfg.nextId);
+    }
+  }
+  trainerStats.totalBossesDefeated += Math.max(0, Math.floor(summary.bossesDefeated || 0));
+  if (summary.ultimateMode && summary.wave > trainerStats.highestUltimateWave) {
+    trainerStats.highestUltimateWave = summary.wave;
   }
 
-  // Award post-game EXP to participating Pokémon (max Lv 100, escalating EXP curve; scaled by Difficulty & Ultimate Mode)
+  // Award post-game EXP to participating Pokémon (scaled by Difficulty, Badges & Ultimate Mode)
+  const badgeBonuses = computeBadgeBonuses(earnedBadges);
   const diffExpMult = runDiffCfg.expMult || 1.0;
+  const badgeExpMult = 1 + (badgeBonuses.expPct || 0);
   const ultExpMult = summary.ultimateMode ? 1.5 : 1.0;
   const baseExp = Math.max(
     15,
@@ -9731,7 +10283,7 @@ function showResult(isVictory, summary) {
       ((summary.kills || 0) * 4 +
       (summary.wave || 1) * 28 +
       (summary.bossesDefeated || 0) * 65 +
-      (isVictory ? 350 : 0)) * diffExpMult * ultExpMult
+      (isVictory ? 350 : 0)) * diffExpMult * badgeExpMult * ultExpMult
     )
   );
   const heroId = summary.expHeroId || summary.hero?.id || selectedHeroId;
@@ -9748,6 +10300,7 @@ function showResult(isVictory, summary) {
     setPokeProgress(tid, r.level, r.exp);
   }
 
+  const newlyEarnedBadges = evaluateBadges(false);
   saveProgress(true);
   sound.setBgmMode('menu');
   hideBanner();
@@ -9761,6 +10314,16 @@ function showResult(isVictory, summary) {
       dom.resultDiffUnlock.classList.remove('hidden');
     } else {
       dom.resultDiffUnlock.classList.add('hidden');
+    }
+  }
+  if (dom.resultBadgeUnlock) {
+    if (newlyEarnedBadges.length > 0) {
+      dom.resultBadgeUnlock.innerHTML = newlyEarnedBadges
+        .map((b) => `<div>🏅 BADGE UNLOCKED: <strong>${b.icon} ${b.name}</strong> (${b.bonusText})</div>`)
+        .join('');
+      dom.resultBadgeUnlock.classList.remove('hidden');
+    } else {
+      dom.resultBadgeUnlock.classList.add('hidden');
     }
   }
   renderDifficultyBar();
@@ -9881,6 +10444,7 @@ function startGame() {
   dom.hudHeroName.textContent = hero.name.toUpperCase();
 
   engine.setUnlockedHeroIds(Array.from(unlockedIds));
+  engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
   engine.resize();
   sound.unlock();
   sound.setBgmMode('combat');
@@ -9956,6 +10520,7 @@ async function init() {
     },
   });
   engine.setPokemonLevelGetter((id) => getPokeProgress(id).level);
+  engine.setBadgeBonuses(computeBadgeBonuses(earnedBadges));
   if (dom.pageSizeSelect) dom.pageSizeSelect.value = String(pageSize);
 
   syncProgressUI();
@@ -10003,6 +10568,18 @@ async function init() {
 
   dom.giftStage.addEventListener('click', () => triggerGiftOpen());
 
+  // Trainer Achievement Badges modal handlers
+  dom.btnBadges?.addEventListener('click', () => {
+    renderBadgesModal();
+    dom.badgesModal?.classList.remove('hidden');
+  });
+  dom.btnBadgesClose?.addEventListener('click', () => {
+    dom.badgesModal?.classList.add('hidden');
+  });
+  dom.badgesModal?.addEventListener('click', (e) => {
+    if (e.target === dom.badgesModal) dom.badgesModal.classList.add('hidden');
+  });
+
   // Manual Save Code Export / Import for cross-browser / cross-device backup
   dom.btnSaveIO.addEventListener('click', () => {
     const code = btoa(JSON.stringify({
@@ -10011,6 +10588,12 @@ async function init() {
       f: Array.from(favoriteIds),
       lv: pokemonProgress,
       d: Array.from(unlockedDifficulties),
+      b: Array.from(earnedBadges),
+      s: {
+        tb: trainerStats.totalBossesDefeated,
+        uw: trainerStats.highestUltimateWave,
+        cd: Array.from(clearedDifficulties),
+      },
     }));
     const input = window.prompt(
       'Your PokéStrike Save Code (copy to back up, or paste another Save Code below and click OK to restore):',
@@ -10043,6 +10626,21 @@ async function init() {
           if (DIFFICULTY_MODES[d]) unlockedDifficulties.add(d);
         }
       }
+      if (Array.isArray(parsed.b)) {
+        for (const b of parsed.b) {
+          if (typeof b === 'string') earnedBadges.add(b);
+        }
+      }
+      if (parsed.s && typeof parsed.s === 'object') {
+        if (Number.isFinite(parsed.s.tb)) trainerStats.totalBossesDefeated = Math.max(trainerStats.totalBossesDefeated, Math.floor(parsed.s.tb));
+        if (Number.isFinite(parsed.s.uw)) trainerStats.highestUltimateWave = Math.max(trainerStats.highestUltimateWave, Math.floor(parsed.s.uw));
+        if (Array.isArray(parsed.s.cd)) {
+          for (const cd of parsed.s.cd) {
+            if (DIFFICULTY_MODES[cd]) clearedDifficulties.add(cd);
+          }
+        }
+      }
+      evaluateBadges(false);
       saveProgress(true);
       syncProgressUI();
       renderDifficultyBar();
@@ -10193,6 +10791,8 @@ async function init() {
     getFavorites: () => Array.from(favoriteIds),
     getUnlockedDifficulties: () => Array.from(unlockedDifficulties),
     getSelectedDifficulty: () => selectedDifficulty,
+    getEarnedBadges: () => Array.from(earnedBadges),
+    getBadgeBonuses: () => computeBadgeBonuses(earnedBadges),
     getProgress: (id) => getPokeProgress(id),
     setProgress: (id, level, exp = 0) => {
       setPokeProgress(id, level, exp);

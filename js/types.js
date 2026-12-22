@@ -129,6 +129,163 @@ export function getDifficultyConfig(id) {
   return DIFFICULTY_MODES[id] || DIFFICULTY_MODES.normal;
 }
 
+export const TRAINER_BADGES = [
+  {
+    id: 'badge-normal',
+    name: 'Boulder Champion',
+    icon: '🟢',
+    category: 'MODE',
+    color: '#4ade80',
+    reqText: 'Finish Normal Mode (Wave 39)',
+    bonusText: '+6% Max HP',
+    bonuses: { hpPct: 0.06 },
+    getProgress: (ctx) => ({ cur: ctx.clearedDifficulties.has('normal') ? 1 : 0, max: 1 }),
+  },
+  {
+    id: 'badge-hard',
+    name: 'Cascade Master',
+    icon: '🟡',
+    category: 'MODE',
+    color: '#fbbf24',
+    reqText: 'Finish Hard Mode (Wave 39)',
+    bonusText: '+6% Attack Damage',
+    bonuses: { dmgPct: 0.06 },
+    getProgress: (ctx) => ({ cur: ctx.clearedDifficulties.has('hard') ? 1 : 0, max: 1 }),
+  },
+  {
+    id: 'badge-expert',
+    name: 'Volcano Conqueror',
+    icon: '🔴',
+    category: 'MODE',
+    color: '#f87171',
+    reqText: 'Finish Expert Mode (Wave 39)',
+    bonusText: '+8% Skill Charge Rate',
+    bonuses: { skillPct: 0.08 },
+    getProgress: (ctx) => ({ cur: ctx.clearedDifficulties.has('expert') ? 1 : 0, max: 1 }),
+  },
+  {
+    id: 'badge-master',
+    name: 'League Grandmaster',
+    icon: '🟣',
+    category: 'MODE',
+    color: '#c084fc',
+    reqText: 'Finish Master Mode (Wave 39)',
+    bonusText: '+10% Attack Damage · +10% EXP Gain',
+    bonuses: { dmgPct: 0.10, expPct: 0.10 },
+    getProgress: (ctx) => ({ cur: ctx.clearedDifficulties.has('master') ? 1 : 0, max: 1 }),
+  },
+  {
+    id: 'badge-dex-15',
+    name: 'Field Researcher',
+    icon: '📖',
+    category: 'POKÉDEX',
+    color: '#38bdf8',
+    reqText: 'Unlock 15 Pokémon',
+    bonusText: '+8% PokePoints Earned',
+    bonuses: { ptsPct: 0.08 },
+    getProgress: (ctx) => ({ cur: Math.min(15, ctx.unlockedCount), max: 15 }),
+  },
+  {
+    id: 'badge-dex-50',
+    name: 'Pokédex Collector',
+    icon: '🌟',
+    category: 'POKÉDEX',
+    color: '#facc15',
+    reqText: 'Unlock 50 Pokémon',
+    bonusText: '+12% EXP Gain',
+    bonuses: { expPct: 0.12 },
+    getProgress: (ctx) => ({ cur: Math.min(50, ctx.unlockedCount), max: 50 }),
+  },
+  {
+    id: 'badge-dex-150',
+    name: 'Living Dex Legend',
+    icon: '👑',
+    category: 'POKÉDEX',
+    color: '#f59e0b',
+    reqText: 'Unlock 150 Pokémon',
+    bonusText: '+10% Max HP · +12% PokePoints Earned',
+    bonuses: { hpPct: 0.10, ptsPct: 0.12 },
+    getProgress: (ctx) => ({ cur: Math.min(150, ctx.unlockedCount), max: 150 }),
+  },
+  {
+    id: 'badge-lv50',
+    name: 'Ace Trainer',
+    icon: '⚡',
+    category: 'TRAINING',
+    color: '#fde047',
+    reqText: 'Reach LV 50 with any Pokémon',
+    bonusText: '+5% Move Speed',
+    bonuses: { speedPct: 0.05 },
+    getProgress: (ctx) => ({ cur: Math.min(50, ctx.maxPokemonLevel), max: 50 }),
+  },
+  {
+    id: 'badge-lv100',
+    name: 'Grand Trainer',
+    icon: '💎',
+    category: 'TRAINING',
+    color: '#67e8f9',
+    reqText: 'Reach Max LV 100 with any Pokémon',
+    bonusText: '+8% Attack Damage',
+    bonuses: { dmgPct: 0.08 },
+    getProgress: (ctx) => ({ cur: Math.min(100, ctx.maxPokemonLevel), max: 100 }),
+  },
+  {
+    id: 'badge-mega',
+    name: 'Mega Keystone',
+    icon: '✨',
+    category: 'MEGA',
+    color: '#f472b6',
+    reqText: 'Permanently unlock any Mega Evolution',
+    bonusText: '+10% Skill Charge · +5% Damage Reduction',
+    bonuses: { skillPct: 0.10, armorPct: 0.05 },
+    getProgress: (ctx) => ({ cur: Math.min(1, ctx.unlockedMegaCount), max: 1 }),
+  },
+  {
+    id: 'badge-boss-25',
+    name: 'Boss Slayer',
+    icon: '🐉',
+    category: 'COMBAT',
+    color: '#fb923c',
+    reqText: 'Defeat 25 Bosses total',
+    bonusText: '+6% Damage vs Bosses',
+    bonuses: { bossDmgPct: 0.06 },
+    getProgress: (ctx) => ({ cur: Math.min(25, ctx.totalBossesDefeated), max: 25 }),
+  },
+  {
+    id: 'badge-ultimate',
+    name: 'Ultimate Survivor',
+    icon: '🔥',
+    category: 'ULTIMATE',
+    color: '#f43f5e',
+    reqText: 'Reach Wave 45+ in Ultimate Mode',
+    bonusText: '+15% PokePoints · +15% EXP Gain',
+    bonuses: { ptsPct: 0.15, expPct: 0.15 },
+    getProgress: (ctx) => ({ cur: Math.min(45, ctx.highestUltimateWave), max: 45 }),
+  },
+];
+
+export function computeBadgeBonuses(earnedBadgeIds) {
+  const totals = {
+    hpPct: 0,
+    dmgPct: 0,
+    speedPct: 0,
+    armorPct: 0,
+    skillPct: 0,
+    bossDmgPct: 0,
+    ptsPct: 0,
+    expPct: 0,
+  };
+  if (!earnedBadgeIds) return totals;
+  const set = earnedBadgeIds instanceof Set ? earnedBadgeIds : new Set(earnedBadgeIds);
+  for (const b of TRAINER_BADGES) {
+    if (!set.has(b.id)) continue;
+    for (const [k, v] of Object.entries(b.bonuses || {})) {
+      if (totals[k] !== undefined) totals[k] += v;
+    }
+  }
+  return totals;
+}
+
 export const MAX_POKEMON_LEVEL = 100;
 
 export const RARITY_META = {
