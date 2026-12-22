@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch ALL real National Pokédex Pokémon (1..1025) from official PokéAPI GitHub CSV data."""
+"""Fetch ALL real National Pokédex Pokémon (1..1025) plus Mega Evolutions, Primal, Regional & Iconic Forms from official PokéAPI GitHub CSV data."""
 
 import csv
 import io
@@ -15,7 +15,7 @@ SPRITES_DIR = BASE_DIR / "assets" / "pokemon" / "sprites"
 CRIES_DIR = BASE_DIR / "assets" / "pokemon" / "cries"
 
 CSV_BASE = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv"
-HEADERS = {"User-Agent": "PokeStrike-Elemental-Arena/2.0"}
+HEADERS = {"User-Agent": "PokeStrike-Elemental-Arena/3.0"}
 
 STARTER_IDS = {25, 6, 9, 3, 94}
 BOSS_IDS = {130, 149, 150, 248, 384, 487, 493}
@@ -29,23 +29,144 @@ STAT_ID_MAP = {
     6: "speed",
 }
 
+# Suffixes / tokens for real alternate forms worth adding beyond 1..1025
+ALLOWED_FORM_SUFFIXES = (
+    "-mega",
+    "-mega-x",
+    "-mega-y",
+    "-primal",
+    "-gmax",
+    "-alola",
+    "-galar",
+    "-hisui",
+    "-paldea",
+    "-origin",
+    "-crowned",
+    "-ultra",
+    "-therian",
+    "-black",
+    "-white",
+    "-ash",
+    "-unbound",
+    "-complete",
+    "-sky",
+    "-dusk",
+    "-dawn",
+    "-bloodmoon",
+    "-rapid-strike",
+    "-ice",
+    "-shadow",
+    "-attack",
+    "-defense",
+    "-speed",
+)
+
+EXCLUDED_TOKENS = (
+    "-totem",
+    "-cap",
+    "-cosplay",
+    "-rock-star",
+    "-belle",
+    "-pop-star",
+    "-phd",
+    "-libre",
+    "-starter",
+    "-busted",
+    "-hangry",
+    "-gulping",
+    "-gorging",
+    "-noice",
+    "-eternamax",
+    "-plumage",
+    "-breed",
+    "-mode",
+    "-build",
+    "-mask",
+)
+
 
 def fetch_csv(filename: str) -> list[dict]:
     url = f"{CSV_BASE}/{filename}"
     req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=25) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:
         text = resp.read().decode("utf-8")
     return list(csv.DictReader(io.StringIO(text)))
 
 
+def is_mega_identifier(ident: str) -> bool:
+    return (
+        ident.endswith("-mega")
+        or ident.endswith("-mega-x")
+        or ident.endswith("-mega-y")
+        or ident.endswith("-primal")
+    )
+
+
+def should_include_form(pid: int, ident: str, is_default: str) -> bool:
+    if pid <= 1025:
+        return is_default != "0"
+    if any(tok in ident for tok in EXCLUDED_TOKENS):
+        return False
+    # Exclude non-mega Pikachu/Eevee/etc. cosmetic forms
+    if ident.startswith("pikachu-") and not ident.endswith("-gmax"):
+        return False
+    if ident.startswith("koraidon-") or ident.startswith("miraidon-"):
+        return False
+    return any(ident.endswith(suf) for suf in ALLOWED_FORM_SUFFIXES)
+
+
 def format_name(raw: str) -> str:
+    if raw.endswith("-mega-x"):
+        base = raw[:-7]
+        return f"Mega {' '.join(p.capitalize() for p in base.split('-'))} X"
+    if raw.endswith("-mega-y"):
+        base = raw[:-7]
+        return f"Mega {' '.join(p.capitalize() for p in base.split('-'))} Y"
+    if raw.endswith("-mega"):
+        base = raw[:-5]
+        return f"Mega {' '.join(p.capitalize() for p in base.split('-'))}"
+    if raw.endswith("-primal"):
+        base = raw[:-7]
+        return f"Primal {' '.join(p.capitalize() for p in base.split('-'))}"
+    if raw.endswith("-gmax"):
+        base = raw[:-5]
+        return f"Gigantamax {' '.join(p.capitalize() for p in base.split('-'))}"
+    if raw.endswith("-alola"):
+        base = raw[:-6]
+        return f"Alolan {' '.join(p.capitalize() for p in base.split('-'))}"
+    if raw.endswith("-galar"):
+        base = raw[:-6]
+        return f"Galarian {' '.join(p.capitalize() for p in base.split('-'))}"
+    if raw.endswith("-hisui"):
+        base = raw[:-6]
+        return f"Hisuian {' '.join(p.capitalize() for p in base.split('-'))}"
+    if raw.endswith("-paldea"):
+        base = raw[:-7]
+        return f"Paldean {' '.join(p.capitalize() for p in base.split('-'))}"
     return " ".join(part.capitalize() for part in raw.replace("-", " ").split())
+
+
+def compute_rarity(ident: str, bst: int, is_legendary: bool, is_mythical: bool) -> str:
+    if is_mega_identifier(ident):
+        return "mega"
+    if is_mythical:
+        return "mythical"
+    if is_legendary:
+        return "legendary"
+    if ident.endswith("-gmax") or bst >= 540:
+        return "epic"
+    if bst >= 470:
+        return "rare"
+    if bst >= 380:
+        return "uncommon"
+    return "common"
 
 
 def main() -> int:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     try:
         types_rows = fetch_csv("types.csv")
+        species_rows = fetch_csv("pokemon_species.csv")
         pokemon_rows = fetch_csv("pokemon.csv")
         ptypes_rows = fetch_csv("pokemon_types.csv")
         pstats_rows = fetch_csv("pokemon_stats.csv")
@@ -54,11 +175,24 @@ def main() -> int:
         return 1
 
     type_names = {int(r["id"]): r["identifier"] for r in types_rows}
+    species_flags: dict[int, tuple[bool, bool]] = {}
+    for r in species_rows:
+        sid = int(r["id"])
+        species_flags[sid] = (r.get("is_legendary") == "1", r.get("is_mythical") == "1")
+
+    included_rows = []
+    included_ids = set()
+    for r in pokemon_rows:
+        pid = int(r["id"])
+        ident = r["identifier"]
+        if should_include_form(pid, ident, r.get("is_default", "1")):
+            included_rows.append(r)
+            included_ids.add(pid)
 
     types_by_poke: dict[int, list[tuple[int, str]]] = {}
     for r in ptypes_rows:
         pid = int(r["pokemon_id"])
-        if pid > 1025:
+        if pid not in included_ids:
             continue
         slot = int(r["slot"])
         tname = type_names.get(int(r["type_id"]), "normal")
@@ -67,21 +201,21 @@ def main() -> int:
     stats_by_poke: dict[int, dict[str, int]] = {}
     for r in pstats_rows:
         pid = int(r["pokemon_id"])
-        if pid > 1025:
+        if pid not in included_ids:
             continue
         key = STAT_ID_MAP.get(int(r["stat_id"]))
         if key:
             stats_by_poke.setdefault(pid, {})[key] = int(r["base_stat"])
 
     pokemon_list = []
-    for r in pokemon_rows:
-        pid = int(r["id"])
-        if pid > 1025:
-            continue
-        if r.get("is_default") == "0":
-            continue
+    mega_count = 0
+    form_count = 0
 
-        name = format_name(r["identifier"])
+    for r in included_rows:
+        pid = int(r["id"])
+        sid = int(r["species_id"])
+        ident = r["identifier"]
+        name = format_name(ident)
         tlist = [t for _, t in sorted(types_by_poke.get(pid, [(1, "normal")]))]
         smap = stats_by_poke.get(pid, {})
         stats = {
@@ -93,6 +227,14 @@ def main() -> int:
             "speed": smap.get("speed", 50),
         }
         bst = sum(stats.values())
+        is_leg, is_myth = species_flags.get(sid, (False, False))
+        is_mega = is_mega_identifier(ident)
+        rarity = compute_rarity(ident, bst, is_leg, is_myth)
+
+        if is_mega:
+            mega_count += 1
+        if pid > 1025:
+            form_count += 1
 
         local_art = ARTWORK_DIR / f"{pid}.png"
         local_spr = SPRITES_DIR / f"{pid}.png"
@@ -101,24 +243,26 @@ def main() -> int:
         art_url = (
             f"assets/pokemon/artwork/{pid}.png"
             if local_art.exists()
-            else f"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/{pid}.png"
+            else f"https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/{pid}.png"
         )
         spr_url = (
             f"assets/pokemon/sprites/{pid}.png"
             if local_spr.exists()
-            else f"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{pid}.png"
+            else f"https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/{pid}.png"
         )
         cry_url = (
             f"assets/pokemon/cries/{pid}.ogg"
             if local_cry.exists()
-            else f"https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/{pid}.ogg"
+            else f"https://cdn.jsdelivr.net/gh/PokeAPI/cries@main/cries/pokemon/latest/{pid}.ogg"
         )
 
-        role = "heroes" if pid in STARTER_IDS else ("bosses" if pid in BOSS_IDS else "wild")
-        pokemon_list.append({
+        role = "heroes" if pid in STARTER_IDS else ("bosses" if pid in BOSS_IDS else ("mega" if is_mega else "wild"))
+        entry = {
             "id": pid,
+            "speciesId": sid,
             "name": name,
             "role": role,
+            "rarity": rarity,
             "types": tlist,
             "stats": stats,
             "bst": bst,
@@ -127,18 +271,32 @@ def main() -> int:
                 "sprite": spr_url,
                 "cry": cry_url,
             },
-        })
+        }
+        if is_mega:
+            entry["isMega"] = True
+        pokemon_list.append(entry)
 
     pokemon_list.sort(key=lambda item: item["id"])
+    rarity_counts: dict[str, int] = {}
+    for item in pokemon_list:
+        rarity_counts[item["rarity"]] = rarity_counts.get(item["rarity"], 0) + 1
+
     out = {
-        "source": "PokéAPI National Pokédex (https://pokeapi.co/)",
+        "source": "PokéAPI National Pokédex + Mega Evolutions & Forms (https://pokeapi.co/)",
         "count": len(pokemon_list),
+        "megaCount": mega_count,
+        "formCount": form_count,
+        "rarityCounts": rarity_counts,
         "pokemon": pokemon_list,
     }
     out_file = DATA_DIR / "pokemon_data.json"
     out_file.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     size_kb = out_file.stat().st_size / 1024
-    print(f"Fetched ALL {len(pokemon_list)} real Pokémon into {out_file} ({size_kb:.1f} KB)")
+    print(
+        f"Fetched {len(pokemon_list)} real Pokémon ({mega_count} Mega/Primal, {form_count} total extra forms) "
+        f"into {out_file} ({size_kb:.1f} KB)"
+    )
+    print(f"Rarity breakdown: {rarity_counts}")
     return 0
 
 

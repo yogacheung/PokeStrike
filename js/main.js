@@ -2,12 +2,28 @@
 
 import { SoundEngine } from './audio.js';
 import { PokeStrikeEngine } from './engine.js';
-import { STARTER_IDS, bindImageFallback, getHeroKit, getTypeColor, getUnlockCost } from './types.js';
+import {
+  MAX_POKEMON_LEVEL,
+  STARTER_IDS,
+  applyPokemonExp,
+  bindImageFallback,
+  getEffectivePokemonStats,
+  getExpForNextLevel,
+  getHeroKit,
+  getMegaEvolutionsFor,
+  getMegaRequirement,
+  getPokemonRarity,
+  getTypeColor,
+  getUnlockCost,
+  isMegaPokemon,
+} from './types.js';
 
 const $ = (sel) => document.querySelector(sel);
 
 const STORAGE_POINTS_KEY = 'pokestrike_points_v1';
 const STORAGE_UNLOCKED_KEY = 'pokestrike_unlocked_v1';
+const STORAGE_FAVS_KEY = 'pokestrike_favorites_v1';
+const STORAGE_PROGRESS_KEY = 'pokestrike_poke_progress_v1';
 const STORAGE_NAME_KEY = 'pokestrike_player_name_v1';
 
 const dom = {
@@ -27,8 +43,17 @@ const dom = {
   saveStatus: $('#save-status'),
   btnSaveIO: $('#btn-save-io'),
   unlockedCount: $('#unlocked-count'),
+  favCount: $('#fav-count'),
+  allCount: $('#all-count'),
   pokedexSearch: $('#pokedex-search'),
+  rarityFilter: $('#rarity-filter'),
+  pokedexSort: $('#pokedex-sort'),
+  btnSortDir: $('#btn-sort-dir'),
   btnRandomUnlock: $('#btn-random-unlock'),
+  pokemonDetailModal: $('#pokemon-detail-modal'),
+  detailContent: $('#detail-content'),
+  btnDetailClose: $('#btn-detail-close'),
+  resultExpCard: $('#result-exp-card'),
   startBtn: $('#start-btn'),
   hud: $('#hud'),
   hudHeroImg: $('#hud-hero-img'),
@@ -201,10 +226,50 @@ let lastPartySignature = '';
 // Persistent progression state
 let pokePoints = 0;
 let unlockedIds = new Set(STARTER_IDS);
+let favoriteIds = new Set();
+let pokemonProgress = {}; // { [pokemonId]: { level, exp } }
 let activeFilter = 'unlocked';
+let rarityFilter = 'all';
+let sortBy = 'id';
+let sortDir = 'asc';
 let searchQuery = '';
 let currentPage = 1;
-let pageSize = 5;
+let pageSize = window.matchMedia && window.matchMedia('(max-width: 640px)').matches ? 12 : 5;
+let detailOpenPokeId = null;
+
+function isCompactMobile() {
+  return Boolean(window.matchMedia && window.matchMedia('(max-width: 640px)').matches);
+}
+
+function getPokeProgress(id) {
+  const rec = pokemonProgress[id];
+  if (!rec) return { level: 1, exp: 0 };
+  return {
+    level: Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(rec.level || 1))),
+    exp: Math.max(0, Math.floor(rec.exp || 0)),
+  };
+}
+
+function setPokeProgress(id, level, exp) {
+  const lv = Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(level || 1)));
+  const xp = lv >= MAX_POKEMON_LEVEL ? 0 : Math.max(0, Math.floor(exp || 0));
+  pokemonProgress[id] = { level: lv, exp: xp };
+}
+
+function toggleFavorite(id) {
+  if (favoriteIds.has(id)) {
+    favoriteIds.delete(id);
+  } else {
+    favoriteIds.add(id);
+  }
+  saveProgress(true);
+  syncProgressUI();
+  renderHeroCards();
+  if (detailOpenPokeId === id) {
+    const p = pokemonMap.get(id);
+    if (p) openPokemonDetailModal(p);
+  }
+}
 
 // Reliable multi-layer persistence: localStorage + singleton IndexedDB + debounced flush on close
 const IDB_NAME = 'PokeStrikeSaveDB';
@@ -268,6 +333,21 @@ function loadProgressSync() {
         if (Number.isInteger(id)) unlockedIds.add(id);
       }
     }
+    const savedFavs = JSON.parse(localStorage.getItem(STORAGE_FAVS_KEY) || '[]');
+    if (Array.isArray(savedFavs)) {
+      for (const id of savedFavs) {
+        if (Number.isInteger(id)) favoriteIds.add(id);
+      }
+    }
+    const savedProg = JSON.parse(localStorage.getItem(STORAGE_PROGRESS_KEY) || '{}');
+    if (savedProg && typeof savedProg === 'object') {
+      for (const [k, v] of Object.entries(savedProg)) {
+        const id = Number(k);
+        if (Number.isInteger(id) && v && typeof v === 'object') {
+          setPokeProgress(id, v.level, v.exp);
+        }
+      }
+    }
   } catch {
     // Ignore storage restriction in private/sandboxed browsing
   }
@@ -290,6 +370,27 @@ async function hydrateProgressFromIDB() {
       }
     }
   }
+  if (Array.isArray(rec.favorites)) {
+    for (const id of rec.favorites) {
+      if (Number.isInteger(id) && !favoriteIds.has(id)) {
+        favoriteIds.add(id);
+        changed = true;
+      }
+    }
+  }
+  if (rec.progress && typeof rec.progress === 'object') {
+    for (const [k, v] of Object.entries(rec.progress)) {
+      const id = Number(k);
+      if (!Number.isInteger(id) || !v) continue;
+      const cur = getPokeProgress(id);
+      const incLv = Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(v.level || 1)));
+      const incXp = Math.max(0, Math.floor(v.exp || 0));
+      if (incLv > cur.level || (incLv === cur.level && incXp > cur.exp)) {
+        setPokeProgress(id, incLv, incXp);
+        changed = true;
+      }
+    }
+  }
   if (changed) {
     saveProgress();
     syncProgressUI();
@@ -300,10 +401,18 @@ async function hydrateProgressFromIDB() {
 function saveProgressNow() {
   clearTimeout(saveDebounceTimer);
   saveDebounceTimer = null;
-  const payload = { points: pokePoints, unlocked: Array.from(unlockedIds), updatedAt: Date.now() };
+  const payload = {
+    points: pokePoints,
+    unlocked: Array.from(unlockedIds),
+    favorites: Array.from(favoriteIds),
+    progress: pokemonProgress,
+    updatedAt: Date.now(),
+  };
   try {
     localStorage.setItem(STORAGE_POINTS_KEY, String(pokePoints));
     localStorage.setItem(STORAGE_UNLOCKED_KEY, JSON.stringify(payload.unlocked));
+    localStorage.setItem(STORAGE_FAVS_KEY, JSON.stringify(payload.favorites));
+    localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(payload.progress));
   } catch {
     // Safe fallback
   }
@@ -332,7 +441,9 @@ function addPokePoints(delta) {
 function syncProgressUI() {
   dom.pointsBalance.textContent = pokePoints.toLocaleString();
   dom.unlockedCount.textContent = String(unlockedIds.size);
-  const lockedAvailable = allPokemon.some((p) => !unlockedIds.has(p.id));
+  if (dom.favCount) dom.favCount.textContent = String(favoriteIds.size);
+  if (dom.allCount && allPokemon.length > 0) dom.allCount.textContent = allPokemon.length.toLocaleString();
+  const lockedAvailable = allPokemon.some((p) => !unlockedIds.has(p.id) && !isMegaPokemon(p));
   dom.btnRandomUnlock.disabled = pokePoints < 500 || !lockedAvailable;
   if (engine) {
     engine.setUnlockedHeroIds(Array.from(unlockedIds));
@@ -340,7 +451,21 @@ function syncProgressUI() {
 }
 
 function unlockPokemon(poke, cost) {
-  if (unlockedIds.has(poke.id) || pokePoints < cost) return false;
+  if (!poke || unlockedIds.has(poke.id)) return false;
+  if (isMegaPokemon(poke)) {
+    const req = getMegaRequirement(poke, pokemonMap, getPokeProgress, unlockedIds);
+    if (!req || !req.canEvolve) return false;
+    unlockedIds.add(poke.id);
+    selectedHeroId = poke.id;
+    saveProgress(true);
+    sound.unlock();
+    sound.playGiftFanfare?.() || sound.playWaveClear();
+    sound.playCry(poke.assets.cry, 0.5);
+    syncProgressUI();
+    renderHeroCards();
+    return true;
+  }
+  if (pokePoints < cost) return false;
   pokePoints -= cost;
   unlockedIds.add(poke.id);
   selectedHeroId = poke.id;
@@ -362,20 +487,271 @@ function createTypePills(types) {
     .join('');
 }
 
+function createRarityBadge(poke) {
+  const r = getPokemonRarity(poke);
+  return `<span class="rarity-badge rarity-${r.key}" style="color:${r.color};background:${r.bg};border-color:${r.color}">${r.key === 'mega' ? '✨ ' : ''}${r.label.toUpperCase()}</span>`;
+}
+
 function getFilteredPokemon() {
   const q = searchQuery.trim().toLowerCase();
-  return allPokemon.filter((p) => {
+  const filtered = allPokemon.filter((p) => {
     const isUnlocked = unlockedIds.has(p.id);
+    const isFav = favoriteIds.has(p.id);
+    const rarity = getPokemonRarity(p).key;
     if (activeFilter === 'unlocked' && !isUnlocked) return false;
     if (activeFilter === 'locked' && isUnlocked) return false;
+    if (activeFilter === 'favorites' && !isFav) return false;
+    if (activeFilter === 'mega' && !p.isMega && rarity !== 'mega') return false;
+    if (rarityFilter !== 'all' && rarity !== rarityFilter) return false;
     if (!q) return true;
     const idStr = String(p.id);
     return (
       p.name.toLowerCase().includes(q) ||
       idStr === q.replace(/^#/, '') ||
+      rarity.includes(q) ||
       p.types.some((t) => t.includes(q))
     );
   });
+
+  const dir = sortDir === 'desc' ? -1 : 1;
+  filtered.sort((a, b) => {
+    let cmp = 0;
+    if (sortBy === 'rarity') {
+      cmp = getPokemonRarity(a).rank - getPokemonRarity(b).rank;
+    } else if (sortBy === 'level') {
+      const pa = getPokeProgress(a.id);
+      const pb = getPokeProgress(b.id);
+      cmp = pa.level - pb.level || pa.exp - pb.exp;
+    } else if (sortBy === 'attack') {
+      const sa = getEffectivePokemonStats(a, getPokeProgress(a.id).level);
+      const sb = getEffectivePokemonStats(b, getPokeProgress(b.id).level);
+      cmp = sa.power - sb.power;
+    } else if (sortBy === 'hp') {
+      const sa = getEffectivePokemonStats(a, getPokeProgress(a.id).level);
+      const sb = getEffectivePokemonStats(b, getPokeProgress(b.id).level);
+      cmp = sa.maxHp - sb.maxHp;
+    } else if (sortBy === 'speed') {
+      const sa = getEffectivePokemonStats(a, getPokeProgress(a.id).level);
+      const sb = getEffectivePokemonStats(b, getPokeProgress(b.id).level);
+      cmp = sa.speed - sb.speed;
+    } else if (sortBy === 'bst') {
+      cmp = (a.bst || 0) - (b.bst || 0);
+    } else if (sortBy === 'name') {
+      cmp = a.name.localeCompare(b.name);
+    } else if (sortBy === 'favorite') {
+      const fa = favoriteIds.has(a.id) ? 1 : 0;
+      const fb = favoriteIds.has(b.id) ? 1 : 0;
+      cmp = fa - fb;
+    } else {
+      cmp = a.id - b.id;
+    }
+    if (cmp !== 0) return cmp * dir;
+    return a.id - b.id;
+  });
+
+  return filtered;
+}
+
+function closePokemonDetailModal() {
+  detailOpenPokeId = null;
+  dom.pokemonDetailModal?.classList.add('hidden');
+}
+
+function openPokemonDetailModal(poke) {
+  if (!poke || !dom.pokemonDetailModal || !dom.detailContent) return;
+  detailOpenPokeId = poke.id;
+  const kit = getHeroKit(poke);
+  const col = getTypeColor(kit.attackType);
+  const rarity = getPokemonRarity(poke);
+  const isUnlocked = unlockedIds.has(poke.id);
+  const isFav = favoriteIds.has(poke.id);
+  const isMega = isMegaPokemon(poke);
+  const megaReq = isMega ? getMegaRequirement(poke, pokemonMap, getPokeProgress, unlockedIds) : null;
+  const megaForms = !isMega ? getMegaEvolutionsFor(poke.id, allPokemon) : [];
+  const cost = getUnlockCost(poke);
+  const prog = getPokeProgress(poke.id);
+  const eff = getEffectivePokemonStats(poke, prog.level);
+  const nextExp = getExpForNextLevel(prog.level);
+  const expPct = prog.level >= MAX_POKEMON_LEVEL ? 100 : Math.min(100, Math.round((prog.exp / Math.max(1, nextExp)) * 100));
+
+  const maxHpRef = 220;
+  const maxStatRef = 190;
+  const hpPct = Math.min(100, Math.round((eff.maxHp / maxHpRef) * 100));
+  const atkPct = Math.min(100, Math.round((eff.power / maxStatRef) * 100));
+  const defPct = Math.min(100, Math.round((eff.defense / maxStatRef) * 100));
+  const spdPct = Math.min(100, Math.round((eff.speed / maxStatRef) * 100));
+  const hpBonusPct = Math.round((eff.hpMult - 1) * 100);
+  const dmgBonusPct = Math.round((eff.dmgMult - 1) * 100);
+
+  dom.detailContent.innerHTML = `
+    <div class="detail-top-row">
+      <div class="detail-meta-left">
+        <span class="dex-num">#${String(poke.id).padStart(3, '0')}</span>
+        ${createRarityBadge(poke)}
+        <span class="level-pill">LV ${prog.level}${prog.level >= MAX_POKEMON_LEVEL ? ' MAX' : ''}</span>
+      </div>
+      <button type="button" class="detail-fav-btn${isFav ? ' active' : ''}" id="btn-detail-fav" title="Toggle Favourite">
+        ${isFav ? '♥ Favourited' : '♡ Favourite'}
+      </button>
+    </div>
+
+    <div class="detail-hero-row" style="--accent:${col.main}">
+      <div class="detail-art-box">
+        <img alt="${poke.name}" class="detail-art" />
+        ${isUnlocked ? '' : '<span class="lock-badge">🔒 LOCKED</span>'}
+      </div>
+      <div class="detail-identity">
+        <h2 id="detail-poke-name">${poke.name}</h2>
+        <div class="hero-role" style="color:${col.main}">${kit.title}</div>
+        <div class="type-row">${createTypePills(poke.types)}</div>
+        <div class="detail-exp-block">
+          <div class="detail-exp-top">
+            <span>EXP · LV ${prog.level}/${MAX_POKEMON_LEVEL}</span>
+            <span>${prog.level >= MAX_POKEMON_LEVEL ? 'MAX LEVEL' : `${prog.exp.toLocaleString()} / ${nextExp.toLocaleString()}`}</span>
+          </div>
+          <div class="detail-exp-bar"><div style="width:${expPct}%"></div></div>
+          <div class="detail-bonus-note">Level Bonus: +${hpBonusPct}% HP · +${dmgBonusPct}% ATK</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-stats-grid">
+      <div class="stat-row"><span>HP</span><div class="bar"><div style="width:${hpPct}%;background:#22c55e"></div></div><strong>${eff.maxHp}</strong></div>
+      <div class="stat-row"><span>ATK</span><div class="bar"><div style="width:${atkPct}%;background:${col.main}"></div></div><strong>${eff.power}</strong></div>
+      <div class="stat-row"><span>DEF</span><div class="bar"><div style="width:${defPct}%;background:#a855f7"></div></div><strong>${eff.defense}</strong></div>
+      <div class="stat-row"><span>SPD</span><div class="bar"><div style="width:${spdPct}%;background:#38bdf8"></div></div><strong>${eff.speed}</strong></div>
+      <div class="detail-bst-row"><span>Base Stat Total (BST)</span><strong>${eff.bst}</strong></div>
+    </div>
+
+    <div class="detail-kit-box">
+      <div class="hero-weapon">
+        <strong>${kit.weaponName}</strong>
+        <span>${kit.weaponDesc}</span>
+      </div>
+      <div class="hero-skill" style="--skill-accent:${col.main}">
+        <span class="skill-tag">${kit.ultIcon || '★'} SPECIAL: ${kit.ultName}</span>
+        <span>${kit.ultDesc}</span>
+      </div>
+    </div>
+
+    ${
+      megaForms.length > 0
+        ? `
+          <div class="detail-mega-box">
+            <div class="detail-mega-head">
+              <span>✨ MEGA EVOLUTION</span>
+              <span class="mega-gate-pill${isUnlocked && prog.level >= MAX_POKEMON_LEVEL ? ' ready' : ''}">
+                ${isUnlocked && prog.level >= MAX_POKEMON_LEVEL ? 'LV 100 READY!' : `Requires LV 100 (${prog.level}/100)`}
+              </span>
+            </div>
+            <div class="detail-mega-list">
+              ${megaForms
+                .map((mf) => {
+                  const mfUnlocked = unlockedIds.has(mf.id);
+                  const canEv = isUnlocked && prog.level >= MAX_POKEMON_LEVEL;
+                  return `
+                    <div class="detail-mega-item">
+                      <img alt="${mf.name}" class="mega-mini-art" data-mega-id="${mf.id}" />
+                      <div class="mega-mini-info">
+                        <strong>${mf.name}</strong>
+                        <span>BST ${mf.bst}</span>
+                      </div>
+                      ${
+                        mfUnlocked
+                          ? `<button type="button" class="secondary-btn mega-mini-btn" data-select-mega="${mf.id}">SELECT</button>`
+                          : `<button type="button" class="mega-evolve-btn mega-mini-btn" data-evolve-mega="${mf.id}" ${canEv ? '' : 'disabled'}>${canEv ? '✨ EVOLVE' : '🔒 LV 100'}</button>`
+                      }
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+        `
+        : ''
+    }
+
+    <div class="detail-actions">
+      ${
+        isUnlocked
+          ? `
+            <button type="button" class="secondary-btn" id="btn-detail-select">${selectedHeroId === poke.id ? '✓ SELECTED' : 'SELECT'}</button>
+            <button type="button" class="primary-btn" id="btn-detail-play">PLAY NOW</button>
+          `
+          : isMega && megaReq
+            ? `
+              <button type="button" class="mega-evolve-btn detail-unlock-btn" id="btn-detail-unlock" ${megaReq.canEvolve ? '' : 'disabled'}>
+                ${
+                  megaReq.canEvolve
+                    ? `✨ EVOLVE FROM ${megaReq.baseName.toUpperCase()} (LV 100)`
+                    : `🔒 REQUIRES ${megaReq.baseName.toUpperCase()} LV 100 (${megaReq.baseUnlocked ? `LV ${megaReq.baseLevel}/100` : 'LOCKED'})`
+                }
+              </button>
+            `
+            : `
+              <button type="button" class="unlock-card-btn detail-unlock-btn" id="btn-detail-unlock" ${pokePoints < cost ? 'disabled' : ''}>
+                UNLOCK ${rarity.label.toUpperCase()} · ⭐ ${cost.toLocaleString()} PTS
+              </button>
+            `
+      }
+    </div>
+  `;
+
+  const imgEl = dom.detailContent.querySelector('.detail-art');
+  if (imgEl) bindImageFallback(imgEl, poke);
+
+  dom.detailContent.querySelectorAll('.mega-mini-art').forEach((mImg) => {
+    const mf = pokemonMap.get(Number(mImg.dataset.megaId));
+    if (mf) bindImageFallback(mImg, mf);
+  });
+
+  dom.detailContent.querySelectorAll('[data-evolve-mega]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mf = pokemonMap.get(Number(btn.dataset.evolveMega));
+      if (mf && unlockPokemon(mf, 0)) {
+        openPokemonDetailModal(mf);
+      }
+    });
+  });
+
+  dom.detailContent.querySelectorAll('[data-select-mega]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mf = pokemonMap.get(Number(btn.dataset.selectMega));
+      if (mf && unlockedIds.has(mf.id)) {
+        selectedHeroId = mf.id;
+        sound.unlock();
+        sound.playCry(mf.assets.cry, 0.4);
+        renderHeroCards();
+        openPokemonDetailModal(mf);
+      }
+    });
+  });
+
+  dom.detailContent.querySelector('#btn-detail-fav')?.addEventListener('click', () => {
+    toggleFavorite(poke.id);
+  });
+
+  dom.detailContent.querySelector('#btn-detail-select')?.addEventListener('click', () => {
+    selectedHeroId = poke.id;
+    sound.unlock();
+    sound.playCry(poke.assets.cry, 0.35);
+    renderHeroCards();
+    closePokemonDetailModal();
+  });
+
+  dom.detailContent.querySelector('#btn-detail-play')?.addEventListener('click', () => {
+    selectedHeroId = poke.id;
+    closePokemonDetailModal();
+    startGame();
+  });
+
+  dom.detailContent.querySelector('#btn-detail-unlock')?.addEventListener('click', () => {
+    if (unlockPokemon(poke, cost)) {
+      openPokemonDetailModal(poke);
+    }
+  });
+
+  dom.pokemonDetailModal.classList.remove('hidden');
 }
 
 function renderPagination(totalItems, totalPages, startIdx, endIdx) {
@@ -443,25 +819,38 @@ function renderHeroCards() {
     const kit = getHeroKit(poke);
     const col = getTypeColor(kit.attackType);
     const isUnlocked = unlockedIds.has(poke.id);
+    const isFav = favoriteIds.has(poke.id);
+    const isMega = isMegaPokemon(poke);
+    const megaReq = isMega ? getMegaRequirement(poke, pokemonMap, getPokeProgress, unlockedIds) : null;
     const cost = getUnlockCost(poke);
+    const prog = getPokeProgress(poke.id);
+    const eff = getEffectivePokemonStats(poke, prog.level);
 
     const card = document.createElement('div');
-    card.className = `hero-card${isUnlocked && poke.id === selectedHeroId ? ' selected' : ''}${isUnlocked ? '' : ' locked'}`;
+    card.className = `hero-card${isUnlocked && poke.id === selectedHeroId ? ' selected' : ''}${isUnlocked ? '' : ' locked'}${poke.isMega ? ' is-mega' : ''}`;
     card.style.setProperty('--accent', col.main);
     card.dataset.id = String(poke.id);
 
-    const maxStat = 145;
-    const atkPct = Math.min(100, Math.round((Math.max(poke.stats.attack, poke.stats.spAttack) / maxStat) * 100));
-    const spdPct = Math.min(100, Math.round((poke.stats.speed / maxStat) * 100));
-    const hpPct = Math.min(100, Math.round((kit.maxHp / 180) * 100));
+    const maxStat = 165;
+    const atkPct = Math.min(100, Math.round((eff.power / maxStat) * 100));
+    const spdPct = Math.min(100, Math.round((eff.speed / maxStat) * 100));
+    const hpPct = Math.min(100, Math.round((eff.maxHp / 200) * 100));
 
     card.innerHTML = `
       <div class="hero-card-top">
         <span class="dex-num">#${String(poke.id).padStart(3, '0')}</span>
+        <div class="card-top-right">
+          <span class="level-pill">LV ${prog.level}</span>
+          <button type="button" class="fav-btn${isFav ? ' active' : ''}" title="${isFav ? 'Remove Favourite' : 'Add Favourite'}" aria-label="Toggle favourite">${isFav ? '♥' : '♡'}</button>
+        </div>
+      </div>
+      <div class="hero-rarity-row">
+        ${createRarityBadge(poke)}
         <div class="type-row">${createTypePills(poke.types)}</div>
       </div>
       <div class="hero-art-wrap">
         <img alt="${poke.name}" loading="lazy" class="hero-art" />
+        ${isFav ? '<span class="mobile-fav-dot" aria-hidden="true">♥</span>' : ''}
         ${isUnlocked ? '' : '<span class="lock-badge">🔒 LOCKED</span>'}
       </div>
       <div class="hero-name">${poke.name}</div>
@@ -476,35 +865,59 @@ function renderHeroCards() {
       </div>
       <div class="hero-stats">
         <div class="stat-row"><span>HP</span><div class="bar"><div style="width:${hpPct}%;background:#22c55e"></div></div></div>
-        <div class="stat-row"><span>PWR</span><div class="bar"><div style="width:${atkPct}%;background:${col.main}"></div></div></div>
+        <div class="stat-row"><span>ATK</span><div class="bar"><div style="width:${atkPct}%;background:${col.main}"></div></div></div>
         <div class="stat-row"><span>SPD</span><div class="bar"><div style="width:${spdPct}%;background:#38bdf8"></div></div></div>
       </div>
-      ${
-        isUnlocked
-          ? ''
-          : `<button type="button" class="unlock-card-btn" ${pokePoints < cost ? 'disabled' : ''}>UNLOCK · ⭐ ${cost} PTS</button>`
-      }
+      <div class="card-footer-actions">
+        ${
+          isUnlocked
+            ? `<button type="button" class="detail-card-btn">Details</button>`
+            : isMega && megaReq
+              ? `<button type="button" class="mega-evolve-btn unlock-card-btn" ${megaReq.canEvolve ? '' : 'disabled'}>${megaReq.canEvolve ? '✨ EVOLVE MEGA' : `🔒 ${megaReq.baseName} LV ${megaReq.baseLevel}/100`}</button>`
+              : `<button type="button" class="unlock-card-btn" ${pokePoints < cost ? 'disabled' : ''}>UNLOCK · ⭐ ${cost}</button>`
+        }
+      </div>
     `;
 
     const artImg = card.querySelector('.hero-art');
     if (artImg) bindImageFallback(artImg, poke);
 
-    if (isUnlocked) {
-      card.addEventListener('click', () => {
+    card.querySelector('.fav-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleFavorite(poke.id);
+    });
+
+    card.querySelector('.detail-card-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sound.unlock();
+      sound.playCry(poke.assets.cry, 0.3);
+      openPokemonDetailModal(poke);
+    });
+
+    card.addEventListener('click', () => {
+      if (isCompactMobile()) {
+        sound.unlock();
+        sound.playCry(poke.assets.cry, 0.3);
+        openPokemonDetailModal(poke);
+        return;
+      }
+      if (isUnlocked) {
         selectedHeroId = poke.id;
         sound.unlock();
         sound.playCry(poke.assets.cry, 0.35);
         document.querySelectorAll('.hero-card').forEach((el) => {
           el.classList.toggle('selected', Number(el.dataset.id) === selectedHeroId);
         });
-      });
-    } else {
-      const unlockBtn = card.querySelector('.unlock-card-btn');
-      unlockBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        unlockPokemon(poke, cost);
-      });
-    }
+      } else {
+        openPokemonDetailModal(poke);
+      }
+    });
+
+    const unlockBtn = card.querySelector('.unlock-card-btn');
+    unlockBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      unlockPokemon(poke, cost);
+    });
 
     dom.heroGrid.appendChild(card);
   }
@@ -566,7 +979,8 @@ function renderPartyDock(party) {
 
 function updateHud(data) {
   if (data.heroName) {
-    dom.hudHeroName.textContent = data.heroName.toUpperCase();
+    const lvTag = data.heroLevel ? ` · LV ${data.heroLevel}` : '';
+    dom.hudHeroName.textContent = `${data.heroName.toUpperCase()}${lvTag}`;
   }
   if (data.heroId && dom.hudHeroImg.dataset.heroId !== String(data.heroId)) {
     dom.hudHeroImg.dataset.heroId = String(data.heroId);
@@ -710,6 +1124,30 @@ function openLearnSecondSkillModal(choices) {
 }
 
 function showResult(isVictory, summary) {
+  // Award post-game EXP to participating Pokémon (max Lv 100, escalating EXP curve)
+  const baseExp = Math.max(
+    15,
+    Math.round(
+      (summary.kills || 0) * 4 +
+      (summary.wave || 1) * 28 +
+      (summary.bossesDefeated || 0) * 65 +
+      (isVictory ? 250 : 0)
+    )
+  );
+  const heroId = summary.expHeroId || summary.hero?.id || selectedHeroId;
+  const expPoke = pokemonMap.get(heroId) || summary.hero;
+  const prevHeroProg = getPokeProgress(heroId);
+  const heroRes = applyPokemonExp(prevHeroProg.level, prevHeroProg.exp, baseExp);
+  setPokeProgress(heroId, heroRes.level, heroRes.exp);
+
+  const teammates = (summary.participatedHeroIds || []).filter((id) => id !== heroId);
+  const allyExp = Math.max(10, Math.round(baseExp * 0.5));
+  for (const tid of teammates) {
+    const p = getPokeProgress(tid);
+    const r = applyPokemonExp(p.level, p.exp, allyExp);
+    setPokeProgress(tid, r.level, r.exp);
+  }
+
   saveProgress(true);
   sound.setBgmMode('menu');
   hideBanner();
@@ -718,7 +1156,39 @@ function showResult(isVictory, summary) {
 
   const receiver = getReceiverName();
 
-  const ptsEarned = summary.pointsEarned ?? Math.max(1, Math.round((summary.score || 0) * 0.06));
+  // Render Post-Game EXP & Level-Up Progress Card
+  if (dom.resultExpCard && expPoke) {
+    const expPct = heroRes.isMax ? 100 : Math.min(100, Math.round((heroRes.exp / Math.max(1, heroRes.nextExp)) * 100));
+    const lvUpBadge = heroRes.levelsGained > 0
+      ? `<span class="levelup-badge">⬆ LEVEL UP! +${heroRes.levelsGained}</span>`
+      : (heroRes.isMax ? '<span class="levelup-badge max">★ MAX LV 100</span>' : '');
+    const teamLine = teammates.length > 0
+      ? `<div class="exp-team-note">+${allyExp.toLocaleString()} EXP shared with ${teammates.length} party teammate${teammates.length > 1 ? 's' : ''}</div>`
+      : '';
+    dom.resultExpCard.innerHTML = `
+      <div class="exp-card-head">
+        <div class="exp-hero-info">
+          <img alt="${expPoke.name}" class="exp-hero-thumb" />
+          <div>
+            <div class="exp-hero-name">${expPoke.name} ${createRarityBadge(expPoke)}</div>
+            <div class="exp-level-line">LV ${heroRes.prevLevel} → <strong>LV ${heroRes.level}</strong> ${lvUpBadge}</div>
+          </div>
+        </div>
+        <div class="exp-gain-pill">+${baseExp.toLocaleString()} EXP</div>
+      </div>
+      <div class="detail-exp-bar"><div style="width:${expPct}%"></div></div>
+      <div class="exp-card-foot">
+        <span>${heroRes.isMax ? 'MAX LEVEL REACHED (100)' : `${heroRes.exp.toLocaleString()} / ${heroRes.nextExp.toLocaleString()} EXP to LV ${heroRes.level + 1}`}</span>
+        <span>${expPct}%</span>
+      </div>
+      ${teamLine}
+    `;
+    const thumb = dom.resultExpCard.querySelector('.exp-hero-thumb');
+    if (thumb) bindImageFallback(thumb, expPoke);
+    dom.resultExpCard.classList.remove('hidden');
+  }
+
+  const ptsEarned = summary.pointsEarned ?? 0;
   dom.resultStats.innerHTML = `
     <div><span>SCORE</span><strong>${summary.score.toLocaleString()}</strong></div>
     <div><span>⭐ PTS EARNED</span><strong>+${ptsEarned.toLocaleString()}</strong></div>
@@ -851,7 +1321,7 @@ async function init() {
     pokemonMap.set(p.id, p);
   }
 
-  dom.rosterCount.textContent = `${data.count.toLocaleString()} Real Pokémon Loaded from PokéAPI`;
+  dom.rosterCount.textContent = `${data.count.toLocaleString()} Real Pokémon & Mega Evolutions Loaded`;
 
   engine = new PokeStrikeEngine(dom.canvas, pokemonMap, sound, {
     onHudUpdate: updateHud,
@@ -872,6 +1342,8 @@ async function init() {
       document.body.classList.toggle('touch-mode', !!enabled);
     },
   });
+  engine.setPokemonLevelGetter((id) => getPokeProgress(id).level);
+  if (dom.pageSizeSelect) dom.pageSizeSelect.value = String(pageSize);
 
   syncProgressUI();
   renderHeroCards();
@@ -919,7 +1391,12 @@ async function init() {
 
   // Manual Save Code Export / Import for cross-browser / cross-device backup
   dom.btnSaveIO.addEventListener('click', () => {
-    const code = btoa(JSON.stringify({ p: pokePoints, u: Array.from(unlockedIds) }));
+    const code = btoa(JSON.stringify({
+      p: pokePoints,
+      u: Array.from(unlockedIds),
+      f: Array.from(favoriteIds),
+      lv: pokemonProgress,
+    }));
     const input = window.prompt(
       'Your PokéStrike Save Code (copy to back up, or paste another Save Code below and click OK to restore):',
       code
@@ -935,7 +1412,18 @@ async function init() {
           if (Number.isInteger(id)) unlockedIds.add(id);
         }
       }
-      saveProgress();
+      if (Array.isArray(parsed.f)) {
+        for (const id of parsed.f) {
+          if (Number.isInteger(id)) favoriteIds.add(id);
+        }
+      }
+      if (parsed.lv && typeof parsed.lv === 'object') {
+        for (const [k, v] of Object.entries(parsed.lv)) {
+          const id = Number(k);
+          if (Number.isInteger(id) && v) setPokeProgress(id, v.level, v.exp);
+        }
+      }
+      saveProgress(true);
       syncProgressUI();
       renderHeroCards();
       window.alert(`Save restored! ⭐ ${pokePoints.toLocaleString()} PTS · ${unlockedIds.size} Pokémon unlocked.`);
@@ -944,7 +1432,13 @@ async function init() {
     }
   });
 
-  // Filter tabs, search & multi-page pagination for all 1,025 Pokémon
+  // Detail modal close handlers
+  dom.btnDetailClose?.addEventListener('click', closePokemonDetailModal);
+  dom.pokemonDetailModal?.addEventListener('click', (e) => {
+    if (e.target === dom.pokemonDetailModal) closePokemonDetailModal();
+  });
+
+  // Filter tabs, rarity filter, sorting, search & multi-page pagination
   document.querySelectorAll('.filter-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       activeFilter = tab.dataset.filter;
@@ -952,6 +1446,31 @@ async function init() {
       document.querySelectorAll('.filter-tab').forEach((t) => t.classList.toggle('active', t === tab));
       renderHeroCards();
     });
+  });
+
+  dom.rarityFilter?.addEventListener('change', (e) => {
+    rarityFilter = e.target.value || 'all';
+    if (rarityFilter !== 'all' && activeFilter === 'unlocked') {
+      activeFilter = 'all';
+      document.querySelectorAll('.filter-tab').forEach((t) => t.classList.toggle('active', t.dataset.filter === 'all'));
+    }
+    currentPage = 1;
+    renderHeroCards();
+  });
+
+  dom.pokedexSort?.addEventListener('change', (e) => {
+    sortBy = e.target.value || 'id';
+    sortDir = (sortBy === 'id' || sortBy === 'name') ? 'asc' : 'desc';
+    if (dom.btnSortDir) dom.btnSortDir.textContent = sortDir === 'asc' ? '↑' : '↓';
+    currentPage = 1;
+    renderHeroCards();
+  });
+
+  dom.btnSortDir?.addEventListener('click', () => {
+    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    dom.btnSortDir.textContent = sortDir === 'asc' ? '↑' : '↓';
+    currentPage = 1;
+    renderHeroCards();
   });
 
   dom.pokedexSearch.addEventListener('input', (e) => {
@@ -986,7 +1505,7 @@ async function init() {
   });
 
   dom.btnRandomUnlock.addEventListener('click', () => {
-    const locked = allPokemon.filter((p) => !unlockedIds.has(p.id));
+    const locked = allPokemon.filter((p) => !unlockedIds.has(p.id) && !isMegaPokemon(p));
     if (locked.length === 0 || pokePoints < 500) return;
     const pick = locked[Math.floor(Math.random() * locked.length)];
     unlockPokemon(pick, 500);
@@ -1050,6 +1569,14 @@ async function init() {
     getPoints: () => pokePoints,
     addPoints: (n) => addPokePoints(n),
     getUnlocked: () => Array.from(unlockedIds),
+    getFavorites: () => Array.from(favoriteIds),
+    getProgress: (id) => getPokeProgress(id),
+    setProgress: (id, level, exp = 0) => {
+      setPokeProgress(id, level, exp);
+      saveProgress(true);
+      syncProgressUI();
+      renderHeroCards();
+    },
     getReceiverName,
   };
 

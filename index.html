@@ -136,19 +136,47 @@
         </div>
 
         <p class="subtitle">
-          Choose any unlocked Pokémon across all <strong>1,025 National Pokédex</strong> species, earn <strong>PokePoints</strong> to unlock more, survive <strong>19 waves</strong>, and learn a <strong>Second Skill</strong> after Level 10!
+          Choose any unlocked Pokémon across <strong>1,234 Real Pokémon &amp; Mega Evolutions</strong>, level them up to <strong>Lv. 100</strong>, earn <strong>PokePoints</strong> to unlock rarer tiers, survive <strong>19 waves</strong>, and learn a <strong>Second Skill</strong> after Level 10!
         </p>
 
         <div class="pokedex-toolbar">
           <div class="points-chip">⭐ <strong id="points-balance">0</strong> PTS <span id="save-status" class="save-badge">✓ Saved</span></div>
           <div class="filter-tabs" role="tablist">
             <button type="button" class="filter-tab active" data-filter="unlocked">Unlocked (<span id="unlocked-count">5</span>)</button>
-            <button type="button" class="filter-tab" data-filter="all">All 1,025</button>
+            <button type="button" class="filter-tab" data-filter="favorites">♥ Favs (<span id="fav-count">0</span>)</button>
+            <button type="button" class="filter-tab" data-filter="mega">✨ Mega</button>
+            <button type="button" class="filter-tab" data-filter="all">All (<span id="all-count">1,234</span>)</button>
             <button type="button" class="filter-tab" data-filter="locked">Locked</button>
           </div>
-          <input id="pokedex-search" type="search" class="pokedex-search" placeholder="Search 1,025 Pokémon (e.g. Lucario, Rayquaza, #150)…" autocomplete="off" />
-          <button id="btn-random-unlock" type="button" class="unlock-random-btn">🎲 Random Unlock (500 PTS)</button>
-          <button id="btn-save-io" type="button" class="hud-btn" title="Export or Import Save Code">💾 Backup</button>
+          <div class="toolbar-controls">
+            <input id="pokedex-search" type="search" class="pokedex-search" placeholder="Search Pokémon, Mega, type, #ID…" autocomplete="off" />
+            <select id="rarity-filter" class="toolbar-select" aria-label="Filter by rarity">
+              <option value="all">All Rarities</option>
+              <option value="mega">✨ Mega</option>
+              <option value="mythical">Mythical</option>
+              <option value="legendary">Legendary</option>
+              <option value="epic">Epic</option>
+              <option value="rare">Rare</option>
+              <option value="uncommon">Uncommon</option>
+              <option value="common">Common</option>
+            </select>
+            <div class="sort-group">
+              <select id="pokedex-sort" class="toolbar-select" aria-label="Sort Pokémon">
+                <option value="id">Sort: Pokédex #</option>
+                <option value="rarity">Sort: Rarity</option>
+                <option value="level">Sort: Level</option>
+                <option value="attack">Sort: Attack</option>
+                <option value="hp">Sort: HP</option>
+                <option value="speed">Sort: Speed</option>
+                <option value="bst">Sort: Total Stats</option>
+                <option value="name">Sort: Name</option>
+                <option value="favorite">Sort: Favourites</option>
+              </select>
+              <button id="btn-sort-dir" type="button" class="sort-dir-btn" title="Toggle ascending / descending">↑</button>
+            </div>
+            <button id="btn-random-unlock" type="button" class="unlock-random-btn">🎲 Random (500)</button>
+            <button id="btn-save-io" type="button" class="hud-btn" title="Export or Import Save Code">💾 Backup</button>
+          </div>
         </div>
 
         <div id="hero-grid" class="hero-grid"></div>
@@ -169,6 +197,7 @@
             <select id="page-size-select" class="page-size-select" aria-label="Pokémon per page">
               <option value="5" selected>5 / page</option>
               <option value="10">10 / page</option>
+              <option value="12">12 / page</option>
               <option value="20">20 / page</option>
             </select>
           </div>
@@ -270,12 +299,21 @@
         </div>
 
         <p id="result-desc" class="subtitle"></p>
+        <div id="result-exp-card" class="result-exp-card hidden"></div>
         <div id="result-stats" class="result-stats"></div>
         <div class="modal-actions">
           <button id="btn-endless" type="button" class="primary-btn hidden">CONTINUE ENDLESS</button>
           <button id="btn-play-again" type="button" class="primary-btn">PLAY AGAIN</button>
           <button id="btn-back-menu" type="button" class="secondary-btn">STARTER SELECT</button>
         </div>
+      </div>
+    </section>
+
+    <!-- Pokémon Detail Modal (Mobile tap & Desktop inspect) -->
+    <section id="pokemon-detail-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="detail-poke-name">
+      <div class="modal-panel compact-modal detail-modal-panel">
+        <button id="btn-detail-close" type="button" class="detail-close-btn" aria-label="Close details">✕</button>
+        <div id="detail-content" class="detail-content"></div>
       </div>
     </section>
 

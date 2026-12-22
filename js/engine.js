@@ -8,8 +8,10 @@ import {
   UPGRADE_POOL,
   bindImageFallback,
   getHeroKit,
+  getLevelStatMultipliers,
   getTypeColor,
   getTypeEffectiveness,
+  isMegaPokemon,
 } from './types.js';
 
 const ENEMY_BEHAVIOR = {
@@ -128,6 +130,9 @@ export class PokeStrikeEngine {
     this.comboTimer = 0;
 
     this.unlockedHeroIds = [...STARTER_IDS];
+    this.getPokemonLevel = () => 1;
+    this.participatedHeroIds = new Set();
+    this.bossesDefeated = 0;
     this.secondSkill = null;
     this.secondSkillCharge = 0;
 
@@ -428,20 +433,99 @@ export class PokeStrikeEngine {
     this.settings.screenShake = !!enabled;
   }
 
+  setPokemonLevelGetter(fn) {
+    this.getPokemonLevel = typeof fn === 'function' ? fn : () => 1;
+  }
+
+  _getWaveEnemyLevel(wave = this.wave, isBoss = false, isSpecial = false) {
+    const base = Math.max(1, Math.round((wave - 1) * 3 + 2));
+    return base + (isBoss ? 6 : 0) + (isSpecial ? 3 : 0);
+  }
+
+  _getSkillChargeDamping(enemyLevel = this._getWaveEnemyLevel(this.wave)) {
+    // Higher enemy levels slow down skill charging so late-wave skills feel earned
+    return Math.max(0.20, 1 / (1 + Math.max(1, enemyLevel) * 0.045));
+  }
+
   _createPartyMember(heroId, initialUlt = 25) {
     const poke = this.pokemonMap.get(heroId) || this.pokemonMap.get(25);
     const kit = getHeroKit(poke);
+    const level = Math.max(1, Math.min(100, Math.floor(this.getPokemonLevel(poke.id) || 1)));
+    const lvMult = getLevelStatMultipliers(level);
     this._getImage(poke.id);
     const bonusHp = this.runMods ? this.runMods.bonusMaxHp : 0;
+    const maxHp = Math.round(kit.maxHp * lvMult.hpMult) + bonusHp;
+    if (this.participatedHeroIds) this.participatedHeroIds.add(poke.id);
     return {
       id: poke.id,
+      baseHeroId: poke.id,
+      isTempMega: false,
       poke,
       kit,
-      hp: kit.maxHp + bonusHp,
-      maxHp: kit.maxHp + bonusHp,
+      level,
+      lvMult,
+      hp: maxHp,
+      maxHp,
       ult: initialUlt,
       dashTimer: 0,
     };
+  }
+
+  _pickTempMegaDropId() {
+    if (this.wave < 10 || !this.player) return null;
+    const activeMember = this.party[this.activePartyIndex];
+    if (!activeMember || activeMember.isTempMega || isMegaPokemon(activeMember.poke)) return null;
+    if (this.pickups.some((pk) => pk.kind === 'mega_evolve')) return null;
+
+    const unlockedSet = new Set(this.unlockedHeroIds);
+    const baseId = activeMember.baseHeroId || activeMember.id;
+    const matchingLockedMegas = [];
+    const otherLockedMegas = [];
+    for (const p of this.pokemonMap.values()) {
+      if (!isMegaPokemon(p) || unlockedSet.has(p.id)) continue;
+      if (p.speciesId === baseId) matchingLockedMegas.push(p.id);
+      else otherLockedMegas.push(p.id);
+    }
+    if (matchingLockedMegas.length > 0) {
+      return matchingLockedMegas[Math.floor(Math.random() * matchingLockedMegas.length)];
+    }
+    if (otherLockedMegas.length > 0) {
+      return otherLockedMegas[Math.floor(Math.random() * otherLockedMegas.length)];
+    }
+    return null;
+  }
+
+  _applyTempMegaEvolution(megaId) {
+    const megaPoke = this.pokemonMap.get(megaId);
+    const member = this.party[this.activePartyIndex];
+    if (!megaPoke || !member || !this.player) return false;
+    this._saveActiveMemberFromPlayer();
+    const kit = getHeroKit(megaPoke);
+    const lvMult = member.lvMult || getLevelStatMultipliers(member.level || 1);
+    const bonusHp = this.runMods ? this.runMods.bonusMaxHp : 0;
+    const newMaxHp = Math.round(kit.maxHp * lvMult.hpMult) + bonusHp;
+    const hpRatio = member.hp / Math.max(1, member.maxHp);
+
+    member.id = megaPoke.id;
+    member.poke = megaPoke;
+    member.kit = kit;
+    member.isTempMega = true;
+    member.maxHp = Math.max(member.maxHp, newMaxHp);
+    member.hp = Math.min(member.maxHp, Math.max(Math.round(member.maxHp * hpRatio), Math.round(member.hp + member.maxHp * 0.35)));
+    this._getImage(megaPoke.id);
+    this._syncPlayerFromActiveMember(true);
+    this.player.invuln = Math.max(this.player.invuln, 1.5);
+    this.enemyProjectiles = [];
+
+    this.sound.playCry(megaPoke.assets.cry, 0.55);
+    this._addShake(10, 0.35);
+    this._addShockwave(this.player.x, this.player.y, 240, '#f472b6', 0.5, 6);
+    this._addShockwave(this.player.x, this.player.y, 170, '#38bdf8', 0.4, 4);
+    this._burstParticles(this.player.x, this.player.y, '#fbbf24', 36, 260);
+    this._addFloatingText(this.player.x, this.player.y - 46, `✨ ${megaPoke.name.toUpperCase()}! (RUN ONLY)`, '#fde047', 16);
+    this.callbacks.onBanner?.('✨ MEGA EVOLUTION!', `${megaPoke.name.toUpperCase()} — Temporary In-Game Power!`, '#f472b6');
+    this._syncHud();
+    return true;
   }
 
   _syncPlayerFromActiveMember(preservePos = true) {
@@ -454,8 +538,12 @@ export class PokeStrikeEngine {
 
     this.player = {
       id: member.id,
+      baseHeroId: member.baseHeroId || member.id,
+      isTempMega: !!member.isTempMega,
       poke: member.poke,
       kit: member.kit,
+      level: member.level || 1,
+      lvMult: member.lvMult || getLevelStatMultipliers(member.level || 1),
       x,
       y,
       vx: 0,
@@ -465,7 +553,7 @@ export class PokeStrikeEngine {
       hp: member.hp,
       maxHp: member.maxHp,
       armor: mods.armor,
-      moveSpeed: member.kit.moveSpeed * mods.speedMult,
+      moveSpeed: member.kit.moveSpeed * (member.lvMult?.speedMult || 1) * mods.speedMult,
       fireCooldown: 0,
       fireRateMult: mods.fireRateMult,
       damageBonus: mods.damageBonus,
@@ -511,6 +599,8 @@ export class PokeStrikeEngine {
       upgrades: [],
     };
 
+    this.participatedHeroIds = new Set();
+    this.bossesDefeated = 0;
     this.party = [this._createPartyMember(heroId, 25)];
     this.activePartyIndex = 0;
     this.faintedHeroIds = new Set();
@@ -784,17 +874,22 @@ export class PokeStrikeEngine {
     else if (edge === 2) { x = margin + Math.random() * (this.width - margin * 2); y = this.height + 30; }
     else { x = -30; y = margin + Math.random() * (this.height - margin * 2); }
 
-    const waveScale = 1 + (this.wave - 1) * 0.14;
+    // Wave-scaled HP, Attack, and Projectile Speed so every wave meaningfully ramps up
+    const hpScale = 1 + (this.wave - 1) * 0.22 + Math.pow(Math.max(0, this.wave - 5), 1.35) * 0.05;
+    const atkScale = 1 + (this.wave - 1) * 0.085;
+    const shotSpeedScale = 1 + Math.min(0.35, (this.wave - 1) * 0.018);
 
     if (entry.isBoss) {
       const b = entry.bossInfo;
+      const bossLevel = this._getWaveEnemyLevel(this.wave, true, false);
       const bossHp = this.wave > this.maxWaves
-        ? Math.round(b.hp * (1 + (this.wave - this.maxWaves) * 0.30))
+        ? Math.round(b.hp * (1 + (this.wave - this.maxWaves) * 0.34))
         : b.hp;
       const boss = {
         id: poke.id,
         poke,
         isBoss: true,
+        level: bossLevel,
         bossTitle: b.title,
         bossAccent: b.accent,
         ai: 'boss',
@@ -807,7 +902,9 @@ export class PokeStrikeEngine {
         maxHp: bossHp,
         speed: b.speed,
         score: b.score,
-        contactDmg: 22 + Math.floor(this.wave * 0.9),
+        contactDmg: Math.round((20 + this.wave * 1.1) * (this.wave > this.maxWaves ? 1.15 : 1)),
+        shotDmg: Math.round(14 * atkScale),
+        shotSpeedScale,
         facing: -1,
         hitFlash: 0,
         attackTimer: 1.2,
@@ -837,29 +934,61 @@ export class PokeStrikeEngine {
       radius: 26,
       score: Math.round(90 + (poke.bst || 400) * 0.18),
       fireRate: poke.stats.spAttack > poke.stats.attack ? 2.0 : 0,
-      contactDmg: Math.round(12 + poke.stats.attack * 0.05),
+      contactDmg: Math.round(11 + poke.stats.attack * 0.05),
     };
-    const hp = Math.round(cfg.hp * waveScale);
+
+    // Promote a wave-scaled fraction of enemies (Wave 2+) into Special Skill enemies (Multi-Shoot, Burst, Nova, Sniper)
+    let ai = cfg.ai;
+    let specialSkill = null;
+    const specialChance = this.wave >= 2 ? Math.min(0.48, 0.14 + (this.wave - 2) * 0.032) : 0;
+    if (Math.random() < specialChance) {
+      const specialPool = this.wave >= 6
+        ? ['multishot', 'multishot', 'burst', 'nova', 'sniper']
+        : (this.wave >= 4 ? ['multishot', 'multishot', 'burst', 'nova'] : ['multishot', 'burst']);
+      specialSkill = specialPool[Math.floor(Math.random() * specialPool.length)];
+      ai = specialSkill;
+    }
+
+    const isSpecial = !!specialSkill;
+    const enemyLevel = this._getWaveEnemyLevel(this.wave, false, isSpecial);
+    const eliteHpMult = isSpecial ? 1.28 : 1.0;
+    const hp = Math.round(cfg.hp * hpScale * eliteHpMult);
+    const contactDmg = Math.round(cfg.contactDmg * atkScale * (isSpecial ? 1.12 : 1.0));
+    const shotDmg = Math.round((10 + (isSpecial ? 2 : 0)) * atkScale);
+    const baseFireRate = isSpecial
+      ? (specialSkill === 'multishot' ? 2.45 : specialSkill === 'burst' ? 2.6 : specialSkill === 'nova' ? 3.2 : 3.0)
+      : cfg.fireRate;
+    const fireRate = baseFireRate > 0 ? Math.max(1.15, baseFireRate * (1 - Math.min(0.28, (this.wave - 1) * 0.015))) : 0;
+
     this.enemies.push({
       id: poke.id,
       poke,
       isBoss: false,
-      ai: cfg.ai,
+      isSpecial,
+      specialSkill,
+      level: enemyLevel,
+      ai,
       x,
       y,
       vx: 0,
       vy: 0,
-      radius: cfg.radius,
+      radius: isSpecial ? Math.round(cfg.radius * 1.1) : cfg.radius,
       hp,
       maxHp: hp,
-      speed: cfg.speed * (1 + (this.wave - 1) * 0.025),
-      score: cfg.score,
-      contactDmg: cfg.contactDmg,
+      speed: cfg.speed * (1 + Math.min(0.45, (this.wave - 1) * 0.024)),
+      score: Math.round(cfg.score * (isSpecial ? 1.35 : 1.0)),
+      contactDmg,
+      shotDmg,
+      shotSpeedScale,
       facing: 1,
       hitFlash: 0,
       paralyzeTimer: 0,
-      fireTimer: cfg.fireRate > 0 ? 0.8 + Math.random() * cfg.fireRate : 999,
-      fireRate: cfg.fireRate,
+      fireTimer: fireRate > 0 ? 0.9 + Math.random() * fireRate : 999,
+      fireRate,
+      burstLeft: 0,
+      burstTimer: 0,
+      burstAim: 0,
+      sniperAim: 0,
       specialTimer: 1.8 + Math.random() * 1.6,
       chargeTime: 0,
       chargeVx: 0,
@@ -1189,7 +1318,8 @@ export class PokeStrikeEngine {
   _calcBaseDamage() {
     const p = this.player;
     const statPower = Math.max(p.poke.stats.attack, p.poke.stats.spAttack);
-    const raw = (13 + statPower * 0.14) * p.kit.damageMult;
+    const lvMult = p.lvMult?.dmgMult || 1;
+    const raw = (13 + statPower * 0.14) * p.kit.damageMult * lvMult;
     return raw * (1 + p.damageBonus);
   }
 
@@ -1411,14 +1541,15 @@ export class PokeStrikeEngine {
       }
     }
 
-    // Gentle passive skill charge trickle during active combat when not currently casting
+    // Gentle passive skill charge trickle during active combat (scaled down by enemy level)
     this.skillChargeCd = Math.max(0, (this.skillChargeCd || 0) - dt);
     if (this.enemies.length > 0 && this.skillEffects.length === 0) {
+      const waveDamp = this._getSkillChargeDamping(this._getWaveEnemyLevel(this.wave));
       if (p.ult < 100) {
-        p.ult = Math.min(100, p.ult + 0.65 * p.ultChargeMult * dt);
+        p.ult = Math.min(100, p.ult + 0.42 * p.ultChargeMult * waveDamp * dt);
       }
       if (this.secondSkill && this.secondSkillCharge < 100) {
-        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 0.70 * p.ultChargeMult * dt);
+        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 0.45 * p.ultChargeMult * waveDamp * dt);
       }
     }
 
@@ -1446,6 +1577,9 @@ export class PokeStrikeEngine {
           score: this.score,
           pointsEarned: this.pointsEarned,
           kills: this.kills,
+          bossesDefeated: this.bossesDefeated,
+          participatedHeroIds: Array.from(this.participatedHeroIds),
+          expHeroId: this.party[this.activePartyIndex]?.baseHeroId || p.poke.id,
           wave: this.wave,
           hero: p.poke,
         });
@@ -1762,11 +1896,12 @@ export class PokeStrikeEngine {
     }
 
     if (this.player && !fromSkill && (this.skillChargeCd || 0) <= 0) {
-      // Throttled per-hit charge so multi-shot/pierce volleys can't insta-refill skills
-      this.skillChargeCd = 0.14;
-      this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 0.55 : 0.75) * this.player.ultChargeMult);
+      // Throttled per-hit charge scaled down by enemy level so higher-level enemies slow skill recharge
+      this.skillChargeCd = 0.18;
+      const hitDamp = this._getSkillChargeDamping(enemy.level || this._getWaveEnemyLevel(this.wave));
+      this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 0.40 : 0.50) * this.player.ultChargeMult * hitDamp);
       if (this.secondSkill) {
-        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + (enemy.isBoss ? 0.50 : 0.70) * this.player.ultChargeMult);
+        this.secondSkillCharge = Math.min(100, this.secondSkillCharge + (enemy.isBoss ? 0.36 : 0.46) * this.player.ultChargeMult * hitDamp);
       }
     }
 
@@ -1775,20 +1910,24 @@ export class PokeStrikeEngine {
       if (idx !== -1) this.enemies.splice(idx, 1);
 
       this.kills += 1;
+      if (enemy.isBoss) this.bossesDefeated += 1;
       this.combo += 1;
       this.comboTimer = 3.2;
       const comboBonus = Math.min(2.5, 1 + this.combo * 0.05);
       const earned = Math.round(enemy.score * comboBonus);
       this.score += earned;
-      // Long-term PokePoints progression (~15x slower than arcade score so unlocking 1,025 Pokémon is rewarding)
-      const pts = Math.max(1, Math.round(earned * 0.06));
+      // Reduced long-term PokePoints progression decoupled from combo inflation
+      const pts = enemy.isBoss
+        ? Math.max(15, Math.round(enemy.score * 0.012))
+        : Math.max(1, Math.round(enemy.score * 0.016));
       this.pointsEarned += pts;
       this.callbacks.onPointsEarned?.(pts);
 
       if (this.player && !fromSkill) {
-        this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 18 : 3.0) * this.player.ultChargeMult);
+        const killDamp = this._getSkillChargeDamping(enemy.level || this._getWaveEnemyLevel(this.wave));
+        this.player.ult = Math.min(100, this.player.ult + (enemy.isBoss ? 12 : 2.4) * this.player.ultChargeMult * killDamp);
         if (this.secondSkill) {
-          this.secondSkillCharge = Math.min(100, this.secondSkillCharge + (enemy.isBoss ? 15 : 2.5) * this.player.ultChargeMult);
+          this.secondSkillCharge = Math.min(100, this.secondSkillCharge + (enemy.isBoss ? 10 : 2.0) * this.player.ultChargeMult * killDamp);
         }
       }
 
@@ -1816,16 +1955,30 @@ export class PokeStrikeEngine {
           const pickId = avail[Math.floor(Math.random() * avail.length)];
           this._spawnPickup(enemy.x, enemy.y - 24, 'summon', pickId);
         }
+        // Wave 10+ Bosses also have a chance to drop a temporary in-game Mega Evolution Stone
+        if (this.wave >= 10 && Math.random() < 0.45) {
+          const megaId = this._pickTempMegaDropId();
+          if (megaId) this._spawnPickup(enemy.x, enemy.y - 44, 'mega_evolve', megaId);
+        }
       } else {
         this._addShake(3, 0.08);
-        // Small enemies never drop Summon Pokéballs — only HP, MP/Skill, and Rare Candy
-        const roll = Math.random();
-        if (roll < 0.13) {
-          this._spawnPickup(enemy.x, enemy.y, 'heal');
-        } else if (roll < 0.22) {
-          this._spawnPickup(enemy.x, enemy.y, 'ult');
-        } else if (roll < 0.28) {
-          this._spawnPickup(enemy.x, enemy.y, 'candy');
+        // Wave 10+ enemies have a chance to drop a temporary in-game Mega Evolution Stone (not saved as unlocked)
+        const megaChance = this.wave >= 10 ? (enemy.isSpecial ? 0.08 : 0.025) : 0;
+        if (megaChance > 0 && Math.random() < megaChance) {
+          const megaId = this._pickTempMegaDropId();
+          if (megaId) {
+            this._spawnPickup(enemy.x, enemy.y, 'mega_evolve', megaId);
+          }
+        } else {
+          // Small enemies never drop Summon Pokéballs — only HP, MP/Skill, and Rare Candy
+          const roll = Math.random();
+          if (roll < 0.13) {
+            this._spawnPickup(enemy.x, enemy.y, 'heal');
+          } else if (roll < 0.22) {
+            this._spawnPickup(enemy.x, enemy.y, 'ult');
+          } else if (roll < 0.28) {
+            this._spawnPickup(enemy.x, enemy.y, 'candy');
+          }
         }
       }
     }
@@ -1835,9 +1988,9 @@ export class PokeStrikeEngine {
     this.pickups.push({
       x,
       y,
-      kind, // heal | ult | candy | summon
+      kind, // heal | ult | candy | summon | mega_evolve
       summonId,
-      life: kind === 'summon' ? 16 : 11,
+      life: kind === 'summon' || kind === 'mega_evolve' ? 18 : 11,
       bob: Math.random() * Math.PI * 2,
     });
   }
@@ -2078,8 +2231,8 @@ export class PokeStrikeEngine {
       } else if (e.ai === 'rusher') {
         e.x += (dx / dist) * e.speed * moveDt;
         e.y += (dy / dist) * e.speed * moveDt;
-      } else if (e.ai === 'shooter') {
-        const desired = 240;
+      } else if (e.ai === 'shooter' || e.ai === 'multishot' || e.ai === 'burst' || e.ai === 'nova' || e.ai === 'sniper') {
+        const desired = e.ai === 'sniper' ? 310 : (e.ai === 'nova' ? 210 : 245);
         if (dist > desired + 30) {
           e.x += (dx / dist) * e.speed * moveDt;
           e.y += (dy / dist) * e.speed * moveDt;
@@ -2091,10 +2244,58 @@ export class PokeStrikeEngine {
           e.x += (-dy / dist) * e.speed * 0.55 * moveDt;
           e.y += (dx / dist) * e.speed * 0.55 * moveDt;
         }
-        e.fireTimer -= moveDt;
-        if (e.fireTimer <= 0) {
-          e.fireTimer = e.fireRate;
-          this._spawnEnemyShot(e.x, e.y, Math.atan2(dy, dx), 290, e.poke.types[0], 11);
+
+        const spdScale = e.shotSpeedScale || 1;
+        const dmg = e.shotDmg || 11;
+
+        if (e.ai === 'burst' && e.burstLeft > 0) {
+          e.burstTimer -= moveDt;
+          if (e.burstTimer <= 0) {
+            e.burstLeft -= 1;
+            e.burstTimer = 0.14;
+            const spreadJitter = (Math.random() - 0.5) * 0.08;
+            this._spawnEnemyShot(e.x, e.y, e.burstAim + spreadJitter, 315 * spdScale, e.poke.types[0], Math.max(8, Math.round(dmg * 0.85)));
+          }
+        } else if ((e.ai === 'sniper' || e.ai === 'nova') && e.telegraph > 0) {
+          e.telegraph -= moveDt;
+          if (e.telegraph <= 0) {
+            if (e.ai === 'sniper') {
+              this._spawnEnemyShot(e.x, e.y, e.sniperAim, 470 * spdScale, e.poke.types[0], Math.round(dmg * 1.25));
+              this._burstParticles(e.x, e.y, '#fbbf24', 6, 120);
+            } else {
+              const ringCount = this.wave >= 10 ? 8 : 6;
+              const baseAng = Math.atan2(dy, dx);
+              for (let k = 0; k < ringCount; k++) {
+                this._spawnEnemyShot(e.x, e.y, baseAng + (Math.PI * 2 * k) / ringCount, 250 * spdScale, e.poke.types[0], dmg);
+              }
+              this._addShockwave(e.x, e.y, 68, getTypeColor(e.poke.types[0]).main, 0.28, 3);
+            }
+          }
+        } else {
+          e.fireTimer -= moveDt;
+          if (e.fireTimer <= 0) {
+            e.fireTimer = e.fireRate;
+            const aim = Math.atan2(dy, dx);
+            if (e.ai === 'multishot') {
+              // Multi-shoot fan volley: 3-way (W2-9) -> 5-way (W10+)
+              const half = this.wave >= 10 ? 2 : 1;
+              const step = this.wave >= 10 ? 0.18 : 0.22;
+              for (let k = -half; k <= half; k++) {
+                this._spawnEnemyShot(e.x, e.y, aim + k * step, 275 * spdScale, e.poke.types[0], dmg);
+              }
+            } else if (e.ai === 'burst') {
+              e.burstAim = aim;
+              e.burstLeft = 3;
+              e.burstTimer = 0;
+            } else if (e.ai === 'sniper') {
+              e.sniperAim = aim;
+              e.telegraph = 0.55;
+            } else if (e.ai === 'nova') {
+              e.telegraph = 0.45;
+            } else {
+              this._spawnEnemyShot(e.x, e.y, aim, 285 * spdScale, e.poke.types[0], dmg);
+            }
+          }
         }
       } else if (e.ai === 'charger') {
         if (e.chargeTime > 0) {
@@ -2130,8 +2331,10 @@ export class PokeStrikeEngine {
           e.y = Math.max(40, Math.min(this.height - 40, p.y + Math.sin(ang) * r));
           this._burstParticles(e.x, e.y, getTypeColor(e.poke.types[0]).main, 12, 130);
           const aim = Math.atan2(p.y - e.y, p.x - e.x);
+          const tSpd = 270 * (e.shotSpeedScale || 1);
+          const tDmg = e.shotDmg || 11;
           for (let k = -1; k <= 1; k++) {
-            this._spawnEnemyShot(e.x, e.y, aim + k * 0.22, 275, e.poke.types[0], 11);
+            this._spawnEnemyShot(e.x, e.y, aim + k * 0.22, tSpd, e.poke.types[0], tDmg);
           }
         }
       }
@@ -2431,6 +2634,9 @@ export class PokeStrikeEngine {
         score: this.score,
         pointsEarned: this.pointsEarned,
         kills: this.kills,
+        bossesDefeated: this.bossesDefeated,
+        participatedHeroIds: Array.from(this.participatedHeroIds),
+        expHeroId: p.baseHeroId || p.poke.id,
         wave: this.wave,
         hero: p.poke,
       });
@@ -2463,17 +2669,19 @@ export class PokeStrikeEngine {
       if (d < 110) {
         pk.x += ((p.x - pk.x) / (d || 1)) * 240 * dt;
         pk.y += ((p.y - pk.y) / (d || 1)) * 240 * dt;
-      } else if (this.ally && pk.kind !== 'summon' && dAlly < 85) {
+      } else if (this.ally && pk.kind !== 'summon' && pk.kind !== 'mega_evolve' && dAlly < 85) {
         pk.x += ((this.ally.x - pk.x) / (dAlly || 1)) * 210 * dt;
         pk.y += ((this.ally.y - pk.y) / (dAlly || 1)) * 210 * dt;
       }
 
       const caughtByPlayer = d < p.radius + 16;
-      const caughtByAlly = this.ally && pk.kind !== 'summon' && dAlly < 34;
+      const caughtByAlly = this.ally && pk.kind !== 'summon' && pk.kind !== 'mega_evolve' && dAlly < 34;
 
       if (caughtByPlayer || caughtByAlly) {
         this.sound.playPickup();
-        if (pk.kind === 'summon' && pk.summonId) {
+        if (pk.kind === 'mega_evolve' && pk.summonId) {
+          this._applyTempMegaEvolution(pk.summonId);
+        } else if (pk.kind === 'summon' && pk.summonId) {
           const alreadyOwned = this.party.some((m) => m.id === pk.summonId);
           if (!alreadyOwned) {
             const wasFainted = this.faintedHeroIds.delete(pk.summonId);
@@ -2495,15 +2703,18 @@ export class PokeStrikeEngine {
           this._addFloatingText(p.x, p.y - 26, '+24 HP BERRY', '#22c55e', 14);
           this._extendAllyDuration(3.5);
         } else if (pk.kind === 'ult') {
-          p.ult = Math.min(100, p.ult + 14);
+          const mpGain = Math.max(5, Math.round(12 * this._getSkillChargeDamping(this._getWaveEnemyLevel(this.wave))));
+          p.ult = Math.min(100, p.ult + mpGain);
           if (this.secondSkill) {
-            this.secondSkillCharge = Math.min(100, this.secondSkillCharge + 14);
+            this.secondSkillCharge = Math.min(100, this.secondSkillCharge + mpGain);
           }
-          this._addFloatingText(p.x, p.y - 26, '+14% MP/SKILL', '#ec4899', 14);
+          this._addFloatingText(p.x, p.y - 26, `+${mpGain}% MP/SKILL`, '#ec4899', 14);
           this._extendAllyDuration(3.5);
         } else {
-          this.score += 150;
-          this.callbacks.onPointsEarned?.(150);
+          this.score += 120;
+          const candyPts = 8;
+          this.pointsEarned += candyPts;
+          this.callbacks.onPointsEarned?.(candyPts);
           p.boostTimer = 5.0;
           this._addFloatingText(p.x, p.y - 26, 'RARE CANDY! +FIRE RATE', '#38bdf8', 14);
           this._extendAllyDuration(3.5);
@@ -2563,6 +2774,7 @@ export class PokeStrikeEngine {
     this.callbacks.onHudUpdate?.({
       heroId: this.player.id,
       heroName: this.player.poke.name,
+      heroLevel: this.player.level || 1,
       heroArtwork: this.player.poke.assets.artwork,
       heroColor: getTypeColor(this.player.kit.attackType).main,
       hp: Math.ceil(this.player.hp),
@@ -3191,20 +3403,67 @@ export class PokeStrikeEngine {
       const col = getTypeColor(e.poke.types[0]);
       const size = e.isBoss ? 124 : e.radius * 2.35;
 
-      // Charger telegraph line
+      // Telegraph lines / charge rings (Charger, Sniper, Nova)
       if (e.telegraph > 0) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.75)';
-        ctx.setLineDash([6, 6]);
-        ctx.lineWidth = 3;
+        if (e.ai === 'sniper') {
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+          ctx.setLineDash([8, 4]);
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(e.x, e.y);
+          ctx.lineTo(e.x + Math.cos(e.sniperAim) * 520, e.y + Math.sin(e.sniperAim) * 520);
+          ctx.stroke();
+        } else if (e.ai === 'nova') {
+          ctx.strokeStyle = col.main;
+          ctx.lineWidth = 2.5;
+          ctx.globalAlpha = 0.75;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.radius + 14 + (0.45 - e.telegraph) * 28, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.75)';
+          ctx.setLineDash([6, 6]);
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(e.x, e.y);
+          ctx.lineTo(this.player.x, this.player.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Special enemy glowing ring indicator
+      if (e.isSpecial && !e.isBoss) {
+        const ringColor = e.specialSkill === 'multishot'
+          ? '#38bdf8'
+          : (e.specialSkill === 'burst' ? '#f97316' : (e.specialSkill === 'nova' ? '#c084fc' : '#fbbf24'));
+        ctx.save();
+        ctx.strokeStyle = ringColor;
+        ctx.lineWidth = 2.2;
+        ctx.globalAlpha = 0.65 + Math.sin(this.elapsed * 6) * 0.2;
         ctx.beginPath();
-        ctx.moveTo(e.x, e.y);
-        ctx.lineTo(this.player.x, this.player.y);
+        ctx.arc(e.x, e.y, e.radius + 6, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
       this._drawPokemonSprite(ctx, e.id, e.x, e.y, size, e.facing, e.hitFlash, col.glow, e.id);
+
+      // Special skill tag on elite/special enemies
+      if (e.isSpecial && !e.isBoss) {
+        const tag = e.specialSkill === 'multishot'
+          ? 'MULTI'
+          : (e.specialSkill === 'burst' ? 'BURST' : (e.specialSkill === 'nova' ? 'NOVA' : 'SNIPE'));
+        ctx.save();
+        ctx.font = '800 9px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(e.x - 24, e.y + e.radius + 2, 48, 13);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillText(`${tag} L${e.level}`, e.x, e.y + e.radius + 11.5);
+        ctx.restore();
+      }
 
       // Visual crackling sparks on paralyzed enemies
       if (e.paralyzeTimer > 0) {
@@ -3283,6 +3542,51 @@ export class PokeStrikeEngine {
   _drawPickups(ctx) {
     for (const pk of this.pickups) {
       const y = pk.y + Math.sin(pk.bob) * 4;
+      if (pk.kind === 'mega_evolve') {
+        const pulse = 1 + Math.sin(this.elapsed * 8) * 0.14;
+        ctx.save();
+        // Prismatic Mega Stone outer aura
+        const grad = ctx.createRadialGradient(pk.x, y, 2, pk.x, y, 20 * pulse);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.4, '#f472b6');
+        grad.addColorStop(0.75, '#a855f7');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(pk.x, y, 20 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rotating rainbow ring
+        ctx.strokeStyle = '#fde047';
+        ctx.shadowColor = '#f472b6';
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(pk.x, y, 14, this.elapsed * 3, this.elapsed * 3 + Math.PI * 1.35);
+        ctx.stroke();
+
+        // Mega Stone crystal core
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(pk.x, y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.arc(pk.x, y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(pk.x, y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '900 9px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('MEGA', pk.x, y + 23);
+        ctx.restore();
+        continue;
+      }
+
       if (pk.kind === 'summon') {
         const poke = this.pokemonMap.get(pk.summonId);
         const col = poke ? getTypeColor(poke.types[0]).main : '#fbbf24';

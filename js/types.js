@@ -60,12 +60,135 @@ export function getTypeColor(type) {
 
 export const STARTER_IDS = [25, 6, 9, 3, 94];
 
+export const MAX_POKEMON_LEVEL = 100;
+
+export const RARITY_META = {
+  common:    { key: 'common',    label: 'Common',    rank: 1, color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.18)', cost: 250 },
+  uncommon:  { key: 'uncommon',  label: 'Uncommon',  rank: 2, color: '#4ade80', bg: 'rgba(74, 222, 128, 0.18)',  cost: 400 },
+  rare:      { key: 'rare',      label: 'Rare',      rank: 3, color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.20)',  cost: 650 },
+  epic:      { key: 'epic',      label: 'Epic',      rank: 4, color: '#c084fc', bg: 'rgba(192, 132, 252, 0.20)', cost: 1000 },
+  legendary: { key: 'legendary', label: 'Legendary', rank: 5, color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.22)',  cost: 1500 },
+  mythical:  { key: 'mythical',  label: 'Mythical',  rank: 6, color: '#f472b6', bg: 'rgba(244, 114, 182, 0.22)', cost: 1800 },
+  mega:      { key: 'mega',      label: 'Mega',      rank: 7, color: '#fb7185', bg: 'rgba(251, 113, 133, 0.24)', cost: 2200 },
+};
+
+export const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythical', 'mega'];
+
+export function getPokemonRarity(poke) {
+  if (!poke) return RARITY_META.common;
+  if (poke.rarity && RARITY_META[poke.rarity]) return RARITY_META[poke.rarity];
+  if (poke.isMega) return RARITY_META.mega;
+  const bst = poke.bst || Object.values(poke.stats || {}).reduce((a, b) => a + b, 0);
+  if (bst >= 640) return RARITY_META.legendary;
+  if (bst >= 540) return RARITY_META.epic;
+  if (bst >= 470) return RARITY_META.rare;
+  if (bst >= 380) return RARITY_META.uncommon;
+  return RARITY_META.common;
+}
+
+export function getExpForNextLevel(level) {
+  const lv = Math.max(1, Math.floor(level || 1));
+  if (lv >= MAX_POKEMON_LEVEL) return 0;
+  const n = lv - 1;
+  return Math.round(80 + 35 * n + 4.5 * n * n);
+}
+
+export function applyPokemonExp(currentLevel, currentExp, gainedExp) {
+  let level = Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(currentLevel || 1)));
+  let exp = Math.max(0, Math.floor(currentExp || 0));
+  const prevLevel = level;
+  const gain = Math.max(0, Math.floor(gainedExp || 0));
+
+  if (level >= MAX_POKEMON_LEVEL) {
+    return { level: MAX_POKEMON_LEVEL, exp: 0, nextExp: 0, levelsGained: 0, prevLevel, gainedExp: gain, isMax: true };
+  }
+
+  exp += gain;
+  while (level < MAX_POKEMON_LEVEL) {
+    const needed = getExpForNextLevel(level);
+    if (exp >= needed) {
+      exp -= needed;
+      level += 1;
+    } else {
+      break;
+    }
+  }
+  if (level >= MAX_POKEMON_LEVEL) {
+    level = MAX_POKEMON_LEVEL;
+    exp = 0;
+  }
+
+  return {
+    level,
+    exp,
+    nextExp: getExpForNextLevel(level),
+    levelsGained: level - prevLevel,
+    prevLevel,
+    gainedExp: gain,
+    isMax: level >= MAX_POKEMON_LEVEL,
+  };
+}
+
+export function getLevelStatMultipliers(level = 1) {
+  const lv = Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(level || 1)));
+  const bonus = lv - 1;
+  return {
+    level: lv,
+    hpMult: 1 + bonus * 0.012,
+    dmgMult: 1 + bonus * 0.010,
+    speedMult: 1 + bonus * 0.002,
+  };
+}
+
+export function getEffectivePokemonStats(poke, level = 1) {
+  const kit = getHeroKit(poke);
+  const mults = getLevelStatMultipliers(level);
+  const s = poke?.stats || { hp: 70, attack: 75, defense: 70, spAttack: 75, spDefense: 70, speed: 75 };
+  const basePower = Math.max(s.attack, s.spAttack);
+  const baseDef = Math.round((s.defense + s.spDefense) / 2);
+  return {
+    level: mults.level,
+    maxHp: Math.round(kit.maxHp * mults.hpMult),
+    power: Math.round(basePower * mults.dmgMult),
+    attack: Math.round(s.attack * mults.dmgMult),
+    spAttack: Math.round(s.spAttack * mults.dmgMult),
+    defense: baseDef,
+    speed: Math.round(s.speed * mults.speedMult),
+    moveSpeed: Math.round(kit.moveSpeed * mults.speedMult),
+    bst: poke?.bst || (s.hp + s.attack + s.defense + s.spAttack + s.spDefense + s.speed),
+    ...mults,
+  };
+}
+
+export function isMegaPokemon(poke) {
+  return Boolean(poke && (poke.isMega || poke.rarity === 'mega'));
+}
+
+export function getMegaEvolutionsFor(baseId, allPokemon) {
+  if (!baseId || !Array.isArray(allPokemon)) return [];
+  return allPokemon.filter((p) => isMegaPokemon(p) && p.speciesId === baseId);
+}
+
+export function getMegaRequirement(poke, pokemonMap, getProgressFn, unlockedSet) {
+  if (!isMegaPokemon(poke)) return null;
+  const baseId = poke.speciesId;
+  const basePoke = pokemonMap?.get(baseId);
+  const baseUnlocked = unlockedSet ? unlockedSet.has(baseId) : false;
+  const prog = getProgressFn ? getProgressFn(baseId) : { level: 1, exp: 0 };
+  const baseLevel = Math.max(1, Math.min(MAX_POKEMON_LEVEL, Math.floor(prog?.level || 1)));
+  return {
+    baseId,
+    baseName: basePoke?.name || `#${baseId}`,
+    baseUnlocked,
+    baseLevel,
+    canEvolve: baseUnlocked && baseLevel >= MAX_POKEMON_LEVEL,
+  };
+}
+
 export function getUnlockCost(poke) {
   if (!poke || STARTER_IDS.includes(poke.id)) return 0;
-  const bst = poke.bst || Object.values(poke.stats || {}).reduce((a, b) => a + b, 0);
-  if (bst >= 550) return 1200;
-  if (bst >= 450) return 600;
-  return 300;
+  if (isMegaPokemon(poke)) return 0; // Mega Evolutions require Base Pokémon LV 100 instead of points
+  return getPokemonRarity(poke).cost;
 }
 
 export const HERO_KITS = {
@@ -304,6 +427,7 @@ export const SECOND_SKILL_POOL = [
 export function getPokemonImageUrls(poke) {
   if (!poke) return [];
   const id = poke.id;
+  const sid = poke.speciesId && poke.speciesId !== id ? poke.speciesId : null;
   const raw = [
     poke.assets?.artwork,
     `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${id}.png`,
@@ -312,6 +436,7 @@ export function getPokemonImageUrls(poke) {
     poke.assets?.sprite,
     `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${id}.png`,
     `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`,
+    ...(sid ? [`https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${sid}.png`] : []),
   ];
   const seen = new Set();
   const out = [];
