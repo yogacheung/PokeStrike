@@ -159,7 +159,7 @@ export function getExpForNextLevel(level) {
   const lv = Math.max(1, Math.floor(level || 1));
   if (lv >= MAX_POKEMON_LEVEL) return 0;
   const n = lv - 1;
-  return Math.round(80 + 35 * n + 4.5 * n * n);
+  return Math.round(60 + 22 * n + 1.15 * n * n);
 }
 
 export function applyPokemonExp(currentLevel, currentExp, gainedExp) {
