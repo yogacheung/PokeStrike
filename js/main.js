@@ -1575,6 +1575,37 @@ function openLearnSecondSkillModal(choices) {
   dom.upgradeModal.classList.remove('hidden');
 }
 
+function openMegaStoneModal(choices) {
+  dom.upgradeEyebrow.textContent = '✨ MEGA STONE CAPTURED!';
+  dom.upgradeTitle.textContent = 'Choose Your Mega Evolution';
+  dom.upgradeSubtitle.textContent = 'Pick which eligible Pokémon in your party to Mega Evolve for this run:';
+  dom.upgradeCards.innerHTML = '';
+  for (const ch of choices) {
+    const col = getTypeColor((ch.megaPoke.types && ch.megaPoke.types[0]) || 'dragon').main;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'upgrade-card mega-pick-card';
+    btn.style.setProperty('--up-color', col);
+    btn.innerHTML = `
+      <div class="up-badge-row">
+        <span class="up-badge" style="background:${col}">✨ MEGA</span>
+        <span class="up-level">${ch.isActive ? 'ACTIVE' : 'PARTY'}</span>
+      </div>
+      <img alt="${ch.megaPoke.name}" class="mega-pick-art" />
+      <h3>${ch.megaPoke.name}</h3>
+      <p>Evolve <strong>${ch.basePoke.name}</strong> → ${ch.megaPoke.name} (+35% HP &amp; Mega Cataclysm Skill!)</p>
+    `;
+    const img = btn.querySelector('.mega-pick-art');
+    if (img) bindImageFallback(img, ch.megaPoke);
+    btn.addEventListener('click', () => {
+      dom.upgradeModal.classList.add('hidden');
+      engine.confirmMegaEvolution(ch.partyIndex, ch.megaId);
+    });
+    dom.upgradeCards.appendChild(btn);
+  }
+  dom.upgradeModal.classList.remove('hidden');
+}
+
 function awardRunProgress(summary, isVictory = false, isEarlyExit = false) {
   if (!summary || (engine && engine.runRewarded)) return null;
   const kills = Math.max(0, Math.floor(summary.kills || 0));
@@ -1901,6 +1932,7 @@ async function init() {
     onHudUpdate: updateHud,
     onWaveClear: openUpgradeModal,
     onLearnSecondSkill: openLearnSecondSkillModal,
+    onMegaStonePick: openMegaStoneModal,
     onPointsEarned: (pts) => addPokePoints(pts),
     onGameOver: (summary) => showResult(false, summary),
     onVictory: (summary) => showResult(true, summary),

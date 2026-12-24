@@ -2362,6 +2362,19 @@ body.touch-mode .hud-vitals .sub-meters {
   margin-top: 3px;
 }
 
+.mega-pick-card {
+  align-items: center;
+  text-align: center;
+}
+
+.mega-pick-art {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  margin: 4px auto;
+  filter: drop-shadow(0 0 10px rgba(244, 114, 182, 0.55));
+}
+
 .status-chip {
   font-size: 9px;
   font-weight: 800;

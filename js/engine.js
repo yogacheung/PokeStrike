@@ -547,29 +547,54 @@ export class PokeStrikeEngine {
     };
   }
 
+  _getMegaEligiblePartyChoices() {
+    if (!this.player || !Array.isArray(this.party)) return [];
+    const choices = [];
+    for (let idx = 0; idx < this.party.length; idx++) {
+      const member = this.party[idx];
+      if (!member || member.isTempMega || isMegaPokemon(member.poke)) continue;
+      const baseId = member.baseHeroId || member.id;
+      for (const p of this.pokemonMap.values()) {
+        if (isMegaPokemon(p) && p.speciesId === baseId) {
+          choices.push({
+            partyIndex: idx,
+            isActive: idx === this.activePartyIndex,
+            basePoke: member.poke,
+            megaId: p.id,
+            megaPoke: p,
+          });
+        }
+      }
+    }
+    return choices;
+  }
+
   _pickTempMegaDropId() {
-    if (this.wave < 10 || !this.player) return null;
-    const activeMember = this.party[this.activePartyIndex];
-    if (!activeMember || activeMember.isTempMega || isMegaPokemon(activeMember.poke)) return null;
+    const canDropWave = this.wave >= 10 || !!this.difficulty?.bossRush;
+    if (!canDropWave || !this.player) return null;
     if (this.pickups.some((pk) => pk.kind === 'mega_evolve')) return null;
 
-    // Only drop a Mega Stone if the player's active Pokémon itself has an un-unlocked Mega Evolution
-    const unlockedSet = new Set(this.unlockedHeroIds);
-    const baseId = activeMember.baseHeroId || activeMember.id;
-    const matchingLockedMegas = [];
-    for (const p of this.pokemonMap.values()) {
-      if (!isMegaPokemon(p) || unlockedSet.has(p.id)) continue;
-      if (p.speciesId === baseId) matchingLockedMegas.push(p.id);
-    }
-    if (matchingLockedMegas.length > 0) {
-      return matchingLockedMegas[Math.floor(Math.random() * matchingLockedMegas.length)];
+    // Drop a Mega Stone if ANY Pokémon in the player's current in-game party can Mega Evolve
+    const choices = this._getMegaEligiblePartyChoices();
+    if (choices.length > 0) {
+      return choices[0].megaId;
     }
     return null;
   }
 
-  _applyTempMegaEvolution(megaId) {
+  confirmMegaEvolution(partyIndex, megaId) {
+    this._applyTempMegaEvolution(megaId, partyIndex);
+    this.state = 'playing';
+    this.lastFrame = performance.now();
+    this._syncHud();
+  }
+
+  _applyTempMegaEvolution(megaId, targetPartyIndex = null) {
     const megaPoke = this.pokemonMap.get(megaId);
-    const member = this.party[this.activePartyIndex];
+    const idx = targetPartyIndex !== null && targetPartyIndex >= 0 && targetPartyIndex < this.party.length
+      ? targetPartyIndex
+      : this.activePartyIndex;
+    const member = this.party[idx];
     if (!megaPoke || !member || !this.player) return false;
     this._saveActiveMemberFromPlayer();
     const kit = getHeroKit(megaPoke);
@@ -586,7 +611,12 @@ export class PokeStrikeEngine {
     member.maxHp = Math.max(member.maxHp, newMaxHp);
     member.hp = Math.min(member.maxHp, Math.max(Math.round(member.maxHp * hpRatio), Math.round(member.hp + member.maxHp * 0.35)));
     this._getImage(megaPoke.id);
+
+    // Switch active Pokémon to the newly Mega Evolved teammate so player immediately pilots it!
+    this.activePartyIndex = idx;
+    if (this.ally && this.ally.id === megaPoke.id) this.ally = null;
     this._syncPlayerFromActiveMember(true);
+    this._recomputePartySynergies();
     this.player.invuln = Math.max(this.player.invuln, 1.5);
     this.enemyProjectiles = [];
 
@@ -595,8 +625,8 @@ export class PokeStrikeEngine {
     this._addShockwave(this.player.x, this.player.y, 240, '#f472b6', 0.5, 6);
     this._addShockwave(this.player.x, this.player.y, 170, '#38bdf8', 0.4, 4);
     this._burstParticles(this.player.x, this.player.y, '#fbbf24', 36, 260);
-    this._addFloatingText(this.player.x, this.player.y - 46, `✨ ${megaPoke.name.toUpperCase()}! (RUN ONLY)`, '#fde047', 16);
-    this.callbacks.onBanner?.('✨ MEGA EVOLUTION!', `${megaPoke.name.toUpperCase()} — Temporary In-Game Power!`, '#f472b6');
+    this._addFloatingText(this.player.x, this.player.y - 46, `✨ ${megaPoke.name.toUpperCase()}!`, '#fde047', 16);
+    this.callbacks.onBanner?.('✨ MEGA EVOLUTION!', `${megaPoke.name.toUpperCase()} — Mega Power Unleashed!`, '#f472b6');
     this._syncHud();
     return true;
   }
@@ -2591,8 +2621,9 @@ export class PokeStrikeEngine {
           const pickId = avail[Math.floor(Math.random() * avail.length)];
           this._spawnPickup(enemy.x, enemy.y - 24, 'summon', pickId);
         }
-        // Wave 10+ Bosses have a low chance to drop a temporary Mega Stone if the player's Pokémon can Mega Evolve
-        if (this.wave >= 10 && Math.random() < 0.15) {
+        // Wave 10+ (or Boss Rush) Bosses can drop a Mega Stone if ANY Pokémon in party can Mega Evolve
+        const megaBossEligible = this.wave >= 10 || !!this.difficulty?.bossRush;
+        if (megaBossEligible && Math.random() < 0.25) {
           const megaId = this._pickTempMegaDropId();
           if (megaId) this._spawnPickup(enemy.x, enemy.y - 44, 'mega_evolve', megaId);
         }
@@ -3373,8 +3404,21 @@ export class PokeStrikeEngine {
 
       if (caughtByPlayer || caughtByAlly) {
         this.sound.playPickup();
-        if (pk.kind === 'mega_evolve' && pk.summonId) {
-          this._applyTempMegaEvolution(pk.summonId);
+        if (pk.kind === 'mega_evolve') {
+          const choices = this._getMegaEligiblePartyChoices();
+          if (choices.length === 1) {
+            this._applyTempMegaEvolution(choices[0].megaId, choices[0].partyIndex);
+          } else if (choices.length > 1 && this.callbacks.onMegaStonePick) {
+            this._clearInputs();
+            this.state = 'upgrade';
+            this.callbacks.onMegaStonePick(choices);
+          } else if (choices.length > 1) {
+            this._applyTempMegaEvolution(choices[0].megaId, choices[0].partyIndex);
+          } else {
+            p.hp = Math.min(p.maxHp, p.hp + 35);
+            p.ult = Math.min(100, p.ult + 35);
+            this._addFloatingText(p.x, p.y - 26, '✨ +35 HP & SKILL!', '#f472b6', 14);
+          }
         } else if (pk.kind === 'summon' && pk.summonId) {
           const alreadyOwned = this.party.some((m) => m.id === pk.summonId);
           if (!alreadyOwned) {
