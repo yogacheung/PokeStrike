@@ -6249,43 +6249,101 @@ class PokeStrikeEngine {
     this._syncHud();
   }
 
-  _spawnWaveProps() {
-    this.props = [];
+  _pickRandomPropSpot(minDist = 95) {
     const padX = Math.max(85, this.width * 0.14);
     const padY = Math.max(this.safeTop + 36, this.height * 0.18);
+    const padYBot = Math.max(this.safeBottom + 36, this.height * 0.18);
     const usableW = Math.max(120, this.width - padX * 2);
-    const usableH = Math.max(100, this.height - padY - Math.max(this.safeBottom + 36, this.height * 0.18));
+    const usableH = Math.max(100, this.height - padY - padYBot);
 
-    // 2-3 Destructible Ice Pillar / Snowman Cover blocks (shield player from enemy bullets)
-    const coverCount = this.width < 640 ? 2 : 3;
-    for (let i = 0; i < coverCount; i++) {
-      const x = padX + ((i + 0.5) / coverCount) * usableW + (Math.random() - 0.5) * 40;
-      const y = padY + (i % 2 === 0 ? 0.28 : 0.72) * usableH;
-      this.props.push({
-        kind: 'cover',
-        x,
-        y,
-        radius: 22,
-        hp: 10,
-        maxHp: 10,
-        hitFlash: 0,
-      });
+    let best = { x: padX + Math.random() * usableW, y: padY + Math.random() * usableH };
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const cx = padX + Math.random() * usableW;
+      const cy = padY + Math.random() * usableH;
+      const farFromPlayer = !this.player || Math.hypot(cx - this.player.x, cy - this.player.y) > 90;
+      const farFromProps = (this.props || []).every((pr) => Math.hypot(cx - pr.x, cy - pr.y) > minDist);
+      best = { x: cx, y: cy };
+      if (farFromPlayer && farFromProps) break;
+    }
+    return best;
+  }
+
+  _spawnCoverBarrier(animate = true) {
+    const pos = this._pickRandomPropSpot(105);
+    const life = 11 + Math.random() * 7; // 11-18s before melting & reallocating
+    this.props.push({
+      kind: 'cover',
+      x: pos.x,
+      y: pos.y,
+      radius: 22,
+      hp: 10,
+      maxHp: 10,
+      life,
+      maxLife: life,
+      hitFlash: 0,
+    });
+    if (animate) {
+      this._addShockwave(pos.x, pos.y, 48, '#7dd3fc', 0.32, 3);
+      this._burstParticles(pos.x, pos.y, '#bae6fd', 10, 110);
+    }
+  }
+
+  _spawnWaveProps() {
+    this.props = [];
+    this.coverRespawnTimers = [];
+    this.maxCovers = this.width < 640 ? 2 : 3;
+
+    // Crystal Cover Barriers: randomly show up at random positions & dynamically reallocate
+    for (let i = 0; i < this.maxCovers; i++) {
+      if (i === 0 || Math.random() < 0.55) {
+        this._spawnCoverBarrier(false);
+      } else {
+        this.coverRespawnTimers.push(2.5 + Math.random() * 4.5);
+      }
     }
 
-    // 1-2 Shootable Mystery Christmas Gift Crates
-    const crateCount = this.wave % 2 === 0 ? 2 : 1;
-    for (let i = 0; i < crateCount; i++) {
-      const x = padX + Math.random() * usableW;
-      const y = padY + Math.random() * usableH;
+    // Mystery Christmas Gift Box: reduced show-up chance (~28% per wave, max 1) so it feels special
+    if (Math.random() < 0.28) {
+      const pos = this._pickRandomPropSpot(105);
       this.props.push({
         kind: 'crate',
-        x,
-        y,
+        x: pos.x,
+        y: pos.y,
         radius: 20,
         hp: 4,
         maxHp: 4,
         hitFlash: 0,
       });
+    }
+  }
+
+  _updateProps(dt) {
+    if (!this.props) this.props = [];
+    if (!this.coverRespawnTimers) this.coverRespawnTimers = [];
+
+    for (let i = this.props.length - 1; i >= 0; i--) {
+      const prop = this.props[i];
+      if (prop.kind === 'cover' && prop.life !== undefined) {
+        prop.life -= dt;
+        if (prop.life <= 0) {
+          this._burstParticles(prop.x, prop.y, '#bae6fd', 12, 110);
+          this.props.splice(i, 1);
+          this.coverRespawnTimers.push(3.5 + Math.random() * 4.0);
+        }
+      }
+    }
+
+    const activeCovers = this.props.filter((pr) => pr.kind === 'cover').length;
+    let spawned = 0;
+    for (let i = this.coverRespawnTimers.length - 1; i >= 0; i--) {
+      this.coverRespawnTimers[i] -= dt;
+      if (this.coverRespawnTimers[i] <= 0) {
+        this.coverRespawnTimers.splice(i, 1);
+        if (activeCovers + spawned < (this.maxCovers || 2)) {
+          this._spawnCoverBarrier(true);
+          spawned += 1;
+        }
+      }
     }
   }
 
@@ -7193,6 +7251,7 @@ class PokeStrikeEngine {
     this._updateAlly(dt);
     this._updateSkillEffects(dt);
     this._updateEnemies(dt);
+    this._updateProps(dt);
     this._updateBossHazards(dt);
     this._updateEnemyProjectiles(dt);
     this._updatePickups(dt);
@@ -8361,6 +8420,8 @@ class PokeStrikeEngine {
               this._burstParticles(prop.x, prop.y, '#e0f2fe', 16, 160);
               this._addFloatingText(prop.x, prop.y - 18, '❄️ SHATTERED', '#7dd3fc', 12);
               this.props.splice(pi, 1);
+              if (!this.coverRespawnTimers) this.coverRespawnTimers = [];
+              this.coverRespawnTimers.push(4.0 + Math.random() * 4.0);
             }
             blockedByCover = true;
             break;
@@ -8708,9 +8769,12 @@ class PokeStrikeEngine {
       ctx.translate(prop.x, prop.y);
 
       if (prop.kind === 'cover') {
-        // Multi-faceted 3D Frost Crystal Barrier (blocks enemy bullets)
+        // Multi-faceted 3D Frost Crystal Barrier (blocks enemy bullets; fades gently before reallocating)
         const r = prop.radius;
         const hpRatio = Math.max(0, prop.hp / prop.maxHp);
+        if (prop.life !== undefined && prop.life < 2.5) {
+          ctx.globalAlpha = 0.45 + Math.abs(Math.sin(this.elapsed * 9)) * 0.5;
+        }
 
         // Frosty ground ring + contact shadow
         ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
