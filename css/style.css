@@ -2230,6 +2230,29 @@ body.touch-mode .hud-vitals .sub-meters {
   display: none;
 }
 
+/* On all touch devices (iPad Landscape/Portrait & Phones), keep Boss Bar top-center away from bottom touch controls & sticky menu Start bar */
+@media (min-width: 641px) and (min-height: 521px) {
+  body.touch-mode .boss-bar {
+    bottom: auto;
+    top: calc(max(12px, env(safe-area-inset-top)) + 96px);
+  }
+  body.touch-mode .wave-banner {
+    top: calc(max(12px, env(safe-area-inset-top)) + 164px);
+  }
+  body.touch-mode .menu-footer {
+    position: sticky;
+    bottom: 0;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(10, 16, 30, 0.98));
+    margin: 12px -24px -22px;
+    padding: 12px 24px max(12px, env(safe-area-inset-bottom));
+    border-radius: 0 0 20px 20px;
+    z-index: 5;
+  }
+  body.touch-mode .controls-strip {
+    display: none;
+  }
+}
+
 @media (pointer: coarse) {
   .touch-dash-btn {
     display: inline-flex;

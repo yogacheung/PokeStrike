@@ -1522,6 +1522,7 @@ function updateHud(data) {
 }
 
 function openUpgradeModal(clearedWave, choices) {
+  hideBanner();
   dom.upgradeEyebrow.textContent = `WAVE ${clearedWave} CLEARED`;
   dom.upgradeTitle.textContent = 'Choose a Poké-Item Upgrade';
   dom.upgradeSubtitle.textContent = `Pick 1 Poké-Item for Wave ${clearedWave + 1}:`;
@@ -1552,6 +1553,7 @@ function openUpgradeModal(clearedWave, choices) {
 }
 
 function openLearnSecondSkillModal(choices) {
+  hideBanner();
   dom.upgradeEyebrow.textContent = 'LEVEL 10 MILESTONE UNLOCKED!';
   dom.upgradeTitle.textContent = 'Learn Your Second Skill [E]';
   dom.upgradeSubtitle.textContent = 'You conquered Level 10! Choose a permanent Second Skill for the rest of this run (starts at 100% READY):';
@@ -1576,6 +1578,7 @@ function openLearnSecondSkillModal(choices) {
 }
 
 function openMegaStoneModal(choices) {
+  hideBanner();
   dom.upgradeEyebrow.textContent = '✨ MEGA STONE CAPTURED!';
   dom.upgradeTitle.textContent = 'Choose Your Mega Evolution';
   dom.upgradeSubtitle.textContent = 'Pick which eligible Pokémon in your party to Mega Evolve for this run:';
