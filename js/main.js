@@ -103,6 +103,7 @@ const dom = {
   hudRemaining: $('#hud-remaining'),
   hudScore: $('#hud-score'),
   hudCombo: $('#hud-combo'),
+  hudStatusChips: $('#hud-status-chips'),
   btnAutofire: $('#btn-autofire'),
   btnMute: $('#btn-mute'),
   btnPause: $('#btn-pause'),
@@ -1487,6 +1488,25 @@ function updateHud(data) {
     dom.hudCombo.textContent = `⚡ OVERDRIVE ${data.boostTimer}s`;
   } else {
     dom.hudCombo.textContent = data.combo >= 3 ? `${data.combo}x COMBO` : '';
+  }
+
+  if (dom.hudStatusChips) {
+    const chips = [];
+    if (data.weather && data.weather.id !== 'clear') {
+      chips.push(`<span class="status-chip" style="border-color:${data.weather.color}">${data.weather.icon} ${data.weather.label}</span>`);
+    }
+    if (data.focusSashReady) {
+      chips.push('<span class="status-chip" style="border-color:#ef4444">🎗️ Sash</span>');
+    }
+    if (data.partySynergy?.labels?.length) {
+      chips.push(`<span class="status-chip" style="border-color:#fbbf24">${data.partySynergy.labels[0].split(' (')[0]}</span>`);
+    }
+    if (chips.length > 0) {
+      dom.hudStatusChips.innerHTML = chips.join('');
+      dom.hudStatusChips.classList.remove('hidden');
+    } else {
+      dom.hudStatusChips.classList.add('hidden');
+    }
   }
 
   if (data.boss) {

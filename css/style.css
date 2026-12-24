@@ -2354,6 +2354,31 @@ body.touch-mode .hud-vitals .sub-meters {
   text-align: center;
 }
 
+.hud-status-chips {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.status-chip {
+  font-size: 9px;
+  font-weight: 800;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px), (max-height: 520px) {
+  .hud-status-chips {
+    display: none;
+  }
+}
+
 /* ===== Pokédex Sorting, Rarity, Favourites & Level Badges ===== */
 .toolbar-controls {
   display: flex;

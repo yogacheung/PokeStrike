@@ -2369,6 +2369,31 @@ body.touch-mode .hud-vitals .sub-meters {
   text-align: center;
 }
 
+.hud-status-chips {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.status-chip {
+  font-size: 9px;
+  font-weight: 800;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px), (max-height: 520px) {
+  .hud-status-chips {
+    display: none;
+  }
+}
+
 /* ===== Pokédex Sorting, Rarity, Favourites & Level Badges ===== */
 .toolbar-controls {
   display: flex;
@@ -3446,6 +3471,7 @@ body.touch-mode .hud-vitals .sub-meters {
           <span id="hud-score" class="score-val">0</span>
           <span id="hud-combo" class="combo-badge"></span>
         </div>
+        <div id="hud-status-chips" class="hud-status-chips hidden"></div>
       </section>
 
       <!-- Cluster 3: Quick Toggles -->
@@ -4980,9 +5006,15 @@ class SoundEngine {
 
   setBgmMode(mode) {
     const next = mode === 'boss' ? 'boss' : (mode === 'combat' ? 'combat' : 'menu');
-    if (this.bgmMode !== next) {
-      this.bgmMode = next;
+    const prevTrackIsBoss = this.bgmMode === 'boss';
+    const nextTrackIsBoss = next === 'boss';
+    this.bgmMode = next;
+    // Only reset phrase & re-anchor clock when switching between Christmas Medley <-> Boss Carol
+    if (prevTrackIsBoss !== nextTrackIsBoss) {
       this.bgmStep = 0;
+      if (this.ctx) {
+        this.bgmNextTime = this.ctx.currentTime + 0.08;
+      }
     }
     this._syncBgmGain();
   }
@@ -4998,7 +5030,11 @@ class SoundEngine {
   }
 
   startBgm() {
-    if (!this.ctx || this.bgmPlaying || !this.bgmEnabled) return;
+    if (!this.ctx || !this.bgmEnabled) return;
+    if (this.bgmTimer) {
+      clearTimeout(this.bgmTimer);
+      this.bgmTimer = null;
+    }
     this.bgmPlaying = true;
     this.bgmNextTime = this.ctx.currentTime + 0.06;
     this._syncBgmGain();
@@ -5015,12 +5051,25 @@ class SoundEngine {
 
   _scheduleBgmLoop() {
     if (!this.bgmPlaying || !this.ctx) return;
+    if (this.bgmTimer) {
+      clearTimeout(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+
+    const now = this.ctx.currentTime;
     const isBoss = this.bgmMode === 'boss';
     const track = isBoss ? BOSS_CAROL_MEDLEY : CHRISTMAS_MEDLEY;
-    const beatSec = isBoss ? 0.19 : (this.bgmMode === 'combat' ? 0.24 : 0.28);
-    const lookAhead = 0.22;
+    // Rock-steady constant tempo (no speed-up/slow-down between menu & combat!)
+    const beatSec = isBoss ? 0.21 : 0.25;
+    const lookAhead = 0.16;
 
-    while (this.bgmNextTime < this.ctx.currentTime + lookAhead) {
+    // Anti-drift / anti-burst guard: if timer stalled (tab hide / Safari throttle), re-anchor cleanly instead of dumping notes!
+    if (!Number.isFinite(this.bgmNextTime) || this.bgmNextTime < now - 0.03 || this.bgmNextTime > now + 0.5) {
+      this.bgmNextTime = now + 0.05;
+    }
+
+    let scheduled = 0;
+    while (this.bgmNextTime < now + lookAhead && scheduled < 4) {
       const [melKey, bassKey, beats] = track[this.bgmStep % track.length];
       const dur = beats * beatSec;
       const t = this.bgmNextTime;
@@ -5035,9 +5084,10 @@ class SoundEngine {
 
       this.bgmNextTime += dur;
       this.bgmStep = (this.bgmStep + 1) % track.length;
+      scheduled += 1;
     }
 
-    this.bgmTimer = setTimeout(() => this._scheduleBgmLoop(), 75);
+    this.bgmTimer = setTimeout(() => this._scheduleBgmLoop(), 50);
   }
 
   _scheduleBellLead(freq, startTime, dur, isBoss = false) {
@@ -6353,7 +6403,11 @@ class PokeStrikeEngine {
         if (prop.life <= 0) {
           this._burstParticles(prop.x, prop.y, '#bae6fd', 12, 110);
           this.props.splice(i, 1);
-          this.coverRespawnTimers.push(4.0 + Math.random() * 4.0);
+          const activeNow = this.props.filter((pr) => pr.kind === 'cover').length;
+          const totalTracked = activeNow + this.coverRespawnTimers.length + (this.santaDelivery ? 1 : 0);
+          if (totalTracked < (this.maxCovers || 2)) {
+            this.coverRespawnTimers.push(4.5 + Math.random() * 4.0);
+          }
         }
       }
     }
@@ -7321,6 +7375,12 @@ class PokeStrikeEngine {
       this.sound.playWaveClear();
       this.enemyProjectiles = [];
       this.bossHazards = [];
+      if (this.difficulty?.bossRush && p) {
+        p.hp = Math.min(p.maxHp, p.hp + 40);
+        for (const m of this.party) {
+          if (m.id !== p.id) m.hp = Math.min(m.maxHp, m.hp + 20);
+        }
+      }
       if (this.wave === 10 && !this.secondSkill) {
         this.state = 'upgrade';
         this.callbacks.onLearnSecondSkill?.(this.getSecondSkillChoices());
@@ -8479,7 +8539,11 @@ class PokeStrikeEngine {
               this._addFloatingText(prop.x, prop.y - 18, '❄️ SHATTERED', '#7dd3fc', 12);
               this.props.splice(pi, 1);
               if (!this.coverRespawnTimers) this.coverRespawnTimers = [];
-              this.coverRespawnTimers.push(4.0 + Math.random() * 4.0);
+              const activeNow = this.props.filter((pr) => pr.kind === 'cover').length;
+              const totalTracked = activeNow + this.coverRespawnTimers.length + (this.santaDelivery ? 1 : 0);
+              if (totalTracked < (this.maxCovers || 2)) {
+                this.coverRespawnTimers.push(4.5 + Math.random() * 4.0);
+              }
             }
             blockedByCover = true;
             break;
@@ -10756,6 +10820,7 @@ const dom = {
   hudRemaining: $('#hud-remaining'),
   hudScore: $('#hud-score'),
   hudCombo: $('#hud-combo'),
+  hudStatusChips: $('#hud-status-chips'),
   btnAutofire: $('#btn-autofire'),
   btnMute: $('#btn-mute'),
   btnPause: $('#btn-pause'),
@@ -12140,6 +12205,25 @@ function updateHud(data) {
     dom.hudCombo.textContent = `⚡ OVERDRIVE ${data.boostTimer}s`;
   } else {
     dom.hudCombo.textContent = data.combo >= 3 ? `${data.combo}x COMBO` : '';
+  }
+
+  if (dom.hudStatusChips) {
+    const chips = [];
+    if (data.weather && data.weather.id !== 'clear') {
+      chips.push(`<span class="status-chip" style="border-color:${data.weather.color}">${data.weather.icon} ${data.weather.label}</span>`);
+    }
+    if (data.focusSashReady) {
+      chips.push('<span class="status-chip" style="border-color:#ef4444">🎗️ Sash</span>');
+    }
+    if (data.partySynergy?.labels?.length) {
+      chips.push(`<span class="status-chip" style="border-color:#fbbf24">${data.partySynergy.labels[0].split(' (')[0]}</span>`);
+    }
+    if (chips.length > 0) {
+      dom.hudStatusChips.innerHTML = chips.join('');
+      dom.hudStatusChips.classList.remove('hidden');
+    } else {
+      dom.hudStatusChips.classList.add('hidden');
+    }
   }
 
   if (data.boss) {

@@ -130,9 +130,15 @@ export class SoundEngine {
 
   setBgmMode(mode) {
     const next = mode === 'boss' ? 'boss' : (mode === 'combat' ? 'combat' : 'menu');
-    if (this.bgmMode !== next) {
-      this.bgmMode = next;
+    const prevTrackIsBoss = this.bgmMode === 'boss';
+    const nextTrackIsBoss = next === 'boss';
+    this.bgmMode = next;
+    // Only reset phrase & re-anchor clock when switching between Christmas Medley <-> Boss Carol
+    if (prevTrackIsBoss !== nextTrackIsBoss) {
       this.bgmStep = 0;
+      if (this.ctx) {
+        this.bgmNextTime = this.ctx.currentTime + 0.08;
+      }
     }
     this._syncBgmGain();
   }
@@ -148,7 +154,11 @@ export class SoundEngine {
   }
 
   startBgm() {
-    if (!this.ctx || this.bgmPlaying || !this.bgmEnabled) return;
+    if (!this.ctx || !this.bgmEnabled) return;
+    if (this.bgmTimer) {
+      clearTimeout(this.bgmTimer);
+      this.bgmTimer = null;
+    }
     this.bgmPlaying = true;
     this.bgmNextTime = this.ctx.currentTime + 0.06;
     this._syncBgmGain();
@@ -165,12 +175,25 @@ export class SoundEngine {
 
   _scheduleBgmLoop() {
     if (!this.bgmPlaying || !this.ctx) return;
+    if (this.bgmTimer) {
+      clearTimeout(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+
+    const now = this.ctx.currentTime;
     const isBoss = this.bgmMode === 'boss';
     const track = isBoss ? BOSS_CAROL_MEDLEY : CHRISTMAS_MEDLEY;
-    const beatSec = isBoss ? 0.19 : (this.bgmMode === 'combat' ? 0.24 : 0.28);
-    const lookAhead = 0.22;
+    // Rock-steady constant tempo (no speed-up/slow-down between menu & combat!)
+    const beatSec = isBoss ? 0.21 : 0.25;
+    const lookAhead = 0.16;
 
-    while (this.bgmNextTime < this.ctx.currentTime + lookAhead) {
+    // Anti-drift / anti-burst guard: if timer stalled (tab hide / Safari throttle), re-anchor cleanly instead of dumping notes!
+    if (!Number.isFinite(this.bgmNextTime) || this.bgmNextTime < now - 0.03 || this.bgmNextTime > now + 0.5) {
+      this.bgmNextTime = now + 0.05;
+    }
+
+    let scheduled = 0;
+    while (this.bgmNextTime < now + lookAhead && scheduled < 4) {
       const [melKey, bassKey, beats] = track[this.bgmStep % track.length];
       const dur = beats * beatSec;
       const t = this.bgmNextTime;
@@ -185,9 +208,10 @@ export class SoundEngine {
 
       this.bgmNextTime += dur;
       this.bgmStep = (this.bgmStep + 1) % track.length;
+      scheduled += 1;
     }
 
-    this.bgmTimer = setTimeout(() => this._scheduleBgmLoop(), 75);
+    this.bgmTimer = setTimeout(() => this._scheduleBgmLoop(), 50);
   }
 
   _scheduleBellLead(freq, startTime, dur, isBoss = false) {

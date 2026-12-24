@@ -1103,7 +1103,11 @@ export class PokeStrikeEngine {
         if (prop.life <= 0) {
           this._burstParticles(prop.x, prop.y, '#bae6fd', 12, 110);
           this.props.splice(i, 1);
-          this.coverRespawnTimers.push(4.0 + Math.random() * 4.0);
+          const activeNow = this.props.filter((pr) => pr.kind === 'cover').length;
+          const totalTracked = activeNow + this.coverRespawnTimers.length + (this.santaDelivery ? 1 : 0);
+          if (totalTracked < (this.maxCovers || 2)) {
+            this.coverRespawnTimers.push(4.5 + Math.random() * 4.0);
+          }
         }
       }
     }
@@ -2071,6 +2075,12 @@ export class PokeStrikeEngine {
       this.sound.playWaveClear();
       this.enemyProjectiles = [];
       this.bossHazards = [];
+      if (this.difficulty?.bossRush && p) {
+        p.hp = Math.min(p.maxHp, p.hp + 40);
+        for (const m of this.party) {
+          if (m.id !== p.id) m.hp = Math.min(m.maxHp, m.hp + 20);
+        }
+      }
       if (this.wave === 10 && !this.secondSkill) {
         this.state = 'upgrade';
         this.callbacks.onLearnSecondSkill?.(this.getSecondSkillChoices());
@@ -3229,7 +3239,11 @@ export class PokeStrikeEngine {
               this._addFloatingText(prop.x, prop.y - 18, '❄️ SHATTERED', '#7dd3fc', 12);
               this.props.splice(pi, 1);
               if (!this.coverRespawnTimers) this.coverRespawnTimers = [];
-              this.coverRespawnTimers.push(4.0 + Math.random() * 4.0);
+              const activeNow = this.props.filter((pr) => pr.kind === 'cover').length;
+              const totalTracked = activeNow + this.coverRespawnTimers.length + (this.santaDelivery ? 1 : 0);
+              if (totalTracked < (this.maxCovers || 2)) {
+                this.coverRespawnTimers.push(4.5 + Math.random() * 4.0);
+              }
             }
             blockedByCover = true;
             break;
