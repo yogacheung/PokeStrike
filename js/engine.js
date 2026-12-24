@@ -805,6 +805,7 @@ export class PokeStrikeEngine {
     this.allyCooldown = 0;
     this.skillEffects = [];
     this.bossHazards = [];
+    this.santaDelivery = null;
     this.shockwaves = [];
     this.skillFlash.alpha = 0;
     this.callbacks.onBossChange?.(null);
@@ -1018,8 +1019,8 @@ export class PokeStrikeEngine {
     return best;
   }
 
-  _spawnCoverBarrier(animate = true) {
-    const pos = this._pickRandomPropSpot(105);
+  _spawnCoverBarrier(animate = true, posOverride = null) {
+    const pos = posOverride || this._pickRandomPropSpot(105);
     const life = 11 + Math.random() * 7; // 11-18s before melting & reallocating
     const variants = ['snowman', 'snowman', 'candy_pillar', 'crystal'];
     const variant = variants[Math.floor(Math.random() * variants.length)];
@@ -1033,26 +1034,43 @@ export class PokeStrikeEngine {
       maxHp: 10,
       life,
       maxLife: life,
+      dropOffset: animate ? 36 : 0,
       hitFlash: 0,
     });
     if (animate) {
-      this._addShockwave(pos.x, pos.y, 48, '#7dd3fc', 0.32, 3);
-      this._burstParticles(pos.x, pos.y, '#e0f2fe', 10, 110);
+      this._addShockwave(pos.x, pos.y, 52, '#fde047', 0.36, 3.5);
+      this._burstParticles(pos.x, pos.y, '#e0f2fe', 12, 120);
+      this._burstParticles(pos.x, pos.y, '#fbbf24', 8, 100);
     }
+  }
+
+  _launchSantaDelivery() {
+    const target = this._pickRandomPropSpot(105);
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const startX = dir > 0 ? -155 : this.width + 155;
+    const endX = dir > 0 ? this.width + 170 : -170;
+    this.santaDelivery = {
+      x: startX,
+      y: Math.max(66, target.y - 42),
+      dir,
+      speed: 340,
+      targetX: target.x,
+      targetY: target.y,
+      endX,
+      dropped: false,
+      trailTimer: 0,
+    };
   }
 
   _spawnWaveProps() {
     this.props = [];
+    this.santaDelivery = null;
     this.coverRespawnTimers = [];
     this.maxCovers = this.width < 640 ? 2 : 3;
 
-    // Crystal Cover Barriers: randomly show up at random positions & dynamically reallocate
+    // No barriers when wave/game just starts — Santa flies in to drop 1 barrier at a time!
     for (let i = 0; i < this.maxCovers; i++) {
-      if (i === 0 || Math.random() < 0.55) {
-        this._spawnCoverBarrier(false);
-      } else {
-        this.coverRespawnTimers.push(2.5 + Math.random() * 4.5);
-      }
+      this.coverRespawnTimers.push(3.0 + i * 5.5 + Math.random() * 2.5);
     }
 
     // Mystery Christmas Gift Box: reduced show-up chance (~28% per wave, max 1) so it feels special
@@ -1074,27 +1092,64 @@ export class PokeStrikeEngine {
     if (!this.props) this.props = [];
     if (!this.coverRespawnTimers) this.coverRespawnTimers = [];
 
+    // Update active props (drop-in fall animation + cover lifetime expiration)
     for (let i = this.props.length - 1; i >= 0; i--) {
       const prop = this.props[i];
+      if (prop.dropOffset && prop.dropOffset > 0) {
+        prop.dropOffset = Math.max(0, prop.dropOffset - 135 * dt);
+      }
       if (prop.kind === 'cover' && prop.life !== undefined) {
         prop.life -= dt;
         if (prop.life <= 0) {
           this._burstParticles(prop.x, prop.y, '#bae6fd', 12, 110);
           this.props.splice(i, 1);
-          this.coverRespawnTimers.push(3.5 + Math.random() * 4.0);
+          this.coverRespawnTimers.push(4.0 + Math.random() * 4.0);
         }
       }
     }
 
+    // Update flying Santa & Reindeer sleigh delivery
+    if (this.santaDelivery) {
+      const s = this.santaDelivery;
+      s.x += s.dir * s.speed * dt;
+      s.trailTimer -= dt;
+      if (s.trailTimer <= 0) {
+        s.trailTimer = 0.045;
+        if (this.particles.length < 220) {
+          this.particles.push({
+            x: s.x - s.dir * 38,
+            y: s.y + (Math.random() - 0.5) * 14,
+            vx: -s.dir * (30 + Math.random() * 40),
+            vy: (Math.random() - 0.5) * 24,
+            radius: 2 + Math.random() * 2,
+            color: Math.random() < 0.6 ? '#fde047' : '#f8fafc',
+            life: 0.45,
+            maxLife: 0.45,
+          });
+        }
+      }
+      // Drop 1 barrier right as Santa flies over targetX
+      if (!s.dropped && ((s.dir > 0 && s.x >= s.targetX) || (s.dir < 0 && s.x <= s.targetX))) {
+        s.dropped = true;
+        this._spawnCoverBarrier(true, { x: s.targetX, y: s.targetY });
+        this.sound.playPickup();
+        this._addFloatingText(s.x, s.y - 26, '🎅 HO HO HO!', '#fde047', 13);
+      }
+      // Clear Santa once off-screen on the far side
+      if ((s.dir > 0 && s.x > s.endX) || (s.dir < 0 && s.x < s.endX)) {
+        this.santaDelivery = null;
+      }
+    }
+
+    // Tick delivery timers; launch Santa to drop 1 barrier at a time when no sleigh is currently flying
     const activeCovers = this.props.filter((pr) => pr.kind === 'cover').length;
-    let spawned = 0;
     for (let i = this.coverRespawnTimers.length - 1; i >= 0; i--) {
       this.coverRespawnTimers[i] -= dt;
       if (this.coverRespawnTimers[i] <= 0) {
-        this.coverRespawnTimers.splice(i, 1);
-        if (activeCovers + spawned < (this.maxCovers || 2)) {
-          this._spawnCoverBarrier(true);
-          spawned += 1;
+        if (!this.santaDelivery && activeCovers < (this.maxCovers || 2)) {
+          this.coverRespawnTimers.splice(i, 1);
+          this._launchSantaDelivery();
+          break; // 1 Santa delivery at a time!
         }
       }
     }
@@ -3497,6 +3552,7 @@ export class PokeStrikeEngine {
       this._drawProjectiles(ctx);
       this._drawEnemyProjectiles(ctx);
       this._drawSkillEffectsFront(ctx);
+      this._drawSantaSleigh(ctx);
       this._drawShockwaves(ctx);
       this._drawLightningArcs(ctx);
       this._drawParticles(ctx);
@@ -3530,8 +3586,9 @@ export class PokeStrikeEngine {
         }
         const flash = prop.hitFlash > 0;
         const variant = prop.variant || 'snowman';
+        const dropY = prop.dropOffset || 0;
 
-        // Shared frosty ground halo + contact shadow
+        // Shared frosty ground halo + contact shadow (stays on ground as barrier drops in)
         ctx.fillStyle = 'rgba(186, 230, 253, 0.16)';
         ctx.beginPath();
         ctx.ellipse(0, r * 0.78, r * 1.22, r * 0.44, 0, 0, Math.PI * 2);
@@ -3540,6 +3597,8 @@ export class PokeStrikeEngine {
         ctx.beginPath();
         ctx.ellipse(0, r * 0.78, r * 0.9, r * 0.32, 0, 0, Math.PI * 2);
         ctx.fill();
+
+        if (dropY > 0) ctx.translate(0, -dropY);
 
         if (variant === 'snowman') {
           // Bottom snowball (shaded 3D white -> ice-blue)
@@ -3846,6 +3905,182 @@ export class PokeStrikeEngine {
       }
       ctx.restore();
     }
+  }
+
+  _drawSantaSleigh(ctx) {
+    const s = this.santaDelivery;
+    if (!s) return;
+    const bob = Math.sin(this.elapsed * 8) * 5;
+    const gallop = Math.sin(this.elapsed * 16);
+
+    ctx.save();
+    ctx.translate(s.x, s.y + bob);
+    if (s.dir < 0) ctx.scale(-1, 1);
+
+    // Subtle aerial shadow below the flying sleigh
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(18, 42, 68, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Golden harness reins connecting sleigh to the two flying reindeer
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(4, -4);
+    ctx.quadraticCurveTo(34, 4, 86, -4);
+    ctx.stroke();
+
+    // Draw 2 galloping reindeer (rear deer at x=46, Rudolph lead deer at x=84)
+    const drawReindeer = (rx, ry, isRudolph, phaseShift) => {
+      const legSwing = Math.sin(this.elapsed * 16 + phaseShift) * 5;
+      ctx.save();
+      ctx.translate(rx, ry + Math.sin(this.elapsed * 10 + phaseShift) * 2.5);
+
+      // Galloping legs
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-7, 5);
+      ctx.lineTo(-10 - legSwing, 15);
+      ctx.moveTo(7, 5);
+      ctx.lineTo(10 + legSwing, 15);
+      ctx.stroke();
+
+      // Reindeer body
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 13, 6.5, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cream belly & tail
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.ellipse(0, 4.5, 8, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(-13, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Neck & head
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.moveTo(7, -1);
+      ctx.lineTo(13, -10);
+      ctx.lineTo(19, -7);
+      ctx.lineTo(13, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(16, -9, 6, 4, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Antlers
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(13, -12);
+      ctx.lineTo(10, -21);
+      ctx.moveTo(11, -17);
+      ctx.lineTo(15, -19);
+      ctx.moveTo(15, -12);
+      ctx.lineTo(16, -20);
+      ctx.stroke();
+
+      // Red festive collar
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(7, -3);
+      ctx.lineTo(13, 1);
+      ctx.stroke();
+
+      // Rudolph's glowing red nose!
+      if (isRudolph) {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.4)';
+        ctx.beginPath();
+        ctx.arc(22, -8, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(22, -8, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    drawReindeer(44, 0, false, 1.4);
+    drawReindeer(82, -3, true, 0);
+
+    // Curved gold sleigh runners
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-36, 15);
+    ctx.lineTo(10, 15);
+    ctx.quadraticCurveTo(22, 15, 22, 5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-26, 8);
+    ctx.lineTo(-26, 15);
+    ctx.moveTo(0, 8);
+    ctx.lineTo(0, 15);
+    ctx.stroke();
+
+    // Gift sack in back of sleigh
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.arc(-22, -6, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(-26, -15, 7, 6);
+
+    // Santa Claus riding in the sleigh
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(-5, -8, 9, 0, Math.PI * 2);
+    ctx.fill();
+    // Santa face & fluffy white beard
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(-4, -18, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(-3, -14, 5.5, 0, Math.PI);
+    ctx.fill();
+    // Santa hat
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.moveTo(-10, -21);
+    ctx.quadraticCurveTo(-5, -31, 4, -26);
+    ctx.lineTo(2, -21);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-10, -22, 12, 3);
+    ctx.beginPath();
+    ctx.arc(5, -26, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crimson & gold sleigh hull
+    ctx.fillStyle = '#b91c1c';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-34, -8);
+    ctx.quadraticCurveTo(-36, 10, -18, 10);
+    ctx.lineTo(10, 10);
+    ctx.quadraticCurveTo(18, 10, 16, -6);
+    ctx.lineTo(6, -6);
+    ctx.quadraticCurveTo(2, 2, -16, 2);
+    ctx.lineTo(-26, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   _drawAutoAimReticle(ctx) {
