@@ -6271,8 +6271,11 @@ class PokeStrikeEngine {
   _spawnCoverBarrier(animate = true) {
     const pos = this._pickRandomPropSpot(105);
     const life = 11 + Math.random() * 7; // 11-18s before melting & reallocating
+    const variants = ['snowman', 'snowman', 'candy_pillar', 'crystal'];
+    const variant = variants[Math.floor(Math.random() * variants.length)];
     this.props.push({
       kind: 'cover',
+      variant,
       x: pos.x,
       y: pos.y,
       radius: 22,
@@ -6284,7 +6287,7 @@ class PokeStrikeEngine {
     });
     if (animate) {
       this._addShockwave(pos.x, pos.y, 48, '#7dd3fc', 0.32, 3);
-      this._burstParticles(pos.x, pos.y, '#bae6fd', 10, 110);
+      this._burstParticles(pos.x, pos.y, '#e0f2fe', 10, 110);
     }
   }
 
@@ -8769,99 +8772,204 @@ class PokeStrikeEngine {
       ctx.translate(prop.x, prop.y);
 
       if (prop.kind === 'cover') {
-        // Multi-faceted 3D Frost Crystal Barrier (blocks enemy bullets; fades gently before reallocating)
+        // Christmas Cover Barriers: Snowman, Peppermint Pillar, or Frost Crystal
         const r = prop.radius;
         const hpRatio = Math.max(0, prop.hp / prop.maxHp);
         if (prop.life !== undefined && prop.life < 2.5) {
           ctx.globalAlpha = 0.45 + Math.abs(Math.sin(this.elapsed * 9)) * 0.5;
         }
+        const flash = prop.hitFlash > 0;
+        const variant = prop.variant || 'snowman';
 
-        // Frosty ground ring + contact shadow
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        // Shared frosty ground halo + contact shadow
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.16)';
         ctx.beginPath();
-        ctx.ellipse(0, r * 0.72, r * 1.25, r * 0.48, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, r * 0.78, r * 1.22, r * 0.44, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
         ctx.beginPath();
-        ctx.ellipse(0, r * 0.72, r * 0.92, r * 0.34, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, r * 0.78, r * 0.9, r * 0.32, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        const flash = prop.hitFlash > 0;
-
-        // Flanking left crystal shard
-        ctx.fillStyle = flash ? '#ffffff' : '#38bdf8';
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.72, -r * 0.32);
-        ctx.lineTo(-r * 0.25, -r * 0.05);
-        ctx.lineTo(-r * 0.35, r * 0.72);
-        ctx.lineTo(-r * 0.92, r * 0.52);
-        ctx.closePath();
-        ctx.fill();
-
-        // Flanking right crystal shard (darker shadow side)
-        ctx.fillStyle = flash ? '#ffffff' : '#0284c7';
-        ctx.beginPath();
-        ctx.moveTo(r * 0.74, -r * 0.28);
-        ctx.lineTo(r * 0.92, r * 0.52);
-        ctx.lineTo(r * 0.35, r * 0.72);
-        ctx.lineTo(r * 0.25, -r * 0.05);
-        ctx.closePath();
-        ctx.fill();
-
-        // Central tall crystal spire — left lit face
-        ctx.fillStyle = flash ? '#ffffff' : '#bae6fd';
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 1.18);
-        ctx.lineTo(-r * 0.56, -r * 0.22);
-        ctx.lineTo(-r * 0.42, r * 0.76);
-        ctx.lineTo(0, r * 0.84);
-        ctx.closePath();
-        ctx.fill();
-
-        // Central tall crystal spire — right shaded face
-        ctx.fillStyle = flash ? '#e0f2fe' : '#0ea5e9';
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 1.18);
-        ctx.lineTo(r * 0.56, -r * 0.22);
-        ctx.lineTo(r * 0.42, r * 0.76);
-        ctx.lineTo(0, r * 0.84);
-        ctx.closePath();
-        ctx.fill();
-
-        // Crisp specular highlight ridge
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 1.12);
-        ctx.lineTo(0, r * 0.76);
-        ctx.stroke();
-
-        // Outer crystal outline
-        ctx.strokeStyle = '#7dd3fc';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 1.18);
-        ctx.lineTo(r * 0.56, -r * 0.22);
-        ctx.lineTo(r * 0.42, r * 0.76);
-        ctx.lineTo(-r * 0.42, r * 0.76);
-        ctx.lineTo(-r * 0.56, -r * 0.22);
-        ctx.closePath();
-        ctx.stroke();
-
-        // Crack lines & slim durability bar when damaged
-        if (hpRatio < 1) {
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-          ctx.lineWidth = 1.2;
+        if (variant === 'snowman') {
+          // Bottom snowball (shaded 3D white -> ice-blue)
+          const botGrad = ctx.createRadialGradient(-4, r * 0.18, 2, 0, r * 0.28, r * 0.72);
+          botGrad.addColorStop(0, '#ffffff');
+          botGrad.addColorStop(1, flash ? '#fef08a' : '#bae6fd');
+          ctx.fillStyle = botGrad;
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.moveTo(-r * 0.22, -r * 0.1);
-          ctx.lineTo(r * 0.1, r * 0.18);
-          ctx.lineTo(-r * 0.08, r * 0.42);
+          ctx.arc(0, r * 0.28, r * 0.66, 0, Math.PI * 2);
+          ctx.fill();
           ctx.stroke();
 
+          // Coal buttons
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(0, r * 0.16, 2, 0, Math.PI * 2);
+          ctx.arc(0, r * 0.42, 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Red knit scarf + fluttering tail
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-r * 0.44, -r * 0.18, r * 0.88, 5.5);
+          ctx.beginPath();
+          ctx.moveTo(r * 0.22, -r * 0.14);
+          ctx.lineTo(r * 0.56, r * 0.12);
+          ctx.lineTo(r * 0.36, r * 0.22);
+          ctx.lineTo(r * 0.1, -r * 0.08);
+          ctx.closePath();
+          ctx.fill();
+
+          // Head snowball
+          const headGrad = ctx.createRadialGradient(-3, -r * 0.56, 2, 0, -r * 0.48, r * 0.5);
+          headGrad.addColorStop(0, '#ffffff');
+          headGrad.addColorStop(1, flash ? '#fef08a' : '#cfeffd');
+          ctx.fillStyle = headGrad;
+          ctx.beginPath();
+          ctx.arc(0, -r * 0.46, r * 0.46, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Coal eyes
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(-4.2, -r * 0.54, 1.8, 0, Math.PI * 2);
+          ctx.arc(4.2, -r * 0.54, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Orange carrot nose
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.46);
+          ctx.lineTo(9, -r * 0.38);
+          ctx.lineTo(0, -r * 0.32);
+          ctx.closePath();
+          ctx.fill();
+
+          // Classic black top hat with crimson holiday band
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-r * 0.56, -r * 0.92, r * 1.12, 4);
+          ctx.fillRect(-r * 0.36, -r * 1.38, r * 0.72, r * 0.48);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-r * 0.36, -r * 1.04, r * 0.72, 3.5);
+        } else if (variant === 'candy_pillar') {
+          // Festive Peppermint Candy-Cane Pillar with Holly Snow Cap
+          const w = r * 0.96;
+          const h = r * 1.55;
+          ctx.save();
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(-w / 2, -h * 0.52, w, h, 8);
+          } else {
+            ctx.rect(-w / 2, -h * 0.52, w, h);
+          }
+          ctx.fillStyle = flash ? '#fef08a' : '#f8fafc';
+          ctx.fill();
+          ctx.clip();
+
+          // Diagonal crimson peppermint stripes
+          ctx.fillStyle = '#dc2626';
+          for (let s = -h; s < h * 1.4; s += 11) {
+            ctx.beginPath();
+            ctx.moveTo(-w, s);
+            ctx.lineTo(w, s - 12);
+            ctx.lineTo(w, s - 6);
+            ctx.lineTo(-w, s + 6);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // Crisp pillar outline
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(-w / 2, -h * 0.52, w, h, 8);
+          } else {
+            ctx.rect(-w / 2, -h * 0.52, w, h);
+          }
+          ctx.stroke();
+
+          // Fluffy snow cap + holly leaves & red berries on top
+          ctx.fillStyle = '#f0f9ff';
+          ctx.beginPath();
+          ctx.ellipse(0, -h * 0.52, w * 0.62, 6.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#16a34a';
+          ctx.beginPath();
+          ctx.ellipse(-6, -h * 0.64, 6, 3.2, -0.45, 0, Math.PI * 2);
+          ctx.ellipse(6, -h * 0.64, 6, 3.2, 0.45, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(0, -h * 0.64, 3, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Multi-faceted 3D Frost Crystal Spire
+          ctx.fillStyle = flash ? '#ffffff' : '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.72, -r * 0.32);
+          ctx.lineTo(-r * 0.25, -r * 0.05);
+          ctx.lineTo(-r * 0.35, r * 0.72);
+          ctx.lineTo(-r * 0.92, r * 0.52);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = flash ? '#ffffff' : '#0284c7';
+          ctx.beginPath();
+          ctx.moveTo(r * 0.74, -r * 0.28);
+          ctx.lineTo(r * 0.92, r * 0.52);
+          ctx.lineTo(r * 0.35, r * 0.72);
+          ctx.lineTo(r * 0.25, -r * 0.05);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = flash ? '#ffffff' : '#bae6fd';
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 1.18);
+          ctx.lineTo(-r * 0.56, -r * 0.22);
+          ctx.lineTo(-r * 0.42, r * 0.76);
+          ctx.lineTo(0, r * 0.84);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = flash ? '#e0f2fe' : '#0ea5e9';
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 1.18);
+          ctx.lineTo(r * 0.56, -r * 0.22);
+          ctx.lineTo(r * 0.42, r * 0.76);
+          ctx.lineTo(0, r * 0.84);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 1.12);
+          ctx.lineTo(0, r * 0.76);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 1.18);
+          ctx.lineTo(r * 0.56, -r * 0.22);
+          ctx.lineTo(r * 0.42, r * 0.76);
+          ctx.lineTo(-r * 0.42, r * 0.76);
+          ctx.lineTo(-r * 0.56, -r * 0.22);
+          ctx.closePath();
+          ctx.stroke();
+        }
+
+        // Slim durability bar when chipped by enemy bullets
+        if (hpRatio < 1) {
           ctx.fillStyle = 'rgba(2, 6, 23, 0.75)';
-          ctx.fillRect(-16, r + 4, 32, 4);
+          ctx.fillRect(-16, r + 5, 32, 4);
           ctx.fillStyle = '#38bdf8';
-          ctx.fillRect(-16, r + 4, 32 * hpRatio, 4);
+          ctx.fillRect(-16, r + 5, 32 * hpRatio, 4);
         }
       } else if (prop.kind === 'crate') {
         // High-Visibility Interactive Mystery Christmas Gift Box (Shoot to open!)
